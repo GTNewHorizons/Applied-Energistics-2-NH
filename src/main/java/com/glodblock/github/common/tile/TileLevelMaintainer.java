@@ -213,7 +213,7 @@ public class TileLevelMaintainer extends AENetworkTile
                 IAEStack<?> craftItem = requests[i].stack.copy();
                 craftItem.setStackSize(batchSize);
 
-                final boolean isCraftable = isCraftable(craftingGrid, craftItem);
+                final boolean isCraftable = craftingGrid.isCraftable(craftItem.getKey());
 
                 if (this.requests[i].state != LevelState.Idle) {
                     this.updateState(i, LevelState.Idle);
@@ -317,11 +317,6 @@ public class TileLevelMaintainer extends AENetworkTile
         }
 
         return TickRateModulation.SAME;
-    }
-
-    private static boolean isCraftable(final ICraftingGrid craftingGrid, final IAEStack<?> stack) {
-        if (stack == null) return false;
-        return craftingGrid.canEmitFor(stack) || craftingGrid.getCraftingMultiPatterns().containsKey(stack);
     }
 
     private static boolean canAcceptMachineJob(final ICraftingCPU cpu) {
