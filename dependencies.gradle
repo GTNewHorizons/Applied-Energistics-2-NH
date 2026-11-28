@@ -49,6 +49,7 @@ dependencies {
     compileOnly("curse.maven:thermal-expansion-69163:2388759") { transitive = false }
     compileOnly("com.github.GTNewHorizons:AspectRecipeIndex:1.2.2:dev") { transitive = false }
     compileOnly("com.github.GTNewHorizons:LiquidLogged:0.2.5:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:Controlling:2.2.2:dev") { transitive = false }
 
     testImplementation('junit:junit:4.12')
     functionalTestImplementation(platform('org.junit:junit-bom:5.9.2'))
