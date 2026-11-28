@@ -245,7 +245,7 @@ public abstract class GuiAmount extends GuiSub {
         return (parsed >= Integer.MAX_VALUE) ? Integer.MAX_VALUE : (int) parsed;
     }
 
-    protected long getAmountLong() {
+    public long getAmountLong() {
         String out = this.amountTextField.getText();
         final double parsed = parseAmountFromText(out);
 

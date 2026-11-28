@@ -247,7 +247,7 @@ public class GuiCraftAmount extends GuiAmount implements IVirtualSlotHolder {
         this.amountTextField.setCursorPositionEnd();
     }
 
-    private AmountMode getAmountMode() {
+    public AmountMode getAmountMode() {
         return this.amountTextField.getText().startsWith("=") ? AmountMode.MATCH_TOTAL : AmountMode.CRAFT;
     }
 

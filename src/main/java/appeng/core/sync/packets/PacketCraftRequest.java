@@ -101,7 +101,7 @@ public class PacketCraftRequest extends AppEngPacket {
                 }
 
                 final IAEStack<?> item = cca.getItemToCraft();
-                if (!setCraftingAmount(g, item)) {
+                if (!setCraftingAmount(g, item, this.amount, this.amountMode)) {
                     player.addChatMessage(PlayerMessages.CraftingAmountAlreadyAvailable.toChat());
                     return;
                 }
@@ -145,13 +145,10 @@ public class PacketCraftRequest extends AppEngPacket {
         }
     }
 
-    private boolean setCraftingAmount(IGrid g, IAEStack<?> stack) {
-        long craftAmount = this.amount;
-
-        if (this.amountMode == AmountMode.MATCH_TOTAL) {
-            final long storedAmount = getStoredAmount(g, stack);
-            craftAmount = Math.max(0L, this.amount - storedAmount);
-        }
+    public static boolean setCraftingAmount(IGrid g, IAEStack<?> stack, long amount, AmountMode mode) {
+        final IStorageGrid sg = g.getCache(IStorageGrid.class);
+        final long storedAmount = getStoredAmount(sg, stack);
+        final long craftAmount = calculateCraftAmount(amount, storedAmount, mode);
 
         if (craftAmount <= 0) {
             return false;
@@ -162,10 +159,16 @@ public class PacketCraftRequest extends AppEngPacket {
         return true;
     }
 
-    @SuppressWarnings("unchecked")
-    private <T extends IAEStack<T>> long getStoredAmount(IGrid g, IAEStack<T> item) {
-        final IStorageGrid sg = g.getCache(IStorageGrid.class);
+    public static long calculateCraftAmount(long craftAmount, long storedAmount, AmountMode mode) {
+        if (mode == AmountMode.MATCH_TOTAL) {
+            return Math.max(0L, craftAmount - storedAmount);
+        } else {
+            return craftAmount;
+        }
+    }
 
+    @SuppressWarnings("unchecked")
+    private static <T extends IAEStack<T>> long getStoredAmount(IStorageGrid sg, IAEStack<T> item) {
         final IMEMonitor<T> monitor = (IMEMonitor<T>) sg.getMEMonitor(item.getStackType());
         if (monitor == null) return 0L;
 

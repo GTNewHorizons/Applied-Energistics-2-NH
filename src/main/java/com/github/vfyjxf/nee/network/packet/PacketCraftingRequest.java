@@ -3,6 +3,9 @@ package com.github.vfyjxf.nee.network.packet;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
 
+import appeng.api.config.AmountMode;
+import appeng.core.localization.PlayerMessages;
+import appeng.core.sync.packets.PacketCraftRequest;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
@@ -52,15 +55,22 @@ public class PacketCraftingRequest implements IMessage {
     private NBTTagCompound compound;
     private boolean isAutoStart;
     private long craftAmount;
+    private AmountMode amountMode = AmountMode.CRAFT;
 
     public PacketCraftingRequest() {}
 
     public PacketCraftingRequest(String modID, int command, NBTTagCompound compound, long craftAmount,
             boolean isAutoStart) {
+        this(modID, command, compound, craftAmount, AmountMode.CRAFT, isAutoStart);
+    }
+
+    public PacketCraftingRequest(String modID, int command, NBTTagCompound compound, long craftAmount,
+                                 AmountMode amountMode, boolean isAutoStart) {
         this.modID = modID;
         this.command = command;
         this.compound = compound;
         this.craftAmount = craftAmount;
+        this.amountMode = amountMode;
         this.isAutoStart = isAutoStart;
     }
 
@@ -91,6 +101,7 @@ public class PacketCraftingRequest implements IMessage {
         this.compound = ByteBufUtils.readTag(buf);
         this.isAutoStart = buf.readBoolean();
         this.craftAmount = buf.readLong();
+        this.amountMode = AmountMode.values()[buf.readByte()];
     }
 
     @Override
@@ -100,6 +111,7 @@ public class PacketCraftingRequest implements IMessage {
         ByteBufUtils.writeTag(buf, this.compound);
         buf.writeBoolean(this.isAutoStart);
         buf.writeLong(this.craftAmount);
+        buf.writeByte(amountMode.ordinal());
     }
 
     public static final class Handler implements IMessageHandler<PacketCraftingRequest, IMessage> {
@@ -136,9 +148,7 @@ public class PacketCraftingRequest implements IMessage {
 
                     if (resultStack != null) {
                         final IAEStack<?> requireToCraftStack = findCraftable(inv, resultStack);
-
-                        if (requireToCraftStack != null) {
-                            requireToCraftStack.setStackSize(message.getCraftAmount());
+                        if (setCraftingAmount(grid, requireToCraftStack, message, player, container)) {
                             message.openCraftConfirm(container, grid, requireToCraftStack, player);
                         }
                     }
@@ -146,16 +156,14 @@ public class PacketCraftingRequest implements IMessage {
                     final IStorageGrid inv = grid.getCache(IStorageGrid.class);
                     final ItemStack resultStack = ItemStack
                             .loadItemStackFromNBT(message.compound.getCompoundTag("out"));
-                    createRecipePattern(grid, resultStack, message.compound, player);
-                    final IAEItemStack requireToCraftStack = getrequireToCraftStack(
+                    final IAEItemStack requireToCraftStack = getRequireToCraftStack(
                             inv.getItemInventory(),
                             resultStack);
 
-                    if (requireToCraftStack != null) {
-                        requireToCraftStack.setStackSize(message.getCraftAmount());
+                    if (setCraftingAmount(grid, requireToCraftStack, message, player, container)) {
+                        createRecipePattern(grid, resultStack, message.compound, player);
                         message.openCraftConfirm(container, grid, requireToCraftStack, player);
                     }
-
                 }
 
             }
@@ -171,18 +179,33 @@ public class PacketCraftingRequest implements IMessage {
             return found != null && found.isCraftable() ? found.copy() : null;
         }
 
+        private static boolean setCraftingAmount(IGrid g, IAEStack<?> stack, PacketCraftingRequest message, EntityPlayerMP player, Container container) {
+            if (stack != null) {
+                final boolean needToCraft = PacketCraftRequest.setCraftingAmount(g, stack, message.getCraftAmount(),
+                        message.amountMode);
+
+                if (!needToCraft) {
+                    player.addChatMessage(PlayerMessages.CraftingAmountAlreadyAvailable.toChat());
+                }
+
+                return needToCraft;
+            } else {
+                return false;
+            }
+        }
+
         /*
          * For some reason,the output from jei is different from the actual one, so apply ItemStack.isItemEqual to
          * match.
          */
-        private IAEItemStack getrequireToCraftStack(IMEMonitor<IAEItemStack> storage, ItemStack resultStack) {
+        private IAEItemStack getRequireToCraftStack(IMEMonitor<IAEItemStack> storage, ItemStack resultStack) {
 
             if (resultStack == null) {
                 return null;
             }
 
             for (IAEItemStack aeStack : storage.getStorageList()) {
-                if (resultStack.isItemEqual(aeStack.getItemStack()) && aeStack.isCraftable()) {
+                if (resultStack.isItemEqual(aeStack.getItemStack())) {
                     return aeStack.copy();
                 }
             }
