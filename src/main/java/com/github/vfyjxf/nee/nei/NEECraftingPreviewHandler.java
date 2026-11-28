@@ -2,8 +2,6 @@ package com.github.vfyjxf.nee.nei;
 
 import java.util.List;
 
-import appeng.core.localization.PlayerMessages;
-import appeng.core.sync.packets.PacketCraftRequest;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
@@ -33,7 +31,9 @@ import appeng.client.gui.implementations.GuiCraftAmount;
 import appeng.client.gui.implementations.GuiCraftConfirm;
 import appeng.container.AEBaseContainer;
 import appeng.container.ContainerNull;
+import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.network.NetworkHandler;
+import appeng.core.sync.packets.PacketCraftRequest;
 import appeng.core.sync.packets.PacketInventoryAction;
 import appeng.helpers.InventoryAction;
 import appeng.util.Platform;
@@ -396,8 +396,7 @@ public class NEECraftingPreviewHandler {
     private long getStoredAmount(GuiContainer termGui, IAEStack<?> stack) {
         if (stack != null) {
             return GuiUtils.getStorageStacks(termGui, s -> s.isSameType(stack)).stream()
-                    .mapToLong(IAEStack::getStackSize)
-                    .sum();
+                    .mapToLong(IAEStack::getStackSize).sum();
         } else {
             return 0;
         }

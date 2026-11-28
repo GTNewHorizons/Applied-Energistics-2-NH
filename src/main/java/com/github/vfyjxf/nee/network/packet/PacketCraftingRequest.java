@@ -3,9 +3,6 @@ package com.github.vfyjxf.nee.network.packet;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
 
-import appeng.api.config.AmountMode;
-import appeng.core.localization.PlayerMessages;
-import appeng.core.sync.packets.PacketCraftRequest;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
@@ -16,6 +13,7 @@ import com.github.vfyjxf.nee.block.tile.TilePatternInterface;
 import com.github.vfyjxf.nee.utils.GuiUtils;
 
 import appeng.api.AEApi;
+import appeng.api.config.AmountMode;
 import appeng.api.config.CraftingMode;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.IGrid;
@@ -34,7 +32,9 @@ import appeng.container.ContainerSubGui;
 import appeng.container.PrimaryGui;
 import appeng.container.implementations.ContainerCraftConfirm;
 import appeng.core.AELog;
+import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.GuiBridge;
+import appeng.core.sync.packets.PacketCraftRequest;
 import appeng.me.cache.CraftingGridCache;
 import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.util.Platform;
@@ -65,7 +65,7 @@ public class PacketCraftingRequest implements IMessage {
     }
 
     public PacketCraftingRequest(String modID, int command, NBTTagCompound compound, long craftAmount,
-                                 AmountMode amountMode, boolean isAutoStart) {
+            AmountMode amountMode, boolean isAutoStart) {
         this.modID = modID;
         this.command = command;
         this.compound = compound;
@@ -179,10 +179,11 @@ public class PacketCraftingRequest implements IMessage {
             return found != null && found.isCraftable() ? found.copy() : null;
         }
 
-        private static boolean setCraftingAmount(IGrid g, IAEStack<?> stack, PacketCraftingRequest message, EntityPlayerMP player, Container container) {
+        private static boolean setCraftingAmount(IGrid g, IAEStack<?> stack, PacketCraftingRequest message,
+                EntityPlayerMP player, Container container) {
             if (stack != null) {
-                final boolean needToCraft = PacketCraftRequest.setCraftingAmount(g, stack, message.getCraftAmount(),
-                        message.amountMode);
+                final boolean needToCraft = PacketCraftRequest
+                        .setCraftingAmount(g, stack, message.getCraftAmount(), message.amountMode);
 
                 if (!needToCraft) {
                     player.addChatMessage(PlayerMessages.CraftingAmountAlreadyAvailable.toChat());
