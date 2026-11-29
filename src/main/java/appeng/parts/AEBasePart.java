@@ -39,6 +39,7 @@ import org.jspecify.annotations.NonNull;
 import com.google.common.base.Preconditions;
 
 import appeng.api.AEApi;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Upgrades;
 import appeng.api.definitions.IDefinitions;
 import appeng.api.implementations.IUpgradeableHost;
@@ -366,7 +367,9 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
         }
 
         if (this instanceof IOreFilterable oreFilterable && compound.hasKey("filter", NBT.TAG_STRING)) {
-            oreFilterable.setFilter(compound.getString("filter"));
+            final String filter = compound.getString("filter");
+            oreFilterable.setFilterMode(OreFilterMode.resolve(compound.getString("filterMode"), filter));
+            oreFilterable.setFilter(filter);
         }
     }
 
@@ -410,6 +413,7 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
         if (this instanceof IOreFilterable oreFilterable) {
             String filter = oreFilterable.getFilter();
             output.setString("filter", filter == null ? "" : filter);
+            output.setString("filterMode", oreFilterable.getFilterMode().name());
         }
 
         return output;

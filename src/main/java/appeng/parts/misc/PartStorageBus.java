@@ -161,6 +161,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
             }
             if (tag.hasKey(NBT_FILTER)) {
                 previousOreFilterString = tag.getString(NBT_FILTER);
+                oreFilterMode = OreFilterMode.resolve(tag.getString(NBT_FILTER_MODE), previousOreFilterString);
             }
             if (tag.hasKey("filterCache")) {
                 NBTTagCompound tagCompound = tag.getCompoundTag("filterCache");
@@ -187,7 +188,10 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
 
             if (!this.config.isEmpty()) this.config.writeToNBT(tag, "config");
             if (this.priority != 0) tag.setInteger("priority", this.priority);
-            if (!this.oreFilterString.isEmpty()) tag.setString(NBT_FILTER, this.oreFilterString);
+            if (!this.oreFilterString.isEmpty()) {
+                tag.setString(NBT_FILTER, this.oreFilterString);
+                tag.setString(NBT_FILTER_MODE, this.oreFilterMode.name());
+            }
 
             final NBTTagCompound tagCompound = new NBTTagCompound();
             writeFilterCache(tagCompound);
