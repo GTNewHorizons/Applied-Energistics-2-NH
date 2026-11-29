@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -20,6 +21,7 @@ import org.apache.commons.lang3.StringUtils;
 import appeng.api.config.OreFilterMode;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.core.AELog;
+import appeng.core.localization.GuiText;
 import codechicken.nei.FormattedTextField.TextFormatter;
 import cpw.mods.fml.common.Optional;
 
@@ -150,6 +152,40 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         }
     }
 
+    /**
+     * @return null if the filter is valid or empty, otherwise the reason it is not, for showing to the player
+     */
+    public static String getSyntaxError(String f, OreFilterMode mode) {
+        try {
+            makeNameMatcher(f, mode);
+            return null;
+        } catch (SimpleSyntaxException e) {
+            return e.reason.getLocal(e.position);
+        } catch (PatternSyntaxException e) {
+            // The index only means something to the player if the text they typed is the regex itself.
+            final boolean textIsRegex = mode == OreFilterMode.REGEX || mode == OreFilterMode.MIXED && notAWildcard(f);
+            return textIsRegex && e.getIndex() >= 0
+                    ? GuiText.OreFilterInvalidRegexAt.getLocal(e.getIndex() + 1, e.getDescription())
+                    : GuiText.OreFilterInvalidRegex.getLocal(e.getDescription());
+        } catch (RuntimeException e) {
+            return GuiText.OreFilterInvalidRegex.getLocal(String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** Why a Simple mode filter does not parse. */
+    static class SimpleSyntaxException extends IllegalArgumentException {
+
+        final GuiText reason;
+        /** Counted from 1. */
+        final int position;
+
+        SimpleSyntaxException(GuiText reason, int index) {
+            super(reason + " at position " + (index + 1));
+            this.reason = reason;
+            this.position = index + 1;
+        }
+    }
+
     private static String[] oreNames(ItemStack is) {
         return IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).toArray(String[]::new);
     }
@@ -212,9 +248,9 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         final String regex = simpleOr(f, pos);
         if (pos[0] < f.length()) {
             // simpleOr only stops early at something that cannot continue an expression
-            throw new IllegalArgumentException(
-                    f.charAt(pos[0]) == ')' ? "Unexpected ) at position " + (pos[0] + 1)
-                            : "Missing & or | at position " + (pos[0] + 1));
+            throw new SimpleSyntaxException(
+                    f.charAt(pos[0]) == ')' ? GuiText.OreFilterUnexpectedBracket : GuiText.OreFilterMissingOperator,
+                    pos[0]);
         }
         return regex;
     }
@@ -250,10 +286,10 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
             final int open = pos[0]++;
             final String regex = simpleOr(f, pos);
             if (pos[0] >= f.length()) {
-                throw new IllegalArgumentException("Missing ) for the ( at position " + (open + 1));
+                throw new SimpleSyntaxException(GuiText.OreFilterMissingBracket, open);
             }
             if (f.charAt(pos[0]) != ')') {
-                throw new IllegalArgumentException("Missing & or | at position " + (pos[0] + 1));
+                throw new SimpleSyntaxException(GuiText.OreFilterMissingOperator, pos[0]);
             }
             pos[0]++;
             skipSpaces(f, pos);
@@ -263,7 +299,7 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         while (pos[0] < f.length() && "!&|()".indexOf(f.charAt(pos[0])) < 0) pos[0]++;
         final String name = f.substring(start, pos[0]).trim();
         if (name.isEmpty()) {
-            throw new IllegalArgumentException("Missing ore name at position " + (start + 1));
+            throw new SimpleSyntaxException(GuiText.OreFilterMissingName, start);
         }
         return anyNameMatches(wildcardToRegex(name));
     }

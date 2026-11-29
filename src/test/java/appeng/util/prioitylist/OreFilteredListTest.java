@@ -10,12 +10,14 @@ import static org.junit.Assert.fail;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Test;
 
 import appeng.api.config.OreFilterMode;
+import appeng.core.localization.GuiText;
 
 public class OreFilteredListTest {
 
@@ -220,6 +222,54 @@ public class OreFilteredListTest {
                 "&", "|" }) {
             assertInvalid(SIMPLE, expression);
         }
+    }
+
+    @Test
+    public void simpleModeSaysWhatIsWrongAndWhere() {
+        assertSimpleError("(ingotIron", GuiText.OreFilterMissingBracket, 1);
+        assertSimpleError("dustIron|!(ingot*&(*Iron|*Gold)", GuiText.OreFilterMissingBracket, 11);
+        assertSimpleError("ingotIron)", GuiText.OreFilterUnexpectedBracket, 10);
+        assertSimpleError("(ingotIron))|dustIron", GuiText.OreFilterUnexpectedBracket, 12);
+        assertSimpleError("ingotIron (dustIron)", GuiText.OreFilterMissingOperator, 11);
+        assertSimpleError("(ingotIron)!dustIron", GuiText.OreFilterMissingOperator, 12);
+        assertSimpleError("(ingotIron!dustIron)", GuiText.OreFilterMissingOperator, 11);
+        assertSimpleError("ingotIron&", GuiText.OreFilterMissingName, 11);
+        assertSimpleError("ingotIron&|dustIron", GuiText.OreFilterMissingName, 11);
+        assertSimpleError("|ingotIron", GuiText.OreFilterMissingName, 1);
+        assertSimpleError("ingotIron|()", GuiText.OreFilterMissingName, 12);
+        assertSimpleError("!", GuiText.OreFilterMissingName, 2);
+    }
+
+    private static void assertSimpleError(String expression, GuiText reason, int position) {
+        try {
+            OreFilteredList.makeNameMatcher(expression, SIMPLE);
+        } catch (OreFilteredList.SimpleSyntaxException e) {
+            assertEquals("reason for \"" + expression + "\"", reason, e.reason);
+            assertEquals("position in \"" + expression + "\"", position, e.position);
+            return;
+        }
+        fail("\"" + expression + "\" should be invalid");
+    }
+
+    @Test
+    public void brokenRegexIsReportedAsAPatternError() {
+        for (OreFilterMode mode : new OreFilterMode[] { OreFilterMode.REGEX, OreFilterMode.MIXED }) {
+            try {
+                OreFilteredList.makeNameMatcher("ingot(Iron", mode);
+                fail(mode + " should reject an unclosed group");
+            } catch (PatternSyntaxException expected) {}
+        }
+        // Mixed mode without a trigger character still compiles a multi star operand as regex
+        assertInvalid(OreFilterMode.MIXED, "in*{*");
+    }
+
+    @Test
+    public void validFiltersHaveNoSyntaxError() {
+        assertNull(OreFilteredList.getSyntaxError("", SIMPLE));
+        assertNull(OreFilteredList.getSyntaxError("(ingot*|dust*)&!*Iron", SIMPLE));
+        assertNull(OreFilteredList.getSyntaxError("^(ingot|dust)Iron$", OreFilterMode.REGEX));
+        assertNull(OreFilteredList.getSyntaxError("ingot*&!*Iron", OreFilterMode.MIXED));
+        assertNull(OreFilteredList.getSyntaxError("^(ingot|dust)Iron$", OreFilterMode.MIXED));
     }
 
     @Test
