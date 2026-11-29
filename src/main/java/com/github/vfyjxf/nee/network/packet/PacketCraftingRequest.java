@@ -160,8 +160,8 @@ public class PacketCraftingRequest implements IMessage {
                             inv.getItemInventory(),
                             resultStack);
 
-                    if (setCraftingAmount(grid, requireToCraftStack, message, player, container)) {
-                        createRecipePattern(grid, resultStack, message.compound, player);
+                    if (setCraftingAmount(grid, requireToCraftStack, message, player, container)
+                            && createRecipePattern(grid, resultStack, message.compound, player)) {
                         message.openCraftConfirm(container, grid, requireToCraftStack, player);
                     }
                 }
@@ -211,7 +211,7 @@ public class PacketCraftingRequest implements IMessage {
                 }
             }
 
-            return null;
+            return AEApi.instance().storage().createItemStack(resultStack);
         }
 
         private boolean createRecipePattern(IGrid grid, ItemStack resultStack, NBTTagCompound patternValue,
