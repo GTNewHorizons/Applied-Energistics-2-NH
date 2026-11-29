@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -29,9 +30,31 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
     @Optional.Interface(modid = "NotEnoughItems", iface = "codechicken.nei.FormattedTextField.TextFormatter")
     public static class OreFilterTextFormatter implements TextFormatter {
 
-        public String format(String text) {
+        private final Supplier<OreFilterMode> mode;
 
-            if (notAWildcard(text)) {
+        public OreFilterTextFormatter(Supplier<OreFilterMode> mode) {
+            this.mode = mode;
+        }
+
+        public String format(String text) {
+            final OreFilterMode mode = this.mode.get();
+
+            if (mode == OreFilterMode.SIMPLE) {
+                final StringBuilder formattedText = new StringBuilder();
+                for (int i = 0; i < text.length(); i++) {
+                    final char c = text.charAt(i);
+                    final EnumChatFormatting color = switch (c) {
+                        case '!' -> EnumChatFormatting.RED;
+                        case '*' -> EnumChatFormatting.AQUA;
+                        case '&', '|' -> EnumChatFormatting.GRAY;
+                        case '(', ')' -> EnumChatFormatting.GOLD;
+                        default -> null;
+                    };
+                    if (color == null) formattedText.append(c);
+                    else formattedText.append(color).append(c).append(EnumChatFormatting.RESET);
+                }
+                return formattedText.toString();
+            } else if (mode == OreFilterMode.REGEX || notAWildcard(text)) {
                 return text.replaceAll(
                         "([" + Pattern.quote("^$+()[].*?|:{}\\") + "])",
                         EnumChatFormatting.AQUA + "$1" + EnumChatFormatting.RESET);
@@ -89,10 +112,6 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
     }
 
     private final Predicate<IAEItemStack> filterPredicate;
-
-    public OreFilteredList(String filter) {
-        this(filter, OreFilterMode.MIXED);
-    }
 
     public OreFilteredList(String filter, OreFilterMode mode) {
         filterPredicate = makeFilter(filter.trim(), mode);

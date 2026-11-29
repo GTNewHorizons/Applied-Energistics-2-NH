@@ -2,6 +2,7 @@ package appeng.client.gui.implementations;
 
 import java.io.IOException;
 
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
@@ -9,7 +10,10 @@ import net.minecraftforge.oredict.OreDictionary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import appeng.api.config.OreFilterMode;
+import appeng.api.config.Settings;
 import appeng.client.gui.GuiSub;
+import appeng.client.gui.widgets.GuiImgButton;
 import appeng.client.gui.widgets.IDropToFillTextField;
 import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.container.implementations.ContainerOreFilter;
@@ -21,11 +25,13 @@ import appeng.core.sync.packets.PacketSwitchGuis;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.IOreFilterable;
 import appeng.integration.modules.NEI;
+import appeng.util.Platform;
 import appeng.util.prioitylist.OreFilteredList.OreFilterTextFormatter;
 
 public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     private MEGuiTextField textField;
+    private GuiImgButton modeButton;
 
     private boolean useNEIFilter = false;
     private long lastclicktime;
@@ -50,7 +56,32 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         };
 
         if (NEI.searchField.existsSearchField()) {
-            this.textField.setFormatter(new OreFilterTextFormatter());
+            this.textField.setFormatter(new OreFilterTextFormatter(this::getFilterMode));
+        }
+    }
+
+    public OreFilterMode getFilterMode() {
+        return ((ContainerOreFilter) this.inventorySlots).filterMode;
+    }
+
+    @Override
+    protected void actionPerformed(final GuiButton btn) {
+        super.actionPerformed(btn);
+
+        if (btn == this.modeButton) {
+            final OreFilterMode mode = Platform
+                    .rotateEnum(getFilterMode(), Mouse.isButtonDown(1), Settings.ORE_FILTER_MODE.getPossibleValues());
+            ((ContainerOreFilter) this.inventorySlots).setFilterMode(mode);
+
+            try {
+                NetworkHandler.instance.sendToServer(new PacketValueConfig("OreFilterMode", mode.name()));
+            } catch (IOException e) {
+                AELog.debug(e);
+            }
+
+            if (this.useNEIFilter) {
+                NEI.searchField.updateFilter();
+            }
         }
     }
 
@@ -61,6 +92,13 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         this.textField.x = this.guiLeft + 12;
         this.textField.y = this.guiTop + 35;
         this.textField.setFocused(true);
+
+        this.modeButton = new GuiImgButton(
+                this.guiLeft - 18,
+                this.guiTop + 8,
+                Settings.ORE_FILTER_MODE,
+                getFilterMode());
+        this.buttonList.add(this.modeButton);
 
         ((ContainerOreFilter) this.inventorySlots).setTextField(this.textField);
     }
@@ -85,6 +123,8 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     @Override
     public void drawFG(int offsetX, int offsetY, int mouseX, int mouseY) {
+        this.modeButton.set(getFilterMode());
+
         this.fontRendererObj
                 .drawString(GuiText.OreFilterLabel.getLocal(), 12, 8, ColorUtils.guiTextColorGray.getColor());
 

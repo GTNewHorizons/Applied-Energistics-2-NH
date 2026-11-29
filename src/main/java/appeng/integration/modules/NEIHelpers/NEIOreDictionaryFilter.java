@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.item.ItemStack;
 
 import appeng.api.AEApi;
+import appeng.api.config.OreFilterMode;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.client.gui.implementations.GuiOreFilter;
 import appeng.util.prioitylist.OreFilteredList;
@@ -23,7 +24,7 @@ public class NEIOreDictionaryFilter implements ItemFilterProvider {
             GuiOreFilter oreScreen = (GuiOreFilter) currentScreen;
 
             if (oreScreen.useNEIFilter() && !oreScreen.getText().isEmpty()) {
-                return new Filter(oreScreen.getText());
+                return new Filter(oreScreen.getText(), oreScreen.getFilterMode());
             }
         }
 
@@ -34,8 +35,8 @@ public class NEIOreDictionaryFilter implements ItemFilterProvider {
 
         private Predicate<IAEItemStack> list;
 
-        public Filter(String pattern) {
-            this.list = OreFilteredList.makeFilter(pattern);
+        public Filter(String pattern, OreFilterMode mode) {
+            this.list = OreFilteredList.makeFilter(pattern, mode);
         }
 
         @Override
