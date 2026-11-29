@@ -1418,14 +1418,14 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
 
         this.priority = clamped;
-        this.invalidateGridTickOrder();
+        this.invalidateGridPriorityOrder();
 
         if (this.machineSrc != null) {
             this.markDirty();
         }
     }
 
-    private void invalidateGridTickOrder() {
+    private void invalidateGridPriorityOrder() {
         final IGrid grid = this.getGrid();
 
         if (grid == null) {
@@ -1433,7 +1433,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
 
         if (grid.getCache(ICraftingGrid.class) instanceof CraftingGridCache cache) {
-            cache.invalidateCpuTickOrder();
+            cache.invalidateCpuPriorityOrder();
         }
     }
 

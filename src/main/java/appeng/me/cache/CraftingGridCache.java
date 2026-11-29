@@ -118,8 +118,8 @@ public class CraftingGridCache
     }
 
     protected final Set<CraftingCPUCluster> craftingCPUClusters = new HashSet<>();
-    protected final List<CraftingCPUCluster> cpuTickOrder = new ArrayList<>();
-    protected boolean cpuTickOrderDirty = true;
+    protected List<CraftingCPUCluster> cpusByPriority = Collections.emptyList();
+    protected boolean cpusByPriorityDirty = true;
     protected final Set<ICraftingProvider> craftingProviders = new HashSet<>();
     protected final Map<IGridNode, ICraftingWatcher> craftingWatchers = new HashMap<>();
     protected final IGrid grid;
@@ -176,25 +176,25 @@ public class CraftingGridCache
 
         this.craftingLinks.values().removeIf(craftingLinkNexus -> craftingLinkNexus.isDead(this.grid, this));
 
-        for (final CraftingCPUCluster cpu : this.getCpuTickOrder()) {
+        for (final CraftingCPUCluster cpu : this.getCpusByPriority()) {
             cpu.tryExtractItems();
             cpu.updateCraftingLogic(this.grid, this.energyGrid, this);
         }
     }
 
-    public void invalidateCpuTickOrder() {
-        this.cpuTickOrderDirty = true;
+    public void invalidateCpuPriorityOrder() {
+        this.cpusByPriorityDirty = true;
     }
 
-    protected List<CraftingCPUCluster> getCpuTickOrder() {
-        if (this.cpuTickOrderDirty) {
-            this.cpuTickOrderDirty = false;
-            this.cpuTickOrder.clear();
-            this.cpuTickOrder.addAll(this.craftingCPUClusters);
-            this.cpuTickOrder.sort(BY_PRIORITY_DESCENDING);
+    protected List<CraftingCPUCluster> getCpusByPriority() {
+        if (this.cpusByPriorityDirty) {
+            this.cpusByPriorityDirty = false;
+            final List<CraftingCPUCluster> sorted = new ArrayList<>(this.craftingCPUClusters);
+            sorted.sort(BY_PRIORITY_DESCENDING);
+            this.cpusByPriority = sorted;
         }
 
-        return this.cpuTickOrder;
+        return this.cpusByPriority;
     }
 
     @Override
@@ -403,7 +403,7 @@ public class CraftingGridCache
 
     protected void updateCPUClusters() {
         this.craftingCPUClusters.clear();
-        this.invalidateCpuTickOrder();
+        this.invalidateCpuPriorityOrder();
 
         for (Object cls : StreamSupport.stream(grid.getMachinesClasses().spliterator(), false)
                 .filter(TileCraftingStorageTile.class::isAssignableFrom).toArray()) {
@@ -525,7 +525,7 @@ public class CraftingGridCache
 
     @Override
     public IAEStack injectItems(IAEStack input, final Actionable type, final BaseActionSource src) {
-        for (final CraftingCPUCluster cpu : this.craftingCPUClusters) {
+        for (final CraftingCPUCluster cpu : this.getCpusByPriority()) {
             if (input == null) break;
             input = cpu.injectItems(input, type, src);
         }
