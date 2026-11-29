@@ -32,6 +32,7 @@ import thaumicenergistics.api.IThEEssentiaContainerPermission;
 import thaumicenergistics.api.items.IRestrictedEssentiaContainerItem;
 import thaumicenergistics.common.integration.ModsList;
 import thaumicenergistics.common.integration.tc.EssentiaItemContainerHelper;
+import thaumicenergistics.common.integration.tc.EssentiaItemContainerHelper.AspectItemType;
 import thaumicenergistics.common.registries.ThEStrings;
 
 public class AEEssentiaStackType implements IAEStackType<AEEssentiaStack> {
@@ -82,8 +83,7 @@ public class AEEssentiaStackType implements IAEStackType<AEEssentiaStack> {
 
     @Override
     public boolean isContainerItemForType(@Nullable ItemStack container) {
-        if (container == null) return false;
-        return container.getItem() instanceof IEssentiaContainerItem || container.getItem() instanceof BlockJarItem;
+        return EssentiaItemContainerHelper.INSTANCE.getItemType(container) == AspectItemType.EssentiaContainer;
     }
 
     @Override
