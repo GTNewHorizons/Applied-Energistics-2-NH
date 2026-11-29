@@ -26,12 +26,17 @@ import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.IOreFilterable;
 import appeng.integration.modules.NEI;
 import appeng.util.Platform;
+import appeng.util.prioitylist.OreFilteredList;
 import appeng.util.prioitylist.OreFilteredList.OreFilterTextFormatter;
 
 public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     private MEGuiTextField textField;
     private GuiImgButton modeButton;
+
+    private String checkedText;
+    private OreFilterMode checkedMode;
+    private String syntaxError;
 
     private boolean useNEIFilter = false;
     private long lastclicktime;
@@ -135,6 +140,27 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
                 : ColorUtils.guiTextColorGray.getColor();
         this.fontRendererObj
                 .drawString(counterText, xSize - fontRendererObj.getStringWidth(counterText) - 13, 25, counterColor);
+
+        final String error = getSyntaxError();
+        if (error != null) {
+            this.fontRendererObj.drawString(
+                    this.fontRendererObj.trimStringToWidth(error, this.textField.w),
+                    12,
+                    49,
+                    ColorUtils.oreFilterTextLengthFull.getColor());
+        }
+    }
+
+    /** Checked again only when the text or the mode changed. */
+    private String getSyntaxError() {
+        final String text = this.textField.getText();
+        final OreFilterMode mode = getFilterMode();
+        if (!text.equals(this.checkedText) || mode != this.checkedMode) {
+            this.checkedText = text;
+            this.checkedMode = mode;
+            this.syntaxError = OreFilteredList.getSyntaxError(text, mode);
+        }
+        return this.syntaxError;
     }
 
     @Override
