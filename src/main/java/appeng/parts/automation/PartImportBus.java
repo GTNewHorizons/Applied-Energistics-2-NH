@@ -196,7 +196,7 @@ public class PartImportBus extends PartBaseImportBus<IAEItemStack> implements II
             final FuzzyMode fzMode) {
         if (!(myTarget instanceof InventoryAdaptor myAdaptor)) return false;
         if (!oreFilterString.isEmpty()) {
-            if (filterPredicate == null) filterPredicate = OreFilteredList.makeFilter(oreFilterString);
+            if (filterPredicate == null) filterPredicate = OreFilteredList.makeFilter(oreFilterString, oreFilterMode);
             for (ItemSlot slot : myAdaptor) {
                 if (this.itemToSend <= 0) break;
                 if (slot.isExtractable() && filterPredicate != null && filterPredicate.test(slot.getAEItemStack())) {
