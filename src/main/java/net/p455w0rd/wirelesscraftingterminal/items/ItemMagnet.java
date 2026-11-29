@@ -1,7 +1,6 @@
 package net.p455w0rd.wirelesscraftingterminal.items;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 import net.minecraft.entity.Entity;
@@ -259,15 +258,14 @@ public class ItemMagnet extends Item {
             return;
         }
 
-        final Iterator<EntityItem> itemIterator = getEntitiesInRange(
+        final List<EntityItem> entityItems = getEntitiesInRange(
                 EntityItem.class,
                 world,
                 (int) player.posX,
                 (int) player.posY,
                 (int) player.posZ,
-                distanceFromPlayer).iterator();
-        while (itemIterator.hasNext()) {
-            EntityItem itemToGet = itemIterator.next();
+                distanceFromPlayer);
+        for (EntityItem itemToGet : entityItems) {
             // func_145800_j = player that dropped the item if any
             if (itemToGet.func_145800_j() != null && itemToGet.func_145800_j().equals(player.getCommandSenderName())) {
                 continue;
