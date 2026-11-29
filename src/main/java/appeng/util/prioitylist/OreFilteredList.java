@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -16,6 +17,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import org.apache.commons.lang3.StringUtils;
 
+import appeng.api.config.OreFilterMode;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.core.AELog;
 import codechicken.nei.FormattedTextField.TextFormatter;
@@ -90,7 +92,11 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
     private final Predicate<IAEItemStack> filterPredicate;
 
     public OreFilteredList(String filter) {
-        filterPredicate = makeFilter(filter.trim());
+        this(filter, OreFilterMode.MIXED);
+    }
+
+    public OreFilteredList(String filter, OreFilterMode mode) {
+        filterPredicate = makeFilter(filter.trim(), mode);
     }
 
     @Override
@@ -108,27 +114,40 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         return null;
     }
 
+    /**
+     * Mixed mode filter, for callers that have no mode setting.
+     */
     public static Predicate<IAEItemStack> makeFilter(String f) {
+        return makeFilter(f, OreFilterMode.MIXED);
+    }
+
+    public static Predicate<IAEItemStack> makeFilter(String f, OreFilterMode mode) {
         try {
-            Predicate<ItemStack> matcher = makeMatcher(f);
+            final Predicate<String[]> matcher = makeNameMatcher(f, mode);
             if (matcher == null) return null;
-            return new OreListMatcher(matcher);
+            return new OreListMatcher((is) -> is != null && matcher.test(oreNames(is)));
         } catch (Exception ex) {
             AELog.debug(ex);
             return null;
         }
     }
 
-    private static Predicate<ItemStack> makeMatcher(String f) {
-        Predicate<ItemStack> matcher = null;
+    private static String[] oreNames(ItemStack is) {
+        return IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).toArray(String[]::new);
+    }
+
+    /**
+     * @return a test over all ore names of one item, or null if the filter is empty
+     * @throws RuntimeException if the filter is not valid in the given mode
+     */
+    static Predicate<String[]> makeNameMatcher(String f, OreFilterMode mode) {
         if (notAWildcard(f)) {
             final Predicate<String> test = Pattern.compile(f).asPredicate();
-            matcher = (is) -> is != null
-                    && IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).anyMatch(test);
+            return (names) -> Stream.of(names).anyMatch(test);
         } else if (!f.isEmpty()) {
-            matcher = makeBooleanMatcher(f, OreFilteredList::filterToItemStackPredicate);
+            return makeBooleanMatcher(f, OreFilteredList::filterToNamesPredicate);
         }
-        return matcher;
+        return null;
     }
 
     static <T> Predicate<T> makeBooleanMatcher(String f, Function<String, Predicate<T>> predicateFactory) {
@@ -214,10 +233,9 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         }
     }
 
-    private static Predicate<ItemStack> filterToItemStackPredicate(String filter) {
+    private static Predicate<String[]> filterToNamesPredicate(String filter) {
         final Predicate<String> test = filterToPredicate(filter);
-        return (is) -> is != null
-                && IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).anyMatch(test);
+        return (names) -> Stream.of(names).anyMatch(test);
     }
 
     private static Predicate<String> filterToPredicate(String filter) {
