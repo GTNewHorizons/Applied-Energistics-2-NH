@@ -145,7 +145,7 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
             final Predicate<String> test = Pattern.compile(f).asPredicate();
             return (names) -> Stream.of(names).anyMatch(test);
         }
-        final String regex = mixedToRegex(f);
+        final String regex = mode == OreFilterMode.SIMPLE ? simpleToRegex(f) : mixedToRegex(f);
         return regex == null ? null : joinedNamesMatcher(regex);
     }
 
@@ -179,6 +179,78 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         }
         regex.setLength(regex.length() - 2);
         return regex.toString();
+    }
+
+    /**
+     * Simple mode: {@code or := and ('|' and)*}, {@code and := unary ('&' unary)*},
+     * {@code unary := '!' unary | '(' or ')' | name}. A name is any other text, with {@code *} as wildcard.
+     *
+     * @return null if the text is blank
+     */
+    private static String simpleToRegex(String f) {
+        if (f.trim().isEmpty()) return null;
+        final int[] pos = { 0 };
+        final String regex = simpleOr(f, pos);
+        if (pos[0] < f.length()) {
+            // simpleOr only stops early at something that cannot continue an expression
+            throw new IllegalArgumentException(
+                    f.charAt(pos[0]) == ')' ? "Unexpected ) at position " + (pos[0] + 1)
+                            : "Missing & or | at position " + (pos[0] + 1));
+        }
+        return regex;
+    }
+
+    private static String simpleOr(String f, int[] pos) {
+        String regex = simpleAnd(f, pos);
+        boolean alternation = false;
+        while (pos[0] < f.length() && f.charAt(pos[0]) == '|') {
+            pos[0]++;
+            regex += "|" + simpleAnd(f, pos);
+            alternation = true;
+        }
+        return alternation ? "(?:" + regex + ")" : regex;
+    }
+
+    private static String simpleAnd(String f, int[] pos) {
+        String regex = simpleUnary(f, pos);
+        while (pos[0] < f.length() && f.charAt(pos[0]) == '&') {
+            pos[0]++;
+            regex += simpleUnary(f, pos);
+        }
+        return regex;
+    }
+
+    private static String simpleUnary(String f, int[] pos) {
+        skipSpaces(f, pos);
+        final char c = pos[0] < f.length() ? f.charAt(pos[0]) : 0;
+        if (c == '!') {
+            pos[0]++;
+            return "(?!" + simpleUnary(f, pos) + ")";
+        }
+        if (c == '(') {
+            final int open = pos[0]++;
+            final String regex = simpleOr(f, pos);
+            if (pos[0] >= f.length()) {
+                throw new IllegalArgumentException("Missing ) for the ( at position " + (open + 1));
+            }
+            if (f.charAt(pos[0]) != ')') {
+                throw new IllegalArgumentException("Missing & or | at position " + (pos[0] + 1));
+            }
+            pos[0]++;
+            skipSpaces(f, pos);
+            return regex;
+        }
+        final int start = pos[0];
+        while (pos[0] < f.length() && "!&|()".indexOf(f.charAt(pos[0])) < 0) pos[0]++;
+        final String name = f.substring(start, pos[0]).trim();
+        if (name.isEmpty()) {
+            throw new IllegalArgumentException("Missing ore name at position " + (start + 1));
+        }
+        return anyNameMatches(wildcardToRegex(name));
+    }
+
+    private static void skipSpaces(String f, int[] pos) {
+        while (pos[0] < f.length() && Character.isWhitespace(f.charAt(pos[0]))) pos[0]++;
     }
 
     /**

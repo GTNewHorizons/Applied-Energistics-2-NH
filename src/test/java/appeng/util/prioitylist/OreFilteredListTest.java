@@ -114,6 +114,119 @@ public class OreFilteredListTest {
         assertInvalid(OreFilterMode.REGEX, "*ingot");
     }
 
+    private static final OreFilterMode SIMPLE = OreFilterMode.SIMPLE;
+
+    @Test
+    public void simpleModeMatchesWholeNamesWithWildcards() {
+        assertMatches(SIMPLE, "ingotIron", "ingotIron");
+        assertRejects(SIMPLE, "ingotIron", "ingotIronSmall");
+        assertRejects(SIMPLE, "Iron", "ingotIron");
+        assertMatches(SIMPLE, "ingot*", "ingotIron");
+        assertMatches(SIMPLE, "*Iron", "ingotIron");
+        assertMatches(SIMPLE, "*got*", "ingotIron");
+        assertMatches(SIMPLE, "in*I*n", "ingotIron");
+        assertRejects(SIMPLE, "in*I*n", "ingotIrons");
+        assertMatches(SIMPLE, " ingotIron ", "ingotIron");
+        assertMatches(SIMPLE, "ingot*", "plateIron", "ingotIron");
+        // a wildcard never reaches into the next ore name of the same item
+        assertRejects(SIMPLE, "ingot*Gold", "ingotIron", "dustGold");
+    }
+
+    @Test
+    public void simpleModeStarAloneNeedsAnOreName() {
+        assertMatches(SIMPLE, "*", "ingotIron");
+        assertRejects(SIMPLE, "*");
+        assertMatches(SIMPLE, "!*");
+        assertRejects(SIMPLE, "**");
+    }
+
+    @Test
+    public void simpleModeOperandsLookAtAllNamesOfTheItem() {
+        assertMatches(SIMPLE, "ingot*&*Gold", "ingotIron", "dustGold");
+        assertRejects(SIMPLE, "ingot*&*Gold", "ingotIron");
+        assertMatches(SIMPLE, "ingot*|*Gold", "dustGold");
+        assertRejects(SIMPLE, "!ingot*", "dustGold", "ingotIron");
+        assertMatches(SIMPLE, "!ingot*", "dustGold");
+        assertMatches(SIMPLE, "!ingot*");
+        assertRejects(SIMPLE, "ingot*");
+    }
+
+    @Test
+    public void simpleModeAndBindsTighterThanOr() {
+        // A | (B & C), where Mixed reads (A | B) & C
+        assertMatches(SIMPLE, "ingotIron|dust*&*Gold", "ingotIron");
+        assertRejects(OreFilterMode.MIXED, "ingotIron|dust*&*Gold", "ingotIron");
+        assertMatches(SIMPLE, "dust*&*Gold|ingotIron", "ingotIron");
+        assertMatches(SIMPLE, "ingotIron|dust*&*Gold", "dustGold");
+        assertRejects(SIMPLE, "ingotIron|dust*&*Gold", "dustIron");
+    }
+
+    @Test
+    public void simpleModeBracketsGroup() {
+        assertRejects(SIMPLE, "(ingotIron|dust*)&*Gold", "ingotIron");
+        assertMatches(SIMPLE, "(ingotIron|dust*)&*Gold", "dustGold");
+        assertMatches(SIMPLE, "(ingot*|dust*)&!*Iron", "ingotGold");
+        assertRejects(SIMPLE, "(ingot*|dust*)&!*Iron", "ingotIron");
+        assertRejects(SIMPLE, "(ingot*|dust*)&!*Iron", "plateGold");
+        assertMatches(SIMPLE, "((ingot*))", "ingotIron");
+        assertMatches(SIMPLE, " ( ingot* | ( dust* & *Gold ) ) ", "dustGold");
+        assertRejects(SIMPLE, " ( ingot* | ( dust* & *Gold ) ) ", "dustIron");
+        assertMatches(SIMPLE, "plate*|(ingot*|dust*)&(*Iron|*Gold)", "dustGold");
+        assertRejects(SIMPLE, "plate*|(ingot*|dust*)&(*Iron|*Gold)", "dustTin");
+        assertMatches(SIMPLE, "plate*|(ingot*|dust*)&(*Iron|*Gold)", "plateTin");
+    }
+
+    @Test
+    public void simpleModeNegationAppliesToTheNextOperandOrGroup() {
+        assertRejects(SIMPLE, "!(ingot*|dust*)", "dustIron");
+        assertMatches(SIMPLE, "!(ingot*|dust*)", "plateIron");
+        assertMatches(SIMPLE, "!(ingot*&*Iron)", "ingotGold");
+        assertRejects(SIMPLE, "!(ingot*&*Iron)", "ingotIron");
+        assertMatches(SIMPLE, "!!ingotIron", "ingotIron");
+        assertRejects(SIMPLE, "!!ingotIron", "ingotGold");
+        assertMatches(SIMPLE, "! ! (ingotIron)", "ingotIron");
+        // ! binds tighter than &
+        assertMatches(SIMPLE, "!ingot*&*Iron", "dustIron");
+        assertRejects(SIMPLE, "!ingot*&*Iron", "dustGold");
+    }
+
+    @Test
+    public void simpleModeHasNoRegexFeatures() {
+        assertMatches(SIMPLE, "a.b", "a.b");
+        assertRejects(SIMPLE, "a.b", "axb");
+        assertRejects(SIMPLE, "in.*n", "ingotIron");
+        assertMatches(SIMPLE, "in.*n", "in.Iron");
+        assertRejects(SIMPLE, "ingotX?Iron", "ingotIron");
+        assertRejects(SIMPLE, "ingot[IG]*", "ingotIron");
+        assertMatches(SIMPLE, "ingot[IG]*", "ingot[IG]ron");
+        assertRejects(SIMPLE, "^ingotIron$", "ingotIron");
+        assertRejects(SIMPLE, "ingot+", "ingott");
+        assertMatches(SIMPLE, "ingot+", "ingot+");
+        assertRejects(SIMPLE, "n{2}*", "nnn");
+        assertRejects(SIMPLE, "ingot\\w*", "ingotIron");
+        assertMatches(SIMPLE, "a\\Eb*", "a\\Ebc");
+        assertRejects(SIMPLE, "\\Qingot", "ingot");
+        // would be a broken regex
+        assertMatches(SIMPLE, "ingot[", "ingot[");
+        assertMatches(SIMPLE, "*{", "ingot{");
+    }
+
+    @Test
+    public void simpleModeRejectsBrokenSyntax() {
+        for (String expression : new String[] { "(ingotIron", "ingotIron)", "((ingotIron)", "(ingotIron))", ")", "(",
+                "()", "!", "ingotIron&", "&ingotIron", "ingotIron|", "|ingotIron", "ingotIron&&dustIron",
+                "ingotIron||dustIron", "ingotIron&|dustIron", "ingotIron!", "ingot!Iron", "ingotIron (dustIron)",
+                "(ingotIron) dustIron", "(ingotIron)(dustIron)", "(ingotIron)!dustIron", "ingotIron&()", "!&ingotIron",
+                "&", "|" }) {
+            assertInvalid(SIMPLE, expression);
+        }
+    }
+
+    @Test
+    public void blankSimpleFilterIsNoFilter() {
+        assertNull(OreFilteredList.makeNameMatcher("  ", SIMPLE));
+    }
+
     // Mixed mode must keep behaving exactly like the filter did before modes existed. LegacyFilter below is that old
     // code, kept as the reference.
 
