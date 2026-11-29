@@ -68,6 +68,7 @@ public enum Settings {
     PLACE_BLOCK(EnumSet.of(YesNo.YES, YesNo.NO)),
 
     SCHEDULING_MODE(EnumSet.allOf(SchedulingMode.class)),
+    ORE_FILTER_MODE(EnumSet.allOf(OreFilterMode.class)),
     SAVE_SEARCH(EnumSet.allOf(SaveSearchMode.class)),
     CRAFTING_STATUS(EnumSet.allOf(CraftingStatus.class)),
 
