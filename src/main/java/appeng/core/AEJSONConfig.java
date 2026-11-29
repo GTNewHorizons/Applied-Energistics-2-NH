@@ -270,10 +270,10 @@ public class AEJSONConfig {
         }
 
         int randomWeight = rand.nextInt(totalWeight);
-        int cumulitive = 0;
+        int cumulative = 0;
         for (int i = 0; i < totalWeights.length; i++) {
-            cumulitive += totalWeights[i];
-            if (randomWeight <= cumulitive) {
+            cumulative += totalWeights[i];
+            if (randomWeight < cumulative) {
                 return loot_tables.get(i);
             }
         }
