@@ -28,6 +28,7 @@ import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Upgrades;
 import appeng.api.exceptions.AppEngException;
 import appeng.api.implementations.items.IStorageCell;
@@ -473,6 +474,11 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
     @Override
     public String getOreFilter() {
         return this.cellType.getOreFilter(this.cellItem);
+    }
+
+    @Override
+    public OreFilterMode getOreFilterMode() {
+        return this.cellType.getOreFilterMode(this.cellItem);
     }
 
     @Override

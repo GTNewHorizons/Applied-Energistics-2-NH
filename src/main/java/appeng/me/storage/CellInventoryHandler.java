@@ -15,6 +15,7 @@ import net.minecraft.item.ItemStack;
 
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.IncludeExclude;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Upgrades;
 import appeng.api.implementations.items.IUpgradeModule;
 import appeng.api.storage.ICellCacheRegistry;
@@ -69,14 +70,14 @@ public abstract class CellInventoryHandler<StackType extends IAEStack<StackType>
             }
 
             if (hasOreFilter) {
-                setOreFilteredList(filter);
+                setOreFilteredList(filter, ci.getOreFilterMode());
             } else {
                 setPriorityList(hasFuzzy, config, fzMode);
             }
         }
     }
 
-    protected void setOreFilteredList(String filter) {}
+    protected void setOreFilteredList(String filter, OreFilterMode mode) {}
 
     protected void setPriorityList(boolean hasFuzzy, IAEStackInventory config, FuzzyMode fzMode) {}
 

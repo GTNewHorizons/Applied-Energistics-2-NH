@@ -17,6 +17,7 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.storage.data.IAEStack;
 import appeng.items.contents.CellConfigLegacy;
 import appeng.items.contents.CellConfigLegacyWrapper;
@@ -140,4 +141,11 @@ public interface ICellInventory<StackType extends IAEStack<StackType>> extends I
     int getStatusForCell();
 
     String getOreFilter();
+
+    /**
+     * @return how the text of {@link #getOreFilter()} is interpreted
+     */
+    default OreFilterMode getOreFilterMode() {
+        return OreFilterMode.MIXED;
+    }
 }
