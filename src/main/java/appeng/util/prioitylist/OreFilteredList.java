@@ -140,7 +140,8 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
      * @throws RuntimeException if the filter is not valid in the given mode
      */
     static Predicate<String[]> makeNameMatcher(String f, OreFilterMode mode) {
-        if (notAWildcard(f)) {
+        if (f.isEmpty()) return null;
+        if (mode == OreFilterMode.REGEX || mode == OreFilterMode.MIXED && notAWildcard(f)) {
             final Predicate<String> test = Pattern.compile(f).asPredicate();
             return (names) -> Stream.of(names).anyMatch(test);
         }

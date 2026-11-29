@@ -3,7 +3,9 @@ package appeng.util.prioitylist;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -53,6 +55,63 @@ public class OreFilteredListTest {
 
     private static String[] names(String... names) {
         return names;
+    }
+
+    private static void assertMatches(OreFilterMode mode, String expression, String... names) {
+        assertTrue(
+                mode + " \"" + expression + "\" should match " + String.join(",", names),
+                OreFilteredList.makeNameMatcher(expression, mode).test(names));
+    }
+
+    private static void assertRejects(OreFilterMode mode, String expression, String... names) {
+        assertFalse(
+                mode + " \"" + expression + "\" should not match " + String.join(",", names),
+                OreFilteredList.makeNameMatcher(expression, mode).test(names));
+    }
+
+    private static void assertInvalid(OreFilterMode mode, String expression) {
+        try {
+            OreFilteredList.makeNameMatcher(expression, mode);
+        } catch (RuntimeException expected) {
+            return;
+        }
+        fail(mode + " \"" + expression + "\" should be invalid");
+    }
+
+    @Test
+    public void emptyFilterIsNoFilterInEveryMode() {
+        for (OreFilterMode mode : OreFilterMode.values()) {
+            assertNull(OreFilteredList.makeNameMatcher("", mode));
+        }
+    }
+
+    @Test
+    public void regexModeTreatsTheSimplifiedSyntaxAsRegex() {
+        // In Mixed mode this text has no trigger character, so each side is an exact name.
+        assertRejects(OreFilterMode.MIXED, "ingot|dust", "ingotIron");
+        assertMatches(OreFilterMode.REGEX, "ingot|dust", "ingotIron");
+        assertMatches(OreFilterMode.REGEX, "ingot|dust", "plateIron", "dustIron");
+        assertRejects(OreFilterMode.REGEX, "ingot|dust", "plateIron");
+
+        assertMatches(OreFilterMode.MIXED, "ingot*", "ingotIron");
+        assertMatches(OreFilterMode.REGEX, "ingot*", "ingoIron");
+        assertRejects(OreFilterMode.REGEX, "!ingotIron", "plateIron");
+        assertMatches(OreFilterMode.REGEX, "ingot.ron", "ingotIron");
+    }
+
+    @Test
+    public void regexModeMatchesAnywhereInANameUnlessAnchored() {
+        assertMatches(OreFilterMode.REGEX, "Iron", "ingotIron");
+        assertRejects(OreFilterMode.REGEX, "^Iron", "ingotIron");
+        assertMatches(OreFilterMode.REGEX, "^(ingot|dust)Iron$", "dustIron");
+        assertRejects(OreFilterMode.REGEX, "^(ingot|dust)Iron$", "dustIronSmall");
+        assertRejects(OreFilterMode.REGEX, "Iron");
+    }
+
+    @Test
+    public void regexModeRejectsABrokenPattern() {
+        assertInvalid(OreFilterMode.REGEX, "(ingot");
+        assertInvalid(OreFilterMode.REGEX, "*ingot");
     }
 
     // Mixed mode must keep behaving exactly like the filter did before modes existed. LegacyFilter below is that old
