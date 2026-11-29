@@ -3,7 +3,6 @@ package appeng.util.prioitylist;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -144,14 +143,51 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         if (notAWildcard(f)) {
             final Predicate<String> test = Pattern.compile(f).asPredicate();
             return (names) -> Stream.of(names).anyMatch(test);
-        } else if (!f.isEmpty()) {
-            return makeBooleanMatcher(f, OreFilteredList::filterToNamesPredicate);
         }
-        return null;
+        final String regex = mixedToRegex(f);
+        return regex == null ? null : joinedNamesMatcher(regex);
     }
 
-    static <T> Predicate<T> makeBooleanMatcher(String f, Function<String, Predicate<T>> predicateFactory) {
-        Predicate<T> matcher = null;
+    // The simplified syntax compiles to one regex that is run once against all ore names of an item, joined with line
+    // breaks. Every operand becomes a lookahead that searches the lines for a matching name, so "and" is two lookaheads
+    // in a row, "or" is an alternation of them and "not" is a negative lookahead.
+
+    private static Predicate<String[]> joinedNamesMatcher(String regex) {
+        final Pattern pattern = Pattern.compile(regex, Pattern.MULTILINE | Pattern.UNIX_LINES);
+        return (names) -> pattern.matcher(String.join("\n", names)).lookingAt();
+    }
+
+    /**
+     * @param nameRegex regex for one whole ore name
+     */
+    private static String anyNameMatches(String nameRegex) {
+        return "(?=(?s:.*)^" + nameRegex + "$)";
+    }
+
+    /**
+     * Regex for one whole ore name where {@code *} is a wildcard and every other character is literal.
+     */
+    private static String wildcardToRegex(String filter) {
+        if (StringUtils.countMatches(filter, "*") == filter.length()) {
+            return ".+";
+        }
+        final StringBuilder regex = new StringBuilder();
+        for (String literal : StringUtils.splitPreserveAllTokens(filter, '*')) {
+            if (!literal.isEmpty()) regex.append(Pattern.quote(literal));
+            regex.append(".*");
+        }
+        regex.setLength(regex.length() - 2);
+        return regex.toString();
+    }
+
+    /**
+     * Mixed mode without regex trigger characters: operands split by {@code &} and {@code |}, combined strictly left to
+     * right, each with at most one leading {@code !}.
+     *
+     * @return null if there is no operand
+     */
+    private static String mixedToRegex(String f) {
+        String regex = null;
         final Matcher operands = BOOLEAN_OPERAND_PATTERN.matcher(f);
         int endLast = 0;
 
@@ -161,20 +197,32 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
             boolean negated = filter.startsWith("!");
             if (negated) filter = filter.substring(1);
 
-            Predicate<T> test = predicateFactory.apply(filter);
+            String test = anyNameMatches(mixedOperandToRegex(filter));
 
-            if (negated) test = test.negate();
+            if (negated) test = "(?!" + test + ")";
 
-            if (matcher == null) {
-                matcher = test;
+            if (regex == null) {
+                regex = test;
             } else {
                 boolean or = f.substring(endLast, operands.start()).contains("|");
-                matcher = or ? matcher.or(test) : matcher.and(test);
+                regex = or ? "(?:" + regex + "|" + test + ")" : regex + test;
             }
 
             endLast = operands.end();
         }
-        return matcher;
+        return regex;
+    }
+
+    /**
+     * Mixed mode has always treated an operand with stars in other places than a single one at the start or end, or one
+     * at each end, as a raw regex fragment, so {@code . ? { }} are live there and literal everywhere else.
+     */
+    private static String mixedOperandToRegex(String filter) {
+        final int numStars = StringUtils.countMatches(filter, "*");
+        final boolean literal = numStars == filter.length() || numStars == 0
+                || numStars == 1 && (filter.startsWith("*") || filter.endsWith("*"))
+                || numStars == 2 && filter.startsWith("*") && filter.endsWith("*");
+        return literal ? wildcardToRegex(filter) : filter.replace("*", ".*");
     }
 
     private static class OreListMatcher implements Predicate<IAEItemStack> {
@@ -230,34 +278,6 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         public String toString() {
             return "ItemRef [ref=" + this.ref
                     .getUnlocalizedName() + ", damage=" + this.damage + ", hash=" + this.hash + ']';
-        }
-    }
-
-    private static Predicate<String[]> filterToNamesPredicate(String filter) {
-        final Predicate<String> test = filterToPredicate(filter);
-        return (names) -> Stream.of(names).anyMatch(test);
-    }
-
-    private static Predicate<String> filterToPredicate(String filter) {
-        int numStars = StringUtils.countMatches(filter, "*");
-        if (numStars == filter.length()) {
-            return (str) -> true;
-        } else if (filter.length() > 2 && filter.startsWith("*") && filter.endsWith("*") && numStars == 2) {
-            final String pattern = filter.substring(1, filter.length() - 1);
-            return (str) -> str.contains(pattern);
-        } else if (filter.length() >= 2 && filter.startsWith("*") && numStars == 1) {
-            final String pattern = filter.substring(1);
-            return (str) -> str.endsWith(pattern);
-        } else if (filter.length() >= 2 && filter.endsWith("*") && numStars == 1) {
-            final String pattern = filter.substring(0, filter.length() - 1);
-            return (str) -> str.startsWith(pattern);
-        } else if (numStars == 0) {
-            return (str) -> str.equals(filter);
-        } else {
-            String filterRegexFragment = filter.replace("*", ".*");
-            String regexPattern = "^" + filterRegexFragment + "$";
-            final Pattern pattern = Pattern.compile(regexPattern);
-            return pattern.asPredicate();
         }
     }
 }
