@@ -16,6 +16,8 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerPickupXpEvent;
 import net.minecraftforge.oredict.OreDictionary;
 import net.p455w0rd.wirelesscraftingterminal.api.IWirelessCraftingTerminalItem;
 import net.p455w0rd.wirelesscraftingterminal.common.WCTGuiHandler;
@@ -257,17 +259,15 @@ public class ItemMagnet extends Item {
             return;
         }
 
-        // List<ItemStack> filteredList = getFilteredItems(getItemStack());
-        // items
-        Iterator<? extends Entity> iterator = getEntitiesInRange(
+        final Iterator<EntityItem> itemIterator = getEntitiesInRange(
                 EntityItem.class,
                 world,
                 (int) player.posX,
                 (int) player.posY,
                 (int) player.posZ,
                 distanceFromPlayer).iterator();
-        while (iterator.hasNext()) {
-            EntityItem itemToGet = (EntityItem) iterator.next();
+        while (itemIterator.hasNext()) {
+            EntityItem itemToGet = itemIterator.next();
             // func_145800_j = player that dropped the item if any
             if (itemToGet.func_145800_j() != null && itemToGet.func_145800_j().equals(player.getCommandSenderName())) {
                 continue;
@@ -294,29 +294,25 @@ public class ItemMagnet extends Item {
         }
 
         // xp
-        iterator = getEntitiesInRange(
+        final List<EntityXPOrb> xpOrbs = getEntitiesInRange(
                 EntityXPOrb.class,
                 world,
                 (int) player.posX,
                 (int) player.posY,
                 (int) player.posZ,
-                distanceFromPlayer).iterator();
-        while (iterator.hasNext()) {
-            EntityXPOrb xpToGet = (EntityXPOrb) iterator.next();
-            if (xpToGet.isDead || xpToGet.isInvisible()) {
-                continue;
+                distanceFromPlayer);
+        for (EntityXPOrb orb : xpOrbs) {
+            if (orb.field_70532_c == 0 && orb.isEntityAlive()) {
+                if (MinecraftForge.EVENT_BUS.post(new PlayerPickupXpEvent(player, orb))) continue;
+                world.playSoundAtEntity(
+                        player,
+                        "random.orb",
+                        0.1F,
+                        0.5F * ((world.rand.nextFloat() - world.rand.nextFloat()) * 0.7F + 1.8F));
+                player.onItemPickup(orb, 1);
+                player.addExperience(orb.xpValue);
+                orb.setDead();
             }
-            int xpAmount = xpToGet.xpValue;
-            xpToGet.xpValue = 0;
-            player.xpCooldown = 0;
-            player.addExperience(xpAmount);
-            xpToGet.setDead();
-            xpToGet.setInvisible(true);
-            world.playSoundAtEntity(
-                    player,
-                    "random.orb",
-                    0.08F,
-                    0.5F * ((world.rand.nextFloat() - world.rand.nextFloat()) * 0.7F + 1.8F));
         }
     }
 
