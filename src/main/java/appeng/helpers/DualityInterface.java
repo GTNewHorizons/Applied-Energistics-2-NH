@@ -94,6 +94,7 @@ import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IStorageBus;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IStorageMonitorable;
@@ -116,6 +117,7 @@ import appeng.me.helpers.IGridProxyable;
 import appeng.me.storage.MEMonitorIInventory;
 import appeng.me.storage.MEMonitorPassThrough;
 import appeng.me.storage.NullInventory;
+import appeng.parts.automation.PartSharedItemBus;
 import appeng.parts.automation.StackUpgradeInventory;
 import appeng.parts.automation.UpgradeInventory;
 import appeng.tile.inventory.AppEngInternalAEInventory;
@@ -141,6 +143,7 @@ import appeng.util.inv.MEInventoryCrafting;
 import appeng.util.inv.WrapperInvSlot;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.Loader;
+import crazypants.enderio.conduit.TileConduitBundle;
 import gregtech.api.metatileentity.BaseMetaPipeEntity;
 
 public class DualityInterface implements IGridTickable, IStorageMonitorable, IInventoryDestination, IAEAppEngInventory,
@@ -152,6 +155,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     private static final Collection<Block> BAD_BLOCKS = new HashSet<>(100);
     private static final IPatternTargetKey UNKNOWN_PATTERN_TARGET = pattern -> PatternMatch.UNKNOWN;
+    private static final IPatternTargetKey EXCLUDED_PATTERN_TARGET = pattern -> PatternMatch.NO_MATCH;
     private final int[] sides = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
     private final IAEItemStack[] requireWork = { null, null, null, null, null, null, null, null, null };
     private final MultiCraftingTracker craftingTracker;
@@ -1695,6 +1699,15 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             }
 
             final ForgeDirection face = direction.getOpposite();
+            final IPart part = Platform.getPartFromTE(directedTile, face);
+            if (directedTile instanceof IInterfaceHost || part instanceof IInterfaceHost
+                    || part instanceof IStorageBus
+                    || part instanceof PartSharedItemBus
+                    || Platform.isEIOLoaded && directedTile instanceof TileConduitBundle) {
+                keys.add(EXCLUDED_PATTERN_TARGET);
+                continue;
+            }
+
             final IPatternTargetKeyProvider target = getCapability(directedTile, IPatternTargetKeyProvider.class, face);
             if (target != null) {
                 final IPatternTargetKey key = target.getTargetKey();
