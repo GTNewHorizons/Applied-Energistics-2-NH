@@ -16,6 +16,8 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -615,10 +617,9 @@ public class TileArcaneAssembler extends AENetworkInvTile implements ICraftingPr
         if ((this.isCrafting) && this.internalInventory.getHasStack(TARGET_SLOT_INDEX)) {
             // Add what is being crafted and the percent it is complete
             tooltip.add(
-                    String.format(
-                            "%s, %.0f%%",
-                            this.internalInventory.getStackInSlot(TARGET_SLOT_INDEX).getDisplayName(),
-                            ((this.getPercentComplete() * 100.0F))));
+                    this.internalInventory.getStackInSlot(TARGET_SLOT_INDEX).getDisplayName() + ", "
+                            + NumberFormatUtil.formatNumber(Math.round(this.getPercentComplete() * 100.0F))
+                            + "%");
         }
 
         // Build vis amounts
@@ -631,7 +632,9 @@ public class TileArcaneAssembler extends AENetworkInvTile implements ICraftingPr
             strAspects.append(ThEGuiHelper.INSTANCE.getAspectChatColor(primal));
 
             // Add amount
-            strAspects.append((this.storedVis.getAmount(primal) / (float) TileArcaneAssembler.CVIS_MULTIPLER));
+            strAspects.append(
+                    NumberFormatUtil.formatNumber(
+                            this.storedVis.getAmount(primal) / (float) TileArcaneAssembler.CVIS_MULTIPLER));
 
             // Are there more primals after this one?
             if ((i + 1) < TileArcaneAssembler.PRIMALS.length) {

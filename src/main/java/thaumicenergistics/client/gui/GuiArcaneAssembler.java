@@ -11,6 +11,8 @@ import net.minecraft.world.World;
 import org.apache.commons.lang3.StringUtils;
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.core.localization.ColorUtils;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -237,16 +239,16 @@ public class GuiArcaneAssembler extends ThEBaseGui {
                 // Add the amount
                 int amount = ((ContainerArcaneAssembler) this.inventorySlots).assembler.getStoredVis()
                         .getAmount(aspect);
-                this.tooltip.add(Float.toString(amount / 10.0F) + " / 150");
+                this.tooltip.add(
+                        NumberFormatUtil.formatNumber(amount / 10.0F) + " / "
+                                + NumberFormatUtil.formatNumber(TileArcaneAssembler.MAX_STORED_CVIS / 10));
 
                 // Add the discount
                 float discount = ((ContainerArcaneAssembler) this.inventorySlots).assembler
                         .getVisDiscountForAspect(aspect);
                 this.tooltip.add(
-                        String.format(
-                                "%.0f%% %s",
-                                (discount * 100.0F),
-                                StatCollector.translateToLocal("tc.vis.costavg")));
+                        NumberFormatUtil.formatNumber(Math.round(discount * 100.0F)) + "% "
+                                + StatCollector.translateToLocal("tc.vis.costavg"));
 
                 // Stop searching
                 break;

@@ -26,8 +26,8 @@ thaumicenergistics.item.material.diffusion.core.name=Zersetzungskern
 thaumicenergistics.item.material.coalescence.core.name=Zusammensetzungskern
 
 #Tooltips
-thaumicenergistics.tooltip.essentia.cell.bytes=%s von %s genutzte Bytes
-thaumicenergistics.tooltip.essentia.cell.types=%s von %s Essentia-Typen
+thaumicenergistics.tooltip.essentia.cell.bytes=§f%s§7 von §2%s §7genutzte Bytes
+thaumicenergistics.tooltip.essentia.cell.types=§f%s§7 von §2%s §7Essentia-Typen
 thaumicenergistics.tooltip.button.void=Leere erlauben
 thaumicenergistics.tooltip.button.void.disabled=Essentia nicht verwerfen
 thaumicenergistics.tooltip.button.void.allowed=Essentia verwerfen, wenn das Glas voll ist
