@@ -46,7 +46,10 @@ public final class PartInterfaceDataProvider extends BasePartWailaDataProvider {
                                 IAEStack<?> stack = Platform.readStackNBT(stackTag);
 
                                 if (stack != null) {
-                                    currentToolTip.add("> " + stack.getStackSize() + " " + stack.getDisplayName());
+                                    currentToolTip.add(
+                                            "> " + Platform.formatStackAmount(stack, stack.getStackSize())
+                                                    + " "
+                                                    + stack.getDisplayName());
                                 } else {
                                     currentToolTip.add("ERROR");
                                 }
