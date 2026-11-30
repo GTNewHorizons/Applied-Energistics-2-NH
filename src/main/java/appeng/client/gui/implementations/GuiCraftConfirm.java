@@ -81,6 +81,8 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
     public static final int LIST_VIEW_TEXTURE_BELOW_TOP_ROW_Y = 41;
     public static final int LIST_VIEW_TEXTURE_ABOVE_BOTTOM_ROW_Y = 110;
     public static final int LIST_VIEW_TEXTURE_ROW_HEIGHT = 23;
+    private static final int MISSING_CELL_U = 9;
+    private static final int MISSING_CELL_V = 206;
 
     /** How many pixels tall is the list view texture minus the space for rows of items */
     public static final int LIST_VIEW_TEXTURE_NONROW_HEIGHT = LIST_VIEW_TEXTURE_HEIGHT
@@ -552,14 +554,15 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                 final int posY = y * offY + yo;
 
                 if (red) {
-                    final int startX = x * (1 + sectionLength) + xo;
-                    final int startY = posY - 3;
-                    drawRect(
-                            startX,
-                            startY,
-                            startX + sectionLength,
-                            startY + offY - 1,
-                            ColorUtils.craftConfirmMissingItem.getColor());
+                    this.bindTexture("guis/craftingreport.png");
+                    GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+                    this.drawTexturedModalRect(
+                            x * (1 + sectionLength) + xo,
+                            posY - 3,
+                            MISSING_CELL_U,
+                            MISSING_CELL_V,
+                            sectionLength,
+                            offY - 1);
                 }
 
                 GL11.glPushMatrix();
