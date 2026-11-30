@@ -11,6 +11,7 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
 
@@ -92,13 +93,16 @@ public class GuiAdvancedMemoryCard extends GuiScreen {
         refreshButton = new RefreshButton();
         typeSelector = new WidgetTypeSelector(0, 0, createTypeSelectorList(), typeButton);
         sortRules = Arrays.asList(
-                "§b§n" + I18n.format("gui.advanced_memory_card.sortinfo1"),
-                "§9@in§7 - " + I18n.format("gui.advanced_memory_card.sortinfo2"),
-                "§6@out§7 - " + I18n.format("gui.advanced_memory_card.sortinfo3"),
-                "§a@b§7 - " + I18n.format("gui.advanced_memory_card.sortinfo4"),
-                "§c@u§7 - " + I18n.format("gui.advanced_memory_card.sortinfo5"),
-                "§e@type=<name1>[;<name2>;]...§7 - " + I18n.format("gui.advanced_memory_card.sortinfo6"),
-                "§7" + I18n.format("gui.advanced_memory_card.sortinfo7"));
+                "" + EnumChatFormatting.AQUA
+                        + EnumChatFormatting.UNDERLINE
+                        + I18n.format("gui.advanced_memory_card.sortinfo1"),
+                // The tags are syntax the player types, so they stay out of the lang file
+                I18n.format("gui.advanced_memory_card.sortinfo2", "@in"),
+                I18n.format("gui.advanced_memory_card.sortinfo3", "@out"),
+                I18n.format("gui.advanced_memory_card.sortinfo4", "@b"),
+                I18n.format("gui.advanced_memory_card.sortinfo5", "@u"),
+                I18n.format("gui.advanced_memory_card.sortinfo6", "@type=<name1>[;<name2>;]..."),
+                EnumChatFormatting.GRAY + I18n.format("gui.advanced_memory_card.sortinfo7"));
     }
 
     private static List<InfoWrapper> wrap(List<P2PInfo> p2pInfos) {
@@ -433,7 +437,7 @@ public class GuiAdvancedMemoryCard extends GuiScreen {
                     s.append(' ');
                 }
                 if (s.length() == 0 || s.charAt(0) != '§') {
-                    s.insert(0, "§7");
+                    s.insert(0, EnumChatFormatting.GRAY);
                 }
                 result.add(s.toString());
             }
@@ -519,7 +523,7 @@ public class GuiAdvancedMemoryCard extends GuiScreen {
         }
 
         private void updateHoverText() {
-            String typeName = type != null ? "§a" + type.stack.getDisplayName()
+            String typeName = type != null ? type.stack.getDisplayName()
                     : I18n.format("gui.advanced_memory_card.types.any");
             setHoverText(Collections.singletonList(I18n.format("gui.advanced_memory_card.types.filtered", typeName)));
         }
