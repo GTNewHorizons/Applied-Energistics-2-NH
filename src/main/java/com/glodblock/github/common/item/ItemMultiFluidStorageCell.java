@@ -5,7 +5,6 @@ import java.util.HashMap;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 
@@ -87,10 +86,7 @@ public class ItemMultiFluidStorageCell extends FCBaseItemCell implements IRegist
 
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
-        return StatCollector.translateToLocalFormatted(
-                "item.multi_fluid_storage." + this.totalBytes / 1024 + ".name",
-                CellType.getTypeColor(this.component),
-                EnumChatFormatting.RESET);
+        return StatCollector.translateToLocal("item.multi_fluid_storage." + this.totalBytes / 1024 + ".name");
     }
 
     @Override
