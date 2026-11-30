@@ -9,7 +9,7 @@ item.magnetCard.name=磁场增幅卡
 itemGroup.ae2wct=AE2无线合成终端
 
 //Tooltips
-gui.tooltips.ae2wct.PressShift=按住Shift查看详细信息
+gui.tooltips.ae2wct.PressShift=按住§e§l§oShift§7查看详细信息
 gui.tooltips.ae2wct.OnlyWorks=只能安装在无线合成终端中使用！
 gui.tooltips.ae2wct.TitleDesc=介绍
 gui.tooltips.ae2wct.InfinityBoosterDesc=允许已连接的AE2无线合成终端在任何距离甚至跨维度使用
@@ -37,9 +37,8 @@ gui.tooltips.ae2wct.NBTData=NBT数据
 gui.tooltips.ae2wct.MetaData=Meta数据
 gui.tooltips.ae2wct.OreDict=矿物辞典
 gui.tooltips.ae2wct.FilteredItems=过滤物品
-gui.tooltips.ae2wct.OrPress=或按
-gui.tooltips.ae2wct.Press=按
-gui.tooltips.ae2wct.ToSwitchMode=切换磁场模式
+gui.tooltips.ae2wct.OrPressKey=§o或按 §e§l[%s]
+gui.tooltips.ae2wct.PressKeyToSwitchMode=§o按 §e§l[%s] §7§o切换磁场模式
 
 //Labels
 gui.labels.ae2wct.WirelessTermLabel=无线合成终端

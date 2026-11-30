@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.input.Keyboard;
 
 import com.google.common.base.Optional;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.PowerMultiplier;
@@ -233,14 +234,7 @@ public class ItemWirelessCraftingTerminal extends AERootPoweredItem
     @SideOnly(Side.CLIENT)
     @Override
     public void addCheckedInformation(ItemStack is, EntityPlayer player, List list, boolean displayMore) {
-        String shift = LocaleHandler.PressShift.getLocal().replace(
-                "Shift",
-                EnumChatFormatting.YELLOW + ""
-                        + EnumChatFormatting.BOLD
-                        + ""
-                        + EnumChatFormatting.ITALIC
-                        + "Shift"
-                        + EnumChatFormatting.GRAY);
+        String shift = LocaleHandler.PressShift.getLocal();
         final NBTTagCompound tag = ensureTagCompound(is);
 
         String encKey = tag.getString("key");
@@ -257,9 +251,9 @@ public class ItemWirelessCraftingTerminal extends AERootPoweredItem
         list.add(
                 StatCollector.translateToLocal("gui.appliedenergistics2.StoredEnergy") + ": "
                         + pctTxtColor
-                        + (int) aeCurrPower
+                        + NumberFormatUtil.formatNumber((long) aeCurrPower)
                         + " AE - "
-                        + aeCurrPowerPct
+                        + NumberFormatUtil.formatNumber(aeCurrPowerPct)
                         + "%");
         if (isShiftKeyDown()) {
             String linked = EnumChatFormatting.RED + StatCollector.translateToLocal("gui.appliedenergistics2.Unlinked");
