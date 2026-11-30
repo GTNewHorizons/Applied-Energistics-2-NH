@@ -88,6 +88,15 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
     private static final int ITEMSTACK_TOP_OFFSET = 22;
     private static final int ITEMS_PER_ROW = 3;
 
+    private static final int CELL_ACTIVE_U = 9;
+    private static final int CELL_ACTIVE_V = 184;
+    private static final int CELL_SCHEDULED_U = 76;
+    private static final int CELL_SCHEDULED_V = 184;
+    private static final int CELL_STUCK_U = 9;
+    private static final int CELL_STUCK_V = 206;
+    private static final int CELL_ERROR_U = 76;
+    private static final int CELL_ERROR_V = 206;
+
     private static final int ICON_NO_TARGET = 132;
     private static final int ICON_LOCK_MODE = 133;
     private static final int ICON_BLOCK_MODE = 134;
@@ -402,16 +411,12 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         final int lines = (entry.hasStoredAmount() ? 1 : 0) + (active ? 1 : 0) + (scheduled ? 1 : 0);
         final ScheduledReason scheduledReason = entry.getScheduledReason();
 
+        if (AEConfig.instance.useColoredCraftingStatus && (active || scheduled)) {
+            this.drawCraftingStateCell(x, y, scheduledReason, active);
+        }
+
         GL11.glPushMatrix();
         GL11.glScaled(0.5, 0.5, 0.5);
-
-        if (AEConfig.instance.useColoredCraftingStatus && (active || scheduled)) {
-            final int startX = (x * (1 + SECTION_LENGTH) + ITEMSTACK_LEFT_OFFSET) * 2;
-            final int startY = ((y * SECTION_HEIGHT + ITEMSTACK_TOP_OFFSET) - 3) * 2;
-            final int endX = startX + (SECTION_LENGTH * 2);
-            final int endY = startY + (SECTION_HEIGHT * 2) - 2;
-            drawRect(startX, startY, endX, endY, this.getCraftingStateColor(scheduledReason, active));
-        }
 
         final LinkedList<String> lineList = new LinkedList<>();
         final int negY = ((lines - 1) * 5) / 2;
@@ -515,18 +520,34 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         return tooltipMessage;
     }
 
-    private int getCraftingStateColor(final ScheduledReason scheduledReason, final boolean active) {
-        if (scheduledReason == ScheduledReason.UNDEFINED) {
-            return active ? ColorUtils.craftingCPUActive.getColor() : ColorUtils.craftingCPUInactive.getColor();
+    private void drawCraftingStateCell(final int x, final int y, final ScheduledReason scheduledReason,
+            final boolean active) {
+        final int u;
+        final int v;
+        switch (scheduledReason) {
+            case NO_TARGET, SAME_NETWORK, UNSUPPORTED_STACK -> {
+                u = CELL_ERROR_U;
+                v = CELL_ERROR_V;
+            }
+            case SOMETHING_STUCK -> {
+                u = CELL_STUCK_U;
+                v = CELL_STUCK_V;
+            }
+            default -> {
+                u = active ? CELL_ACTIVE_U : CELL_SCHEDULED_U;
+                v = active ? CELL_ACTIVE_V : CELL_SCHEDULED_V;
+            }
         }
 
-        return switch (scheduledReason) {
-            case UNSUPPORTED_STACK -> ColorUtils.craftingCPUUnsupportedStack.getColor();
-            case SAME_NETWORK -> ColorUtils.craftingCPUSameNetwork.getColor();
-            case SOMETHING_STUCK -> ColorUtils.craftingCPUSomethingStuck.getColor();
-            case NO_TARGET -> ColorUtils.craftingCPUNoTarget.getColor();
-            default -> active ? ColorUtils.craftingCPUActive.getColor() : ColorUtils.craftingCPUInactive.getColor();
-        };
+        this.bindTexture("guis/craftingcpu.png");
+        GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        this.drawTexturedModalRect(
+                x * (1 + SECTION_LENGTH) + ITEMSTACK_LEFT_OFFSET,
+                y * SECTION_HEIGHT + ITEMSTACK_TOP_OFFSET - 3,
+                u,
+                v,
+                SECTION_LENGTH,
+                SECTION_HEIGHT - 1);
     }
 
     private int getScheduledReasonIconIndex(final ScheduledReason scheduledReason, final boolean active) {
