@@ -22,6 +22,7 @@ import net.minecraftforge.fluids.FluidStack;
 import org.lwjgl.opengl.GL11;
 
 import com.glodblock.github.common.item.ItemFluidDrop;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.config.TerminalFontSize;
@@ -204,7 +205,7 @@ public class NEICellViewHandler implements IUsageHandler {
             StackSizeRenderer.drawStackSize(
                     viewStack.stack.relx,
                     viewStack.stack.rely,
-                    viewStack.amount,
+                    NumberFormatUtil.formatFluidSlotAmount(viewStack.amount),
                     fontRenderer,
                     TerminalFontSize.SMALL);
         }

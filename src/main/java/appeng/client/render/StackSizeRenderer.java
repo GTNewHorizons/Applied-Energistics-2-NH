@@ -4,14 +4,27 @@ import net.minecraft.client.gui.FontRenderer;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.TerminalFontSize;
-import appeng.util.ReadableNumberConverter;
+import appeng.api.storage.data.IAEStack;
+import appeng.util.AEFormatOptions;
+import appeng.util.Platform;
 
 public class StackSizeRenderer {
 
     public static void drawStackSize(int offsetX, int offsetY, long stackSize, FontRenderer font,
             TerminalFontSize fontSize) {
         drawStackSize(offsetX, offsetY, getToBeRenderedStackSize(stackSize, fontSize), font, fontSize);
+    }
+
+    /**
+     * Like {@link #drawStackSize(int, int, long, FontRenderer, TerminalFontSize)}, but a fluid gets
+     * {@link #getToBeRenderedStackSize(IAEStack, long, TerminalFontSize)}.
+     */
+    public static void drawStackSize(int offsetX, int offsetY, IAEStack<?> stack, long stackSize, FontRenderer font,
+            TerminalFontSize fontSize) {
+        drawStackSize(offsetX, offsetY, getToBeRenderedStackSize(stack, stackSize, fontSize), font, fontSize);
     }
 
     public static void drawStackSize(int offsetX, int offsetY, String customText, FontRenderer font,
@@ -69,9 +82,22 @@ public class StackSizeRenderer {
 
     public static String getToBeRenderedStackSize(final long originalSize, TerminalFontSize fontSize) {
         if (fontSize == TerminalFontSize.LARGE) {
-            return ReadableNumberConverter.INSTANCE.toSlimReadableForm(originalSize);
+            return NumberFormatUtil.formatNumberCompact(originalSize, AEFormatOptions.COMPACT_SHORT);
         } else {
-            return ReadableNumberConverter.INSTANCE.toWideReadableForm(originalSize);
+            return Platform.formatCompact(originalSize);
         }
+    }
+
+    /**
+     * Fluids use GTNHLib's shared slot amount so they look the same as in every other mod: no unit unless the player
+     * turns it on, and short enough for half scale. Anything else goes through
+     * {@link #getToBeRenderedStackSize(long, TerminalFontSize)}.
+     */
+    public static String getToBeRenderedStackSize(final IAEStack<?> stack, final long originalSize,
+            TerminalFontSize fontSize) {
+        if (stack != null && stack.isFluid()) {
+            return NumberFormatUtil.formatFluidSlotAmount(originalSize);
+        }
+        return getToBeRenderedStackSize(originalSize, fontSize);
     }
 }

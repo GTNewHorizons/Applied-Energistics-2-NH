@@ -97,6 +97,7 @@ public class GuiLevelEmitter extends GuiUpgradeable {
                     StackSizeRenderer.drawStackSize(
                             this.getX(),
                             this.getY(),
+                            this.getAEStack(),
                             GuiLevelEmitter.this.container.getStoredAmount(),
                             mc.fontRenderer,
                             AEConfig.instance.getTerminalFontSize());

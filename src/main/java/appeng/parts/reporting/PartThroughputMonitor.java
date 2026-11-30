@@ -20,9 +20,7 @@ import appeng.client.texture.CableBusTextures;
 import appeng.core.settings.TickRates;
 import appeng.helpers.Reflected;
 import appeng.me.GridAccessException;
-import appeng.util.IWideReadableNumberConverter;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 import io.netty.buffer.ByteBuf;
 
 /**
@@ -62,8 +60,6 @@ public class PartThroughputMonitor extends AbstractPartMonitor implements IGridT
             }
         }
     }
-
-    private static final IWideReadableNumberConverter NUMBER_CONVERTER = ReadableNumberConverter.INSTANCE;
 
     private static final CableBusTextures FRONT_BRIGHT_ICON = CableBusTextures.PartThroughputMonitor_Bright;
     private static final CableBusTextures FRONT_DARK_ICON = CableBusTextures.PartThroughputMonitor_Dark;
@@ -168,10 +164,10 @@ public class PartThroughputMonitor extends AbstractPartMonitor implements IGridT
         GL11.glScalef(1.0f / 120.0f, 1.0f / 120.0f, 1.0f / 120.0f);
 
         final long stackSize = ais.getStackSize();
-        final String renderedStackSize = NUMBER_CONVERTER.toWideReadableForm(stackSize);
+        final String renderedStackSize = Platform.formatCompact(stackSize);
 
         final String renderedStackSizeChange = (this.itemNumsChange > 0 ? "+" : "")
-                + (Platform.formatNumberDoubleRestrictedByWidth(this.itemNumsChange, 5))
+                + Platform.formatCompactRate(this.itemNumsChange)
                 + (this.timeMode.label);
 
         final FontRenderer fr = Minecraft.getMinecraft().fontRenderer;

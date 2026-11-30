@@ -26,6 +26,7 @@ import appeng.core.localization.ColorUtils;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketColorSelect;
 import appeng.items.tools.powered.ToolColorApplicator;
+import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -299,7 +300,7 @@ public class GuiColorSelect extends GuiScreen {
 
             GL11.glPushMatrix();
 
-            final var stackSizeStr = String.valueOf(this.stackCount);
+            final var stackSizeStr = Platform.formatCompact(this.stackCount);
             final float scale = 0.5f;
 
             GL11.glScalef(scale, scale, 1.0f);

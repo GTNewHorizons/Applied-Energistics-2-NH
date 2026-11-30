@@ -42,6 +42,7 @@ import com.glodblock.github.util.FCGuiColors;
 import com.glodblock.github.util.ModAndClassUtil;
 import com.glodblock.github.util.NameConst;
 import com.glodblock.github.util.Util;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.SaveSearchMode;
 import appeng.api.config.Settings;
@@ -70,8 +71,8 @@ import appeng.core.sync.packets.PacketSwitchGuis;
 import appeng.helpers.InventoryAction;
 import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
+import appeng.util.AEFormatOptions;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 
 public class GuiLevelTerminal extends FCBaseMEGui implements IDropToFillTextField, IGuiTooltipHandler {
 
@@ -578,9 +579,9 @@ public class GuiLevelTerminal extends FCBaseMEGui implements IDropToFillTextFiel
                     int size = 4;
                     drawRect(offset, offset, offset + size, offset + size, color);
                     GL11.glTranslatef(0.0f, 0.0f, ITEM_STACK_OVERLAY_Z - ITEM_STACK_Z);
-                    this.drawReadableAmount(fontRendererObj, quantity, true, 16777215);
+                    this.drawReadableAmount(fontRendererObj, aes, quantity, true, 16777215);
                     if (batch >= 0) {
-                        this.drawReadableAmount(fontRendererObj, batch, false, 16777215);
+                        this.drawReadableAmount(fontRendererObj, aes, batch, false, 16777215);
                     }
                     RenderHelper.disableStandardItemLighting();
 
@@ -623,14 +624,22 @@ public class GuiLevelTerminal extends FCBaseMEGui implements IDropToFillTextFiel
     }
 
     public void drawReadableAmount(final FontRenderer fontRenderer, long amount, boolean alignBottom, int color) {
+        this.drawReadableAmount(fontRenderer, null, amount, alignBottom, color);
+    }
+
+    public void drawReadableAmount(final FontRenderer fontRenderer, final IAEStack<?> stack, long amount,
+            boolean alignBottom, int color) {
         final TerminalFontSize fontSize = AEConfig.instance.getTerminalFontSize();
-        final String stackSize = this.getToBeRenderedStackSize(amount, fontSize);
+        // GTNHLib's fluid slot amount is sized for half scale, so fluids always draw small
+        final boolean isFluid = stack != null && stack.isFluid();
+        final String stackSize = isFluid ? NumberFormatUtil.formatFluidSlotAmount(amount)
+                : this.getToBeRenderedStackSize(amount, fontSize);
         final boolean unicodeFlag = fontRenderer.getUnicodeFlag();
         float scaleFactor = 0.85f;
         float shiftX = 0f;
         float shiftY = 0f;
 
-        if (fontSize == TerminalFontSize.SMALL) {
+        if (fontSize == TerminalFontSize.SMALL || isFluid) {
             scaleFactor = 0.5f;
             shiftX = -2.0f;
             shiftY = -1.0f;
@@ -663,9 +672,9 @@ public class GuiLevelTerminal extends FCBaseMEGui implements IDropToFillTextFiel
 
     private String getToBeRenderedStackSize(final long originalSize, TerminalFontSize fontSize) {
         if (fontSize == TerminalFontSize.SMALL) {
-            return ReadableNumberConverter.INSTANCE.toWideReadableForm(originalSize);
+            return Platform.formatCompact(originalSize);
         } else {
-            return ReadableNumberConverter.INSTANCE.toSlimReadableForm(originalSize);
+            return NumberFormatUtil.formatNumberCompact(originalSize, AEFormatOptions.COMPACT_SHORT);
         }
     }
 

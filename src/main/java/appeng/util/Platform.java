@@ -13,6 +13,8 @@ package appeng.util;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.InvalidParameterException;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
@@ -74,6 +76,8 @@ import com.glodblock.github.common.item.ItemFluidDrop;
 import com.glodblock.github.common.item.ItemFluidPacket;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.options.CompactOptions;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.options.FormatOptions;
 import com.mojang.authlib.GameProfile;
 
 import appeng.api.AEApi;
@@ -2164,6 +2168,78 @@ public class Platform {
 
     public static String fmt(double v) {
         return NumberFormatUtil.formatNumber(v);
+    }
+
+    /**
+     * A compact amount, with the precision AE always had. See {@link AEFormatOptions#compactFor(double)}. Client side
+     * only.
+     */
+    public static String formatCompact(final long amount) {
+        return NumberFormatUtil.formatNumberCompact(amount, AEFormatOptions.compactFor(amount));
+    }
+
+    private static final int RATE_WIDTH = 5;
+    private static final FormatOptions RATE_TWO_DECIMALS = new FormatOptions().setDecimalPlaces(2)
+            .setRoundingMode(RoundingMode.HALF_EVEN);
+    private static final FormatOptions RATE_NO_DECIMALS = new FormatOptions().setDecimalPlaces(0)
+            .setRoundingMode(RoundingMode.DOWN);
+    private static final CompactOptions RATE_COMPACT_TWO_DECIMALS = new CompactOptions().setCompactThreshold(1_000)
+            .setDecimalPlaces(2).setRoundingMode(RoundingMode.HALF_EVEN).disableExponentialFormatting();
+    private static final CompactOptions RATE_COMPACT_NO_DECIMALS = new CompactOptions().setCompactThreshold(1_000)
+            .setDecimalPlaces(0).setRoundingMode(RoundingMode.DOWN).disableExponentialFormatting();
+
+    /**
+     * A compact value with fractions, like a rate, with the precision of AE's old 5 character form: two decimals while
+     * the number fits in 5 characters (0.25, 12.34, 999.5), none when it doesn't (123), and from 1,000 the same again
+     * on the K, M, B part (1.23K, 12.35K, 123K). Client side only.
+     */
+    public static String formatCompactRate(final double value) {
+        if (Math.abs(value) < 1_000) {
+            return NumberFormatUtil.formatNumber(value, fitsRateWidth(value) ? RATE_TWO_DECIMALS : RATE_NO_DECIMALS);
+        }
+
+        double lead = Math.abs(value);
+        for (int i = 0; i < 5 && lead >= 1_000; i++) {
+            lead /= 1_000;
+        }
+        return NumberFormatUtil
+                .formatNumberCompact(value, fitsRateWidth(lead) ? RATE_COMPACT_TWO_DECIMALS : RATE_COMPACT_NO_DECIMALS);
+    }
+
+    private static boolean fitsRateWidth(final double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
+                .length() <= RATE_WIDTH;
+    }
+
+    /**
+     * An amount of {@code stack} for text, with the fluid unit when it's a fluid. Client side only.
+     */
+    public static String formatStackAmount(@Nullable final IAEStack<?> stack, final long amount) {
+        return stack != null && stack.isFluid() ? NumberFormatUtil.formatFluid(amount)
+                : NumberFormatUtil.formatNumber(amount);
+    }
+
+    /**
+     * Compact version of {@link #formatStackAmount(IAEStack, long)}, with the precision of
+     * {@link #formatCompact(long)}.
+     */
+    public static String formatStackAmountCompact(@Nullable final IAEStack<?> stack, final long amount) {
+        return stack != null && stack.isFluid()
+                ? NumberFormatUtil.formatFluidCompact(amount, AEFormatOptions.compactFor(amount))
+                : formatCompact(amount);
+    }
+
+    /**
+     * Drops the digits {@link #formatCompact(long)} can't show: exact below 10,000, then only the leading 4 digits,
+     * which is more than it ever shows. Lets the server tell when a compact count on a client could change without
+     * formatting anything.
+     */
+    public static long compactDisplayKey(final long n) {
+        long scale = 1;
+        while (Math.abs(n / scale) >= 10_000) {
+            scale *= 10;
+        }
+        return n / scale * scale;
     }
 
     @NonNull

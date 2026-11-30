@@ -33,6 +33,8 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.implementations.parts.IPartStorageMonitor;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.storage.IStackWatcher;
@@ -49,9 +51,7 @@ import appeng.core.localization.PlayerMessages;
 import appeng.helpers.Reflected;
 import appeng.hooks.TickHandler;
 import appeng.me.GridAccessException;
-import appeng.util.IWideReadableNumberConverter;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -71,9 +71,8 @@ import io.netty.buffer.ByteBuf;
 public abstract class AbstractPartMonitor extends AbstractPartDisplay
         implements IPartStorageMonitor, IStackWatcherHost {
 
-    private static final IWideReadableNumberConverter NUMBER_CONVERTER = ReadableNumberConverter.INSTANCE;
     private IAEStack<?> configuredItem;
-    private String lastHumanReadableText;
+    private long lastSyncedDisplayKey = -1;
     private boolean isLocked;
     private IStackWatcher myWatcher;
 
@@ -254,11 +253,11 @@ public abstract class AbstractPartMonitor extends AbstractPartDisplay
             this.configuredItem.setStackSize(newStack.getStackSize());
         }
 
-        final long stackSize = this.configuredItem.getStackSize();
-        final String humanReadableText = NUMBER_CONVERTER.toWideReadableForm(stackSize);
+        // Only resync when the compact count the clients draw could have changed
+        final long displayKey = Platform.compactDisplayKey(this.configuredItem.getStackSize());
 
-        if (!humanReadableText.equals(this.lastHumanReadableText)) {
-            this.lastHumanReadableText = humanReadableText;
+        if (displayKey != this.lastSyncedDisplayKey) {
+            this.lastSyncedDisplayKey = displayKey;
             this.getHost().markForUpdate();
         }
     }
@@ -377,7 +376,8 @@ public abstract class AbstractPartMonitor extends AbstractPartDisplay
         GL11.glScalef(1.0f / 62.0f, 1.0f / 62.0f, 1.0f / 62.0f);
 
         final long stackSize = aes.getStackSize();
-        final String renderedStackSize = NUMBER_CONVERTER.toWideReadableForm(stackSize);
+        final String renderedStackSize = aes.isFluid() ? NumberFormatUtil.formatFluidSlotAmount(stackSize)
+                : Platform.formatCompact(stackSize);
 
         final FontRenderer fr = Minecraft.getMinecraft().fontRenderer;
         final int width = fr.getStringWidth(renderedStackSize);
