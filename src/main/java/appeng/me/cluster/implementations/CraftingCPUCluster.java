@@ -18,7 +18,6 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.lang.reflect.Method;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -31,7 +30,6 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -53,6 +51,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
@@ -1272,9 +1271,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             IChatComponent missingItem = missingStack.getChatComponent();
             missingItem.getChatStyle().setColor(EnumChatFormatting.GOLD);
 
-            String missingCountText = EnumChatFormatting.RED
-                    + NumberFormat.getNumberInstance(Locale.getDefault()).format(missingCount)
-                    + EnumChatFormatting.RESET;
+            final IChatComponent missingCountText = Platform.chatStackAmount(missingStack, missingCount)
+                    .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED));
             playerSource.player.addChatMessage(
                     new ChatComponentTranslation(
                             PlayerMessages.CraftingItemsWentMissing.getUnlocalized(),
@@ -2328,8 +2326,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             final String elapsedTimeText = DurationFormatUtils.formatDuration(
                     TimeUnit.MILLISECONDS.convert(this.elapsedTime, TimeUnit.NANOSECONDS),
                     GuiText.ETAFormat.getLocal());
-            IChatComponent countComponent = new ChatComponentText(
-                    EnumChatFormatting.GREEN + String.valueOf(this.outputsCount));
+            final IChatComponent countComponent = Platform.chatStackAmount(this.finalOutput, this.outputsCount)
+                    .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN));
             final IChatComponent itemComponent = this.finalOutput.getChatComponent();
             IChatComponent timeComponent = new ChatComponentText(EnumChatFormatting.GREEN + elapsedTimeText);
             return PlayerMessages.FinishCraftingRemind.toChat(countComponent, itemComponent, timeComponent);

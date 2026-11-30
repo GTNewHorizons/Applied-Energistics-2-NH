@@ -55,6 +55,7 @@ import net.minecraft.stats.Achievement;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
@@ -74,6 +75,8 @@ import org.jspecify.annotations.Nullable;
 
 import com.glodblock.github.common.item.ItemFluidDrop;
 import com.glodblock.github.common.item.ItemFluidPacket;
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentFluid;
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.options.CompactOptions;
@@ -2229,6 +2232,14 @@ public class Platform {
         return stack != null && stack.isFluid()
                 ? NumberFormatUtil.formatFluidCompact(amount, AEFormatOptions.compactFor(amount))
                 : formatCompact(amount);
+    }
+
+    /**
+     * Chat version of {@link #formatStackAmount(IAEStack, long)}. Sends the raw amount, the client formats it, so it's
+     * safe to build on the server.
+     */
+    public static IChatComponent chatStackAmount(@Nullable final IAEStack<?> stack, final long amount) {
+        return stack != null && stack.isFluid() ? new ChatComponentFluid(amount) : new ChatComponentNumber(amount);
     }
 
     /**

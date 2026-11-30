@@ -12,6 +12,8 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
+
 import appeng.api.crafting.PatternMatch;
 import appeng.api.implementations.ICraftingPatternItem;
 import appeng.api.networking.IGrid;
@@ -152,7 +154,7 @@ public class PatternTargets implements ISubCommand {
                                 location.y,
                                 location.z,
                                 new ChatComponentTranslation(matchKey(entry.match)),
-                                entry.freeSlots));
+                                new ChatComponentNumber(entry.freeSlots)));
             }
         }
 
@@ -176,19 +178,19 @@ public class PatternTargets implements ISubCommand {
         sender.addChatMessage(
                 new ChatComponentTranslation(
                         "commands.ae2.PatternTargetsResult",
-                        result.entries.size(),
-                        result.distinctKeys,
-                        matches,
-                        noMatches,
-                        unknown,
-                        result.nanos / 1000));
+                        new ChatComponentNumber(result.entries.size()),
+                        new ChatComponentNumber(result.distinctKeys),
+                        new ChatComponentNumber(matches),
+                        new ChatComponentNumber(noMatches),
+                        new ChatComponentNumber(unknown),
+                        new ChatComponentNumber(result.nanos / 1000)));
         if (runs > 1) {
             sender.addChatMessage(
                     new ChatComponentTranslation(
                             "commands.ae2.PatternTargetsAverage",
-                            runs,
-                            totalNanos / runs / 1000,
-                            minNanos / 1000));
+                            new ChatComponentNumber(runs),
+                            new ChatComponentNumber(totalNanos / runs / 1000),
+                            new ChatComponentNumber(minNanos / 1000)));
         }
     }
 }
