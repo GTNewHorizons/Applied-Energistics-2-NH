@@ -11,7 +11,10 @@ import java.text.Format;
  * @author thatsIch
  * @version rv2
  * @since rv2
+ * @deprecated Unused in AE now, use {@link Platform#formatCompact(long)}, which goes through GTNHLib with the same
+ *             precision. Kept because other mods (GT5-Unofficial) still call it.
  */
+@Deprecated
 public enum ReadableNumberConverter implements ISlimReadableNumberConverter, IWideReadableNumberConverter {
 
     INSTANCE;

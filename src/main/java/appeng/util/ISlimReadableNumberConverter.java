@@ -9,7 +9,9 @@ import javax.annotation.Nonnegative;
  * @author thatsIch
  * @version rv2
  * @since rv2
+ * @deprecated See {@link ReadableNumberConverter}.
  */
+@Deprecated
 public interface ISlimReadableNumberConverter {
 
     /**
