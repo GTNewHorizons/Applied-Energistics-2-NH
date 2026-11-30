@@ -2,6 +2,8 @@ package appeng.util;
 
 import net.minecraft.util.EnumChatFormatting;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.core.AEConfig;
 import appeng.core.localization.ButtonToolTips;
 import appeng.me.cache.ItemFlowGridCache.FlowRate;
@@ -11,13 +13,7 @@ public final class FlowRateFormatter {
     private FlowRateFormatter() {}
 
     private static String formatTotalMagnitude(final long value) {
-        final long magnitude = Math.abs(value);
-
-        if (magnitude < 1000) {
-            return String.valueOf(magnitude);
-        }
-
-        return ReadableNumberConverter.INSTANCE.toWideReadableForm(magnitude);
+        return Platform.formatCompact(Math.abs(value));
     }
 
     public static String formatTotal(final long total) {
@@ -26,7 +22,7 @@ public final class FlowRateFormatter {
     }
 
     private static String formatWindow(final int minutes) {
-        return Math.max(1, minutes) + "m";
+        return NumberFormatUtil.formatNumber(Math.max(1, minutes)) + "m";
     }
 
     private static String formatInRate(final long in) {

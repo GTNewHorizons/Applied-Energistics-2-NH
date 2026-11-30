@@ -23,6 +23,8 @@ import org.jspecify.annotations.NonNull;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.ActionItems;
 import appeng.api.config.HealthSortOrder;
 import appeng.api.config.ReshufflePhase;
@@ -531,7 +533,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
         final int displayTotal = report.extractedTypes;
 
         this.fontRendererObj.drawString(
-                GuiText.ReshuffleTotalTypes.getLocal(displayProcessed, displayTotal),
+                GuiText.ReshuffleTotalTypes.getLocal(fmt(displayProcessed), fmt(displayTotal)),
                 BOX_LEFT,
                 BOTTOM_Y - 2,
                 ColorUtils.guiTextColorGray.getColor());
@@ -597,7 +599,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
             }
         }
         this.fontRendererObj
-                .drawString(progressPercent + "%", barX + barW + 3, barY, ColorUtils.guiTextColorGray.getColor());
+                .drawString(fmt(progressPercent) + "%", barX + barW + 3, barY, ColorUtils.guiTextColorGray.getColor());
 
         if (this.startCancelButton != null) {
             this.startCancelButton.displayString = this.container.reportRunning() ? GuiText.ReshuffleCancel.getLocal()
@@ -640,7 +642,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
                     return;
                 } else {
                     this.fontRendererObj.drawString(
-                            GuiText.ReshuffleScanDuplicatesTitle.getLocal() + " " + total,
+                            GuiText.ReshuffleScanDuplicatesTitle.getLocal() + " " + fmt(total),
                             SCAN_XO,
                             SCAN_YO - 12,
                             ColorUtils.guiTextColorGray.getColor());
@@ -696,7 +698,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
                 final IAEStack<?> aes = this.itemList.get(absRow);
                 aes.drawInGui(Minecraft.getMinecraft(), SCAN_XO + 1, rowY + 3);
                 name = aes.getDisplayName();
-                size = aes.getStackSize() + "x";
+                size = fmt(aes.getStackSize()) + "x";
                 networkStatusItemCountX = (int) ((SCAN_XO + 20) * inv);
                 networkStatusItemCountY = (int) ((rowY + 14) * inv);
 
@@ -709,7 +711,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
                 final int barW = 60;
                 final double pct = fillPct(e);
                 final int fillW = (int) Math.round(pct * barW / 100.0);
-                final String pctStr = String.format("%.2f%%", pct);
+                final String pctStr = NumberFormatUtil.formatNumber(pct) + "%";
                 final int barColor = pct >= 90.0 ? ColorUtils.cellHealthCrit.getColor()
                         : pct >= 75.0 ? ColorUtils.cellHealthWarn.getColor() : ColorUtils.cellHealthOk.getColor();
 
@@ -719,7 +721,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
 
                 if (fillW > 0) drawRect(barLeft, barTop, barLeft + fillW, barTop + 3, barColor);
 
-                size = e.typesUsed + "/" + e.typesTotal + " " + GuiText.Types.getLocal();
+                size = fmt(e.typesUsed) + "/" + fmt(e.typesTotal) + " " + GuiText.Types.getLocal();
                 name = e.itemStack.getDisplayName();
                 networkStatusItemCountX = (int) ((barLeft + barW + 4) * inv);
                 networkStatusItemCountY = (int) (int) ((rowY + 11) * inv);
@@ -771,7 +773,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
                     lines = getStackPartitionsLines(stack, partitionsList);
                 } else {
                     final ScanRecord e = this.scanRecords.get(this.hoveredRow);
-                    final String fillPct = String.format("%.2f%%", fillPct(e));
+                    final String fillPct = NumberFormatUtil.formatNumber(fillPct(e)) + "%";
                     lines = new ArrayList<>();
                     lines.add(EnumChatFormatting.WHITE + e.itemStack.getDisplayName());
                     lines.add(
@@ -779,7 +781,7 @@ public class GuiStorageReshuffle extends AEBaseGui {
                                     Platform.formatByteDouble(e.bytesUsed),
                                     Platform.formatByteDouble(e.bytesTotal),
                                     fillPct));
-                    lines.add(GuiText.ReshuffleHealthTooltipTypes.getLocal(e.typesUsed, e.typesTotal));
+                    lines.add(GuiText.ReshuffleHealthTooltipTypes.getLocal(fmt(e.typesUsed), fmt(e.typesTotal)));
                     if (!e.topStoredItems.isEmpty()) {
                         String typePrefix = " " + EnumChatFormatting.GRAY
                                 + "["
@@ -847,7 +849,8 @@ public class GuiStorageReshuffle extends AEBaseGui {
                         + GuiText.ReshuffleReportTime.getLocal()
                         + " "
                         + VALUES
-                        + String.format("%.2fs", durationMs / 1000.0));
+                        + NumberFormatUtil.formatNumber(durationMs / 1000.0)
+                        + "s");
 
         final String subnetStr = r.includeSubnets ? POSITIVE + GuiText.ReshuffleReportSubnetsOn.getLocal()
                 : NEUTRAL + GuiText.ReshuffleReportSubnetsOff.getLocal();

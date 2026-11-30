@@ -226,7 +226,7 @@ gui.appliedenergistics2.ReshuffleReportModeNone=None
 gui.appliedenergistics2.ReshuffleReportSubnetsLabel=Subnets:
 gui.appliedenergistics2.ReshuffleReportSubnetsOn=Included
 gui.appliedenergistics2.ReshuffleReportSubnetsOff=Excluded
-gui.appliedenergistics2.ReshuffleTotalTypes=%d / %d types
+gui.appliedenergistics2.ReshuffleTotalTypes=%s / %s types
 gui.appliedenergistics2.ReshuffleReportExtracted=Extracted:
 gui.appliedenergistics2.ReshuffleReportInjected=Injected:
 gui.appliedenergistics2.ReshuffleReportLabelTypes=Types:
@@ -248,7 +248,7 @@ gui.appliedenergistics2.ReshuffleScanDuplicatePartition=§8Duplicate partition:
 
 gui.appliedenergistics2.ReshuffleHealthTitle=Cell Health
 gui.appliedenergistics2.ReshuffleHealthTooltipBytes=Bytes: %s / %s  (%s)
-gui.appliedenergistics2.ReshuffleHealthTooltipTypes=Types: %d / %d
+gui.appliedenergistics2.ReshuffleHealthTooltipTypes=Types: %s / %s
 gui.appliedenergistics2.ReshuffleHealthTopItems=§7Top Stored:
 gui.appliedenergistics2.ReshuffleHealthTopItemEntry=§8 • §f%s §7x%s
 gui.appliedenergistics2.ReshuffleReportNoMatchingCells=§8No cells found!

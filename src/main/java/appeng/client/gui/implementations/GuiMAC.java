@@ -12,6 +12,8 @@ package appeng.client.gui.implementations;
 
 import net.minecraft.entity.player.InventoryPlayer;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.RedstoneMode;
 import appeng.api.config.Settings;
 import appeng.client.gui.widgets.GuiImgButton;
@@ -52,7 +54,7 @@ public class GuiMAC extends GuiUpgradeable {
 
     @Override
     public void drawFG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
-        this.pb.setFullMsg(this.container.getCurrentProgress() + "%");
+        this.pb.setFullMsg(NumberFormatUtil.formatNumber(this.container.getCurrentProgress()) + "%");
         super.drawFG(offsetX, offsetY, mouseX, mouseY);
     }
 

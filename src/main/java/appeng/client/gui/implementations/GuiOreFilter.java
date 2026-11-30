@@ -9,6 +9,8 @@ import net.minecraftforge.oredict.OreDictionary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.client.gui.GuiSub;
 import appeng.client.gui.widgets.IDropToFillTextField;
 import appeng.client.gui.widgets.MEGuiTextField;
@@ -88,8 +90,8 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         this.fontRendererObj
                 .drawString(GuiText.OreFilterLabel.getLocal(), 12, 8, ColorUtils.guiTextColorGray.getColor());
 
-        String counterText = String.valueOf(textField.getText().length()) + "/"
-                + String.valueOf(textField.getMaxStringLength());
+        String counterText = NumberFormatUtil.formatNumber(textField.getText().length()) + "/"
+                + NumberFormatUtil.formatNumber(textField.getMaxStringLength());
         int counterColor = textField.getText().length() == textField.getMaxStringLength()
                 ? ColorUtils.oreFilterTextLengthFull.getColor()
                 : ColorUtils.guiTextColorGray.getColor();

@@ -230,6 +230,12 @@ public class Platform {
     }
 
     /**
+     * Two decimals and K, M, B past 1,000, the same precision power had before GTNHLib.
+     */
+    private static final CompactOptions POWER_OPTIONS = new CompactOptions().setCompactThreshold(1_000)
+            .setDecimalPlaces(2).setRoundingMode(RoundingMode.HALF_EVEN).disableExponentialFormatting();
+
+    /**
      * This displays the value for encoded longs ( double *100 )
      *
      * @param n      to be formatted long value
@@ -252,17 +258,7 @@ public class Platform {
             unitName = "J";
         }
 
-        final String[] preFixes = { "k", "M", "G", "T", "P", "T", "P", "E", "Z", "Y" };
-        String level = "";
-        int offset = 0;
-        while (p > 1000 && offset < preFixes.length) {
-            p /= 1000;
-            level = preFixes[offset];
-            offset++;
-        }
-
-        final DecimalFormat df = new DecimalFormat("#.##");
-        return df.format(p) + ' ' + level + unitName + (isRate ? "/t" : "");
+        return NumberFormatUtil.formatNumberCompact(p, POWER_OPTIONS) + ' ' + unitName + (isRate ? "/t" : "");
     }
 
     public static ForgeDirection crossProduct(final ForgeDirection forward, final ForgeDirection up) {
@@ -1918,10 +1914,10 @@ public class Platform {
     public static String formatByteDouble(final double n) {
         for (int i = 1; i < BYTE_LIMIT.length; i++) {
             if (n < BYTE_LIMIT[i]) {
-                return df.format(n / BYTE_LIMIT[i - 1]) + " " + BYTE_UNIT[i - 1];
+                return NumberFormatUtil.formatNumber(n / BYTE_LIMIT[i - 1]) + " " + BYTE_UNIT[i - 1];
             }
         }
-        return (n / BYTE_LIMIT[0]) + " " + BYTE_UNIT[0];
+        return NumberFormatUtil.formatNumber(n / BYTE_LIMIT[0]) + " " + BYTE_UNIT[0];
     }
 
     /**
@@ -1929,7 +1925,10 @@ public class Platform {
      * 
      * @param n number wait to format
      * @return String
+     * @deprecated Unused in AE, use {@link #formatCompactRate(double)}, which goes through GTNHLib with the same
+     *             precision.
      */
+    @Deprecated
     public static String formatNumberDouble(final double n) {
         return formatNumberDoubleRestrictedByWidth(n, 3);
     }
@@ -1939,7 +1938,10 @@ public class Platform {
      * 
      * @param n number wait to format
      * @return String
+     * @deprecated Unused in AE, use {@link #formatCompactRate(double)}, which goes through GTNHLib with the same
+     *             precision.
      */
+    @Deprecated
     public static String formatNumberDoubleRestrictedByWidth(final double n, final int width) {
         final String numberString = df.format(n);
         int numberSize = numberString.length();
