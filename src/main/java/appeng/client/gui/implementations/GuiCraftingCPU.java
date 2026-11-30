@@ -1,7 +1,6 @@
 package appeng.client.gui.implementations;
 
 import java.io.IOException;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -21,6 +20,7 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
 import com.google.common.base.Joiner;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.CraftingAllow;
 import appeng.api.config.Settings;
@@ -52,7 +52,6 @@ import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.CraftingProviderLocation;
 import appeng.helpers.InventoryAction;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 import appeng.util.ScheduledReason;
 
 public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
@@ -158,7 +157,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
         @Override
         public int getWidth() {
-            return fontRendererObj.getStringWidth(String.valueOf(remainingOperations));
+            return fontRendererObj.getStringWidth(NumberFormatUtil.formatNumber(remainingOperations));
         }
 
         @Override
@@ -371,7 +370,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         }
 
         this.fontRendererObj.drawString(
-                String.valueOf(this.remainingOperations),
+                NumberFormatUtil.formatNumber(this.remainingOperations),
                 TITLE_LEFT_OFFSET + REMAINING_OPERATIONS_RIGHT_OFFSET - this.remainingOperationsTooltip.getWidth(),
                 TITLE_TOP_OFFSET,
                 ColorUtils.guiTextColorGray.getColor());
@@ -425,6 +424,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         if (entry.hasStoredAmount()) {
             downY = this.drawAmountLine(
                     GuiText.Stored.getLocal(),
+                    entry.getStack(),
                     entry.getStoredAmount(),
                     x,
                     y,
@@ -438,6 +438,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         if (entry.hasActiveAmount()) {
             downY = this.drawAmountLine(
                     GuiText.Crafting.getLocal(),
+                    entry.getStack(),
                     entry.getActiveAmount(),
                     x,
                     y,
@@ -451,6 +452,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         if (entry.hasPendingAmount()) {
             this.drawAmountLine(
                     GuiText.Scheduled.getLocal(),
+                    entry.getStack(),
                     entry.getPendingAmount(),
                     x,
                     y,
@@ -493,9 +495,9 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         return tooltipData;
     }
 
-    private int drawAmountLine(final String label, final long amount, final int x, final int y, final int negY,
-            final int downY, final int color, final int visibleIndex, final List<String> tooltipLines) {
-        final String compactText = label + ": " + ReadableNumberConverter.INSTANCE.toWideReadableForm(amount);
+    private int drawAmountLine(final String label, final IAEStack<?> stack, final long amount, final int x, final int y,
+            final int negY, final int downY, final int color, final int visibleIndex, final List<String> tooltipLines) {
+        final String compactText = label + ": " + Platform.formatStackAmountCompact(stack, amount);
         final int width = 4 + this.fontRendererObj.getStringWidth(compactText);
         this.fontRendererObj.drawString(
                 compactText,
@@ -504,7 +506,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
                 color);
 
         if (this.hoveredVisibleIndex == visibleIndex) {
-            tooltipLines.add(label + ": " + NumberFormat.getInstance().format(amount));
+            tooltipLines.add(label + ": " + Platform.formatStackAmount(stack, amount));
         }
 
         return downY + 5;

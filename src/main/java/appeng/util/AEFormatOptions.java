@@ -3,6 +3,7 @@ package appeng.util;
 import java.math.RoundingMode;
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.options.CompactOptions;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.options.FormatOptions;
 
 /**
  * Shared GTNHLib options, so compact numbers look the same everywhere in AE. Pass them to
@@ -21,6 +22,11 @@ public final class AEFormatOptions {
      */
     public static final CompactOptions COMPACT_SHORT = new CompactOptions().setCompactThreshold(1_000)
             .setDecimalPlaces(0).setRoundingMode(RoundingMode.DOWN).disableExponentialFormatting();
+
+    /**
+     * One decimal place, for rates and short durations where 2 would be noise.
+     */
+    public static final FormatOptions ONE_DECIMAL = new FormatOptions().setDecimalPlaces(1);
 
     private AEFormatOptions() {}
 

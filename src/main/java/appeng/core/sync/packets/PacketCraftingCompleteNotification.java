@@ -8,6 +8,8 @@ import net.minecraft.util.StatCollector;
 
 import org.apache.commons.lang3.time.DurationFormatUtils;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.storage.data.IAEStack;
 import appeng.client.render.notification.Notification;
 import appeng.client.render.notification.NotificationManager;
@@ -61,7 +63,7 @@ public class PacketCraftingCompleteNotification extends AppEngPacket {
 
         String notificationDescription = StatCollector.translateToLocalFormatted(
                 "chat.appliedenergistics2.CraftComplete.tip",
-                this.numsOfOutput,
+                NumberFormatUtil.formatNumber(this.numsOfOutput),
                 this.stack.getDisplayName(),
                 elapsedTimeText);
 

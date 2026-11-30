@@ -1,12 +1,11 @@
 package appeng.client.gui.implementations;
 
-import java.text.NumberFormat;
-import java.util.Locale;
-
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.inventory.Container;
 
 import org.lwjgl.input.Keyboard;
+
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.client.gui.GuiSub;
 import appeng.client.gui.widgets.GuiQuantityButton;
@@ -14,7 +13,7 @@ import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.core.AEConfig;
 import appeng.core.localization.GuiText;
 import appeng.helpers.Reflected;
-import appeng.util.ReadableNumberConverter;
+import appeng.util.Platform;
 import appeng.util.calculators.ArithHelper;
 import appeng.util.calculators.Calculator;
 
@@ -262,10 +261,9 @@ public abstract class GuiAmount extends GuiSub {
 
         final boolean containsNonDigit = text.chars().anyMatch(ch -> !Character.isDigit(ch));
         if (amount >= 1 && containsNonDigit) {
-            final String formattedAmount = "= " + NumberFormat.getNumberInstance(Locale.US).format(amount);
+            final String formattedAmount = "= " + NumberFormatUtil.formatNumber(amount);
             if (amount > 1_000_000L) {
-                this.amountTextField.setMessage(
-                        formattedAmount + " (" + ReadableNumberConverter.INSTANCE.toWideReadableForm(amount) + ")");
+                this.amountTextField.setMessage(formattedAmount + " (" + Platform.formatCompact(amount) + ")");
             } else {
                 this.amountTextField.setMessage(formattedAmount);
             }

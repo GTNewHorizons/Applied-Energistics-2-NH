@@ -2,7 +2,6 @@ package appeng.client.gui.implementations;
 
 import static appeng.client.gui.implementations.GuiCraftConfirm.*;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -19,6 +18,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
 import com.google.common.base.Joiner;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.Settings;
 import appeng.api.config.TerminalStyle;
@@ -36,7 +36,7 @@ import appeng.core.localization.GuiText;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketOptimizePatterns;
 import appeng.core.sync.packets.PacketSwitchGuis;
-import appeng.util.ReadableNumberConverter;
+import appeng.util.Platform;
 import appeng.util.calculators.ArithHelper;
 import appeng.util.calculators.Calculator;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -166,7 +166,7 @@ public class GuiOptimizePatterns extends GuiSub implements IGuiTooltipHandler {
                 (ySize - 68) + (20 / 2) - (this.fontRendererObj.FONT_HEIGHT / 2),
                 ColorUtils.guiTextColorGray.getColor());
 
-        String dsp = GuiText.PatternsAffected.getLocal() + ": " + multiplierMap.size();
+        String dsp = GuiText.PatternsAffected.getLocal() + ": " + NumberFormatUtil.formatNumber(multiplierMap.size());
 
         final int offset = (219 - this.fontRendererObj.getStringWidth(dsp)) / 2;
         this.fontRendererObj.drawString(dsp, offset, ySize - 41, ColorUtils.guiTextColorGray.getColor());
@@ -206,7 +206,7 @@ public class GuiOptimizePatterns extends GuiSub implements IGuiTooltipHandler {
 
                 {
                     String str = GuiText.ToCraftRequests.getLocal() + ": "
-                            + ReadableNumberConverter.INSTANCE.toWideReadableForm(refStack.getCountRequestableCrafts());
+                            + Platform.formatCompact(refStack.getCountRequestableCrafts());
                     final int w = 4 + this.fontRendererObj.getStringWidth(str);
                     this.fontRendererObj.drawString(
                             str,
@@ -217,15 +217,14 @@ public class GuiOptimizePatterns extends GuiSub implements IGuiTooltipHandler {
                     if (this.tooltip == z - viewStart) {
                         lineList.add(
                                 GuiText.ToCraftRequests.getLocal() + ": "
-                                        + NumberFormat.getInstance().format(refStack.getCountRequestableCrafts()));
+                                        + NumberFormatUtil.formatNumber(refStack.getCountRequestableCrafts()));
                     }
 
                     downY += 5;
                 }
 
                 if (amountToCraftI > 0 && multipliedBy > 0) {
-                    String str = GuiText.Multiplied.getLocal() + ": x"
-                            + ReadableNumberConverter.INSTANCE.toWideReadableForm(1L << multipliedBy);
+                    String str = GuiText.Multiplied.getLocal() + ": x" + Platform.formatCompact(1L << multipliedBy);
                     final int w = 4 + this.fontRendererObj.getStringWidth(str);
                     this.fontRendererObj.drawString(
                             str,
@@ -236,14 +235,15 @@ public class GuiOptimizePatterns extends GuiSub implements IGuiTooltipHandler {
                     if (this.tooltip == z - viewStart) {
                         lineList.add(
                                 GuiText.MultipliedBy.getLocal() + ": "
-                                        + NumberFormat.getInstance().format(1L << multipliedBy));
+                                        + NumberFormatUtil.formatNumber(1L << multipliedBy));
                         lineList.add(
                                 GuiText.CurrentPatternOutput.getLocal() + ": "
-                                        + NumberFormat.getInstance().format(refStack.getCountRequestable()));
+                                        + Platform.formatStackAmount(refStack, refStack.getCountRequestable()));
                         lineList.add(
                                 GuiText.NewPatternOutput.getLocal() + ": "
-                                        + NumberFormat.getInstance()
-                                                .format(refStack.getCountRequestable() << multipliedBy));
+                                        + Platform.formatStackAmount(
+                                                refStack,
+                                                refStack.getCountRequestable() << multipliedBy));
                     }
                 }
 

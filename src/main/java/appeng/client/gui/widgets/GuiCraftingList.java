@@ -33,7 +33,7 @@ import appeng.core.AppEng;
 import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.util.ColorPickHelper;
-import appeng.util.ReadableNumberConverter;
+import appeng.util.Platform;
 import appeng.util.RoundHelper;
 
 public class GuiCraftingList {
@@ -234,7 +234,7 @@ public class GuiCraftingList {
 
             if (stored != null && stored.getStackSize() > 0) {
                 String str = GuiText.FromStorage.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(stored.getStackSize());
+                        + Platform.formatStackAmountCompact(stored, stored.getStackSize());
                 final int w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,
@@ -246,7 +246,7 @@ public class GuiCraftingList {
 
             if (missingStack != null && missingStack.getStackSize() > 0) {
                 String str = GuiText.Missing.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(missingStack.getStackSize());
+                        + Platform.formatStackAmountCompact(missingStack, missingStack.getStackSize());
                 final int w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,
@@ -259,7 +259,7 @@ public class GuiCraftingList {
 
             if (pendingStack != null && pendingStack.getStackSize() > 0) {
                 String str = GuiText.ToCraft.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(pendingStack.getStackSize());
+                        + Platform.formatStackAmountCompact(pendingStack, pendingStack.getStackSize());
                 int w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,
@@ -269,7 +269,7 @@ public class GuiCraftingList {
 
                 downY += 5 * 4;
                 str = GuiText.ToCraftRequests.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(pendingStack.getCountRequestableCrafts());
+                        + Platform.formatCompact(pendingStack.getCountRequestableCrafts());
                 w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,

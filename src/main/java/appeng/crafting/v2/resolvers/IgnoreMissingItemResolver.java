@@ -6,6 +6,8 @@ import java.util.List;
 
 import org.jspecify.annotations.NonNull;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.CraftingMode;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
@@ -102,7 +104,7 @@ public class IgnoreMissingItemResolver implements CraftingRequestResolver {
 
         @Override
         public String getTooltipText() {
-            return GuiText.Missing.getLocal() + ": " + fulfilled;
+            return GuiText.Missing.getLocal() + ": " + NumberFormatUtil.formatNumber(fulfilled);
         }
     }
 
