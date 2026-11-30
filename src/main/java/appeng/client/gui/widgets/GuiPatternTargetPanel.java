@@ -122,7 +122,7 @@ public class GuiPatternTargetPanel {
     private void updateEntries() {
         this.entries.clear();
         for (PatternTargetList.Entry entry : this.list.entries) {
-            if (entry.match == PatternMatch.MATCH || this.showUnconfirmed && entry.match == PatternMatch.UNKNOWN) {
+            if (this.isVisibleMatch(entry.match)) {
                 this.entries.add(entry);
             }
         }
@@ -135,6 +135,11 @@ public class GuiPatternTargetPanel {
         this.scrollbar.setCurrentScroll(0);
         this.dragging = false;
         this.layoutList = null;
+    }
+
+    private boolean isVisibleMatch(PatternMatch match) {
+        return match == PatternMatch.MATCH || match == PatternMatch.NOT_READY
+                || this.showUnconfirmed && match == PatternMatch.UNKNOWN;
     }
 
     public void setPatternIcon(ItemStack patternIcon) {

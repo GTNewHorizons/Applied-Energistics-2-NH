@@ -143,7 +143,6 @@ import appeng.util.inv.MEInventoryCrafting;
 import appeng.util.inv.WrapperInvSlot;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.Loader;
-import crazypants.enderio.conduit.TileConduitBundle;
 import gregtech.api.metatileentity.BaseMetaPipeEntity;
 
 public class DualityInterface implements IGridTickable, IStorageMonitorable, IInventoryDestination, IAEAppEngInventory,
@@ -1700,10 +1699,13 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
             final ForgeDirection face = direction.getOpposite();
             final IPart part = Platform.getPartFromTE(directedTile, face);
-            if (directedTile instanceof IInterfaceHost || part instanceof IInterfaceHost
-                    || part instanceof IStorageBus
-                    || part instanceof PartSharedItemBus
-                    || Platform.isEIOLoaded && directedTile instanceof TileConduitBundle) {
+            final IInterfaceHost adjacentInterface = directedTile instanceof IInterfaceHost host ? host
+                    : part instanceof IInterfaceHost host ? host : null;
+            if (adjacentInterface != null) {
+                keys.add(this.getAdjacentInterfaceTarget(adjacentInterface));
+                continue;
+            }
+            if (part instanceof IStorageBus || part instanceof PartSharedItemBus) {
                 keys.add(EXCLUDED_PATTERN_TARGET);
                 continue;
             }
@@ -1719,6 +1721,16 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         }
 
         return keys;
+    }
+
+    private IPatternTargetKey getAdjacentInterfaceTarget(IInterfaceHost host) {
+        final DualityInterface destination = host.getInterfaceDuality();
+        try {
+            if (destination.getProxy().isActive() && !destination.sameGrid(this.gridProxy.getGrid())) {
+                return UNKNOWN_PATTERN_TARGET;
+            }
+        } catch (GridAccessException ignored) {}
+        return EXCLUDED_PATTERN_TARGET;
     }
 
     @Override
