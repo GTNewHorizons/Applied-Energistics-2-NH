@@ -15,9 +15,10 @@ import com.glodblock.github.client.render.RenderBlockFluidBuffer;
 import com.glodblock.github.common.item.FCBaseItemBlock;
 import com.glodblock.github.common.tabs.FluidCraftingTabs;
 import com.glodblock.github.common.tile.TileFluidBuffer;
-import com.glodblock.github.crossmod.waila.Tooltip;
 import com.glodblock.github.util.NameConst;
 import com.glodblock.github.util.Util;
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentFluid;
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentFluidName;
 
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.util.Platform;
@@ -47,8 +48,8 @@ public class BlockFluidBuffer extends FCBaseBlock {
             IAEFluidStack ias = tile.getAEStoreFluidStack();
             if (fs == null && ias != null) {
                 player.addChatMessage(
-                        new ChatComponentText(
-                                Tooltip.fluidFormat(ias.getFluidStack().getLocalizedName(), ias.getStackSize())));
+                        new ChatComponentText("").appendSibling(new ChatComponentFluidName(ias.getFluidStack()))
+                                .appendText(": ").appendSibling(new ChatComponentFluid(ias.getStackSize())));
                 return false;
             } else {
                 tile.setFluid(fs);

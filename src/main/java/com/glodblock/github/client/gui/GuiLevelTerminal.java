@@ -1,6 +1,5 @@
 package com.glodblock.github.client.gui;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -816,12 +815,12 @@ public class GuiLevelTerminal extends FCBaseMEGui implements IDropToFillTextFiel
                     if (info != null && info.stack.equals(stack)) {
                         currentToolTip.add(
                                 I18n.format(NameConst.TT_LEVEL_MAINTAINER_REQUEST_SIZE, "\n", false) + ": "
-                                        + NumberFormat.getInstance().format(info.quantity));
+                                        + Platform.formatStackAmount(info.stack, info.quantity));
 
                         if (info.batchSize >= 0) {
                             currentToolTip.add(
                                     I18n.format(NameConst.TT_LEVEL_MAINTAINER_BATCH_SIZE, "\n", false) + ": "
-                                            + NumberFormat.getInstance().format(info.batchSize));
+                                            + Platform.formatStackAmount(info.stack, info.batchSize));
                         }
                         break;
                     }

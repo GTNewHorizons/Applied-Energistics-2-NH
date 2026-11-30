@@ -1,6 +1,5 @@
 package com.glodblock.github.client.gui;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +30,7 @@ import appeng.client.gui.slots.VirtualMEPhantomSlot;
 import appeng.client.gui.widgets.GuiTabButton;
 import appeng.client.gui.widgets.GuiToggleButton;
 import appeng.core.localization.GuiText;
+import appeng.util.Platform;
 import appeng.util.calculators.ArithHelper;
 import appeng.util.calculators.Calculator;
 
@@ -464,7 +464,7 @@ public class GuiLevelMaintainer extends GuiSub {
         public void draw() {
             String current = amount != null
                     ? StatCollector.translateToLocal(NameConst.TT_LEVEL_MAINTAINER_CURRENT) + " "
-                            + NumberFormat.getNumberInstance().format(amount)
+                            + Platform.formatStackAmount(component[this.componentIndex].getStack(), amount)
                             + "\n"
                     : "";
             if (isShiftKeyDown()) {

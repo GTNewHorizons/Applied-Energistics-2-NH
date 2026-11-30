@@ -1,6 +1,5 @@
 package com.glodblock.github.client.gui;
 
-import java.text.DecimalFormat;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -14,6 +13,7 @@ import com.glodblock.github.FluidCraft;
 import com.glodblock.github.client.gui.container.ContainerSuperStockReplenisher;
 import com.glodblock.github.common.tile.TileSuperStockReplenisher;
 import com.glodblock.github.util.FCGuiColors;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
@@ -22,13 +22,13 @@ import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.slots.VirtualMEPhantomSlot;
 import appeng.client.gui.slots.VirtualMEPhantomSlotPrecise;
 import appeng.core.localization.GuiText;
+import appeng.util.AEFormatOptions;
 import appeng.util.item.AEFluidStackType;
 import appeng.util.item.AEItemStackType;
 
 public class GuiSuperStockReplenisher extends AEBaseGui {
 
     private static final ResourceLocation TEX_BG = FluidCraft.resource("textures/gui/superStockReplenisher.png");
-    private final DecimalFormat df = new DecimalFormat("#.#");
     private Map<Integer, IAEStack<?>> list = new HashMap<>();
     private final ContainerSuperStockReplenisher containerSuperStockReplenisher;
     private final TileSuperStockReplenisher tileSuperStockReplenisher;
@@ -106,7 +106,8 @@ public class GuiSuperStockReplenisher extends AEBaseGui {
             String s = "0%";
             IAEStack<?> aeStack = list.get(slotIndex);
 
-            if (aeStack != null) s = df.format((float) aeStack.getStackSize() / stackSize * 100) + "%";
+            if (aeStack != null) s = NumberFormatUtil
+                    .formatNumber((float) aeStack.getStackSize() / stackSize * 100, AEFormatOptions.ONE_DECIMAL) + "%";
 
             float scale = 0.5f;
             float shiftX = 2;
