@@ -38,6 +38,14 @@ public final class ScreenColor {
         GL11.glColor4f(getRed() * 0.5F, getGreen() * 0.5F, getBlue() * 0.5F, 1.0F);
     }
 
+    public static void setTint(final int argb) {
+        GL11.glColor4f(
+                ((argb >> 16) & 0xFF) / 255.0F,
+                ((argb >> 8) & 0xFF) / 255.0F,
+                (argb & 0xFF) / 255.0F,
+                ((argb >> 24) & 0xFF) / 255.0F);
+    }
+
     public static void resetGuiColor() {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }

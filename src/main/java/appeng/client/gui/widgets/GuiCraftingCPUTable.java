@@ -145,18 +145,18 @@ public class GuiCraftingCPUTable {
                 int y = 19 + (i - firstCpu) * CPU_TABLE_SLOT_HEIGHT;
                 if (cpu.getSerial() == selectedCpuSerial) {
                     if (!container.getCpuFilter().test(cpu)) {
-                        GL11.glColor4f(1.0F, 0.25F, 0.25F, 1.0F);
+                        ScreenColor.setTint(ColorUtils.craftingCPUSlotSelectedFiltered.getColor());
                     } else if (jobMergeable.test(cpu)) {
-                        GL11.glColor4f(1.0F, 1.0F, 0.25F, 1.0F);
+                        ScreenColor.setTint(ColorUtils.craftingCPUSlotSelectedMergeable.getColor());
                     } else {
-                        GL11.glColor4f(0.0F, 0.8352F, 1.0F, 1.0F);
+                        ScreenColor.setTint(ColorUtils.craftingCPUSlotSelected.getColor());
                     }
                 } else if (hoveredCpu != null && hoveredCpu.getSerial() == cpu.getSerial()) {
-                    GL11.glColor4f(0.65F, 0.9F, 1.0F, 1.0F);
+                    ScreenColor.setTint(ColorUtils.craftingCPUSlotHover.getColor());
                 } else if (!container.getCpuFilter().test(cpu)) {
-                    GL11.glColor4f(0.9F, 0.65F, 0.65F, 1.0F);
+                    ScreenColor.setTint(ColorUtils.craftingCPUSlotFiltered.getColor());
                 } else if (jobMergeable.test(cpu)) {
-                    GL11.glColor4f(1.0F, 1.0F, 0.7F, 1.0F);
+                    ScreenColor.setTint(ColorUtils.craftingCPUSlotMergeable.getColor());
                 } else {
                     ScreenColor.setGuiColor();
                 }
@@ -236,7 +236,7 @@ public class GuiCraftingCPUTable {
                         case ONLY_PLAYER -> parent.drawTexturedModalRect(16 * 7 - 1, 0, 16 * 4, 16 * 14, 16, 16);
                         case ONLY_NONPLAYER -> parent.drawTexturedModalRect(16 * 7 - 1, 0, 16 * 5, 16 * 14, 16, 16);
                     }
-                    GL11.glColor4f(0.5F, 0.5F, 0.5F, 1.0F);
+                    ScreenColor.setTint(ColorUtils.craftingCPUAcceleratorIcon.getColor());
 
                     parent.drawItem(16 * 4, 0, craftingAccelerator);
                     GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

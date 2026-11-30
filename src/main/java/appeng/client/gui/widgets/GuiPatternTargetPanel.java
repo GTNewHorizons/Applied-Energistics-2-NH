@@ -662,10 +662,10 @@ public class GuiPatternTargetPanel {
         return this.textWidth(font, GuiText.PatternTargetsExtract.getLocal()) + 8;
     }
 
-    // Raised card from the CPU table texture; hovered cards get AE2's light blue tint.
+    // Raised card from the CPU table texture; hovered cards share the CPU table's hover tint.
     private void drawCard(int cardX, int cardY, int cardWidth, int cardHeight, boolean hover) {
         if (hover) {
-            GL11.glColor4f(0.65F, 0.9F, 1.0F, 1.0F);
+            ScreenColor.setTint(ColorUtils.craftingCPUSlotHover.getColor());
         } else {
             ScreenColor.setGuiColor();
         }
