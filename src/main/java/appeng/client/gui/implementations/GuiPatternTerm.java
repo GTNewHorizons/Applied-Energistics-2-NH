@@ -25,6 +25,7 @@ import net.minecraft.util.EnumChatFormatting;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.options.FormatOptions;
@@ -115,6 +116,9 @@ public class GuiPatternTerm extends GuiMEMonitorable {
                     GuiPatternTerm.this.closeGui();
                 }
             });
+
+    private ItemStack pendingTargetIcon;
+    private List<String> pendingTargetTooltip;
 
     public GuiPatternTerm(final InventoryPlayer inventoryPlayer, final ITerminalHost te,
             final ContainerPatternTerm containerPatternTerm) {
@@ -342,6 +346,8 @@ public class GuiPatternTerm extends GuiMEMonitorable {
     }
 
     private void drawTargetPanel(final int mouseX, final int mouseY) {
+        this.pendingTargetIcon = null;
+        this.pendingTargetTooltip = null;
         this.targetPanel.setList(this.container.getClientTargets());
         if (!this.targetPanel.isVisible()) {
             return;
@@ -356,15 +362,32 @@ public class GuiPatternTerm extends GuiMEMonitorable {
                 IntegrationRegistry.INSTANCE.isEnabled(IntegrationType.NEI) ? NEIWidgetBounds.controls()
                         : Collections.emptyList());
         this.targetPanel.draw(mouseX, mouseY);
-        final ItemStack icon = this.targetPanel.hoveredSuffixIcon(mouseX, mouseY);
-        if (icon != null) {
-            this.renderToolTip(icon, mouseX, mouseY);
+        this.pendingTargetIcon = this.targetPanel.hoveredSuffixIcon(mouseX, mouseY);
+        if (this.pendingTargetIcon == null) {
+            this.pendingTargetTooltip = this.targetPanel.getTooltip(mouseX, mouseY);
+        }
+    }
+
+    @Override
+    public void drawScreen(final int mouseX, final int mouseY, final float btn) {
+        super.drawScreen(mouseX, mouseY, btn);
+        if (this.pendingTargetIcon == null && this.pendingTargetTooltip == null) {
             return;
         }
-        final List<String> tooltip = this.targetPanel.getTooltip(mouseX, mouseY);
-        if (tooltip != null) {
-            this.drawHoveringText(tooltip, mouseX, mouseY, this.fontRendererObj);
+
+        // Same approach as the Interface Terminal: save every GL setting and restore it after the tooltip.
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        if (this.pendingTargetIcon != null) {
+            this.renderToolTip(this.pendingTargetIcon, mouseX, mouseY);
+        } else {
+            this.drawHoveringText(this.pendingTargetTooltip, mouseX, mouseY, this.fontRendererObj);
         }
+        GL11.glPopAttrib();
+        this.pendingTargetIcon = null;
+        this.pendingTargetTooltip = null;
     }
 
     // Addons add their own buttons to the left column, so its height is read from the buttons themselves.
