@@ -17,6 +17,7 @@ import appeng.api.storage.data.IAEStack;
 import appeng.core.features.AEFeature;
 import appeng.core.localization.GuiText;
 import appeng.items.AEBaseItem;
+import appeng.util.Platform;
 
 public class ItemMEStackPacket extends AEBaseItem {
 
@@ -34,7 +35,7 @@ public class ItemMEStackPacket extends AEBaseItem {
         lines.add(GuiText.itemMEStackPacketDesc2.getLocal());
 
         final IAEStack<?> aes = toAEStack(stack);
-        if (aes != null) lines.add(aes.getDisplayName() + ": " + aes.getStackSize());
+        if (aes != null) lines.add(aes.getDisplayName() + ": " + Platform.formatStackAmount(aes, aes.getStackSize()));
     }
 
     @Nullable

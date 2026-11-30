@@ -10,10 +10,8 @@
 
 package appeng.items.tools.powered.powersink;
 
-import java.text.MessageFormat;
-import java.text.NumberFormat;
+import java.math.RoundingMode;
 import java.util.List;
-import java.util.Locale;
 
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
@@ -24,6 +22,8 @@ import net.minecraft.util.EnumChatFormatting;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.options.FormatOptions;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.PowerUnits;
@@ -32,6 +32,10 @@ import appeng.core.localization.GuiText;
 import appeng.items.AEBaseItem;
 
 public abstract class AERootPoweredItem extends AEBaseItem implements IAEItemPowerStorage {
+
+    // Up to three decimals, the same precision stored energy had before GTNHLib
+    private static final FormatOptions STORED_POWER_OPTIONS = new FormatOptions().setDecimalPlaces(3)
+            .setRoundingMode(RoundingMode.HALF_EVEN);
 
     private static final String POWER_NBT_KEY = "internalCurrentPower";
     private final double powerCapacity;
@@ -61,11 +65,12 @@ public abstract class AERootPoweredItem extends AEBaseItem implements IAEItemPow
         lines.add(
                 GuiText.StoredEnergy.getLocal() + ": "
                         + EnumChatFormatting.GREEN
-                        + NumberFormat.getNumberInstance(Locale.US).format(internalCurrentPower)
+                        + NumberFormatUtil.formatNumber(internalCurrentPower, STORED_POWER_OPTIONS)
                         + " "
                         + PowerUnits.AE.getLocal()
                         + " - "
-                        + MessageFormat.format("{0,number,#.##%} ", percent)
+                        + NumberFormatUtil.formatNumber(percent * 100)
+                        + "% "
                         + EnumChatFormatting.RESET);
     }
 

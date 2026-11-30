@@ -29,6 +29,7 @@ import net.minecraft.world.World;
 import org.jspecify.annotations.Nullable;
 
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.definitions.IMaterials;
@@ -150,7 +151,7 @@ public class ItemCrystalSeed extends AEBaseItem implements IGrowableCrystal {
             final boolean displayMoreInfo) {
         lines.add(ButtonToolTips.DoesntDespawn.getLocal());
         final int progress = this.getProgress(stack) % SINGLE_OFFSET;
-        lines.add(Math.floor((float) progress / (float) (SINGLE_OFFSET / 100)) + "%");
+        lines.add(NumberFormatUtil.formatNumber(Math.floor((float) progress / (float) (SINGLE_OFFSET / 100))) + "%");
 
         super.addCheckedInformation(stack, player, lines, displayMoreInfo);
     }

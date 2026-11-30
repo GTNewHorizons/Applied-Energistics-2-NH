@@ -12,7 +12,6 @@ package appeng.items.tools.powered;
 
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
-import java.text.NumberFormat;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -38,6 +37,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -102,19 +102,13 @@ public class ToolMassCannon extends AEBasePoweredItem implements IStorageCell {
             final ICellInventory<?> cd = handler.getCellInv();
             if (cd != null) {
                 lines.add(
-                        cd.getUsedBytes() + " "
-                                + GuiText.Of.getLocal()
-                                + ' '
-                                + NumberFormat.getInstance().format(cd.getTotalBytes())
-                                + ' '
-                                + GuiText.BytesUsed.getLocal());
+                        GuiText.CellBytesUsed.getLocal(
+                                NumberFormatUtil.formatNumber(cd.getUsedBytes()),
+                                NumberFormatUtil.formatNumber(cd.getTotalBytes())));
                 lines.add(
-                        cd.getStoredItemTypes() + " "
-                                + GuiText.Of.getLocal()
-                                + ' '
-                                + NumberFormat.getInstance().format(cd.getTotalItemTypes())
-                                + ' '
-                                + GuiText.Types.getLocal());
+                        GuiText.CellTypesUsed.getLocal(
+                                NumberFormatUtil.formatNumber(cd.getStoredItemTypes()),
+                                NumberFormatUtil.formatNumber(cd.getTotalItemTypes())));
             }
         }
     }

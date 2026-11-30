@@ -13,7 +13,6 @@ package appeng.items.misc;
 import static appeng.helpers.PatternHelper.convertToCondensedAEList;
 import static appeng.helpers.UltimatePatternHelper.loadIAEStackFromNBT;
 
-import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -40,6 +39,8 @@ import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.event.ForgeEventFactory;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.implementations.ICraftingPatternItem;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
@@ -61,7 +62,6 @@ public class ItemEncodedPattern extends AEBaseItem implements ICraftingPatternIt
     // rather simple client side caching.
     private static final Map<ItemStack, ItemStack> SIMPLE_CACHE = new WeakHashMap<>();
     private static final Map<ItemStack, IAEStack<?>> OUTPUT_STACK_CACHE = new WeakHashMap<>();
-    private static final Locale locale = Locale.getDefault();
     private static final DateTimeFormatter ENCODING_DATE_FORMAT = DateTimeFormatter
             .ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault());
 
@@ -302,7 +302,8 @@ public class ItemEncodedPattern extends AEBaseItem implements ICraftingPatternIt
 
             if (item.equals(unknownItem)) return true;
 
-            final String itemCountText = NumberFormat.getNumberInstance(locale).format(item.getStackSize());
+            final String itemCountText = item.isFluid() ? NumberFormatUtil.formatFluid(item.getStackSize())
+                    : NumberFormatUtil.formatNumber(item.getStackSize()) + type.getDisplayUnit();
             final String itemText = Platform.isGTLoaded && item instanceof IAEItemStack ais
                     && ais.getItem() instanceof ItemIntegratedCircuit
                             ? Platform.getItemDisplayName(item) + " " + ais.getItemStack().getItemDamage()
@@ -310,9 +311,6 @@ public class ItemEncodedPattern extends AEBaseItem implements ICraftingPatternIt
 
             final String fullText = "   " + EnumChatFormatting.WHITE
                     + itemCountText
-                    + EnumChatFormatting.RESET
-                    + EnumChatFormatting.WHITE
-                    + type.getDisplayUnit()
                     + " "
                     + EnumChatFormatting.RESET
                     + type.getColorDefinition()

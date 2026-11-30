@@ -2,7 +2,6 @@ package appeng.items;
 
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
-import java.text.NumberFormat;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -10,12 +9,12 @@ import java.util.Set;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
@@ -69,27 +68,13 @@ public abstract class AEBasePortableCell extends AEBasePoweredItem implements IS
             final ICellInventory<?> cd = cih.getCellInv();
             if (cd != null) {
                 lines.add(
-                        EnumChatFormatting.WHITE + NumberFormat.getInstance().format(cd.getUsedBytes())
-                                + EnumChatFormatting.GRAY
-                                + " "
-                                + GuiText.Of.getLocal()
-                                + " "
-                                + EnumChatFormatting.DARK_GREEN
-                                + cd.getTotalBytes()
-                                + " "
-                                + EnumChatFormatting.GRAY
-                                + GuiText.BytesUsed.getLocal());
+                        GuiText.CellBytesUsed.getLocal(
+                                NumberFormatUtil.formatNumber(cd.getUsedBytes()),
+                                NumberFormatUtil.formatNumber(cd.getTotalBytes())));
                 lines.add(
-                        EnumChatFormatting.WHITE + NumberFormat.getInstance().format(cd.getStoredItemTypes())
-                                + EnumChatFormatting.GRAY
-                                + " "
-                                + GuiText.Of.getLocal()
-                                + " "
-                                + EnumChatFormatting.DARK_GREEN
-                                + cd.getTotalItemTypes()
-                                + " "
-                                + EnumChatFormatting.GRAY
-                                + GuiText.Types.getLocal());
+                        GuiText.CellTypesUsed.getLocal(
+                                NumberFormatUtil.formatNumber(cd.getStoredItemTypes()),
+                                NumberFormatUtil.formatNumber(cd.getTotalItemTypes())));
             }
         }
     }
