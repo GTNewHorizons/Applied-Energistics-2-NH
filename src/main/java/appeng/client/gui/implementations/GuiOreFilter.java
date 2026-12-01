@@ -1,6 +1,8 @@
 package appeng.client.gui.implementations;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.entity.player.InventoryPlayer;
@@ -36,7 +38,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     private String checkedText;
     private OreFilterMode checkedMode;
-    private String syntaxError;
+    private List<String> errorLines = Collections.emptyList();
 
     private boolean useNEIFilter = false;
     private long lastclicktime;
@@ -141,32 +143,39 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         this.fontRendererObj
                 .drawString(counterText, xSize - fontRendererObj.getStringWidth(counterText) - 13, 25, counterColor);
 
-        final String error = getSyntaxError();
-        if (error != null) {
-            this.fontRendererObj.drawString(
-                    this.fontRendererObj.trimStringToWidth(error, this.textField.w),
-                    12,
-                    49,
-                    ColorUtils.oreFilterTextLengthFull.getColor());
+        int errorY = 49;
+        for (String line : getErrorLines()) {
+            this.fontRendererObj.drawString(line, 12, errorY, ColorUtils.oreFilterTextLengthFull.getColor());
+            errorY += 10;
         }
     }
 
-    /** Checked again only when the text or the mode changed. */
-    private String getSyntaxError() {
+    /** The syntax error wrapped to the width of the text box. Checked again only when the text or the mode changed. */
+    @SuppressWarnings("unchecked")
+    private List<String> getErrorLines() {
         final String text = this.textField.getText();
         final OreFilterMode mode = getFilterMode();
         if (!text.equals(this.checkedText) || mode != this.checkedMode) {
             this.checkedText = text;
             this.checkedMode = mode;
-            this.syntaxError = OreFilteredList.getSyntaxError(text, mode);
+            final String error = OreFilteredList.getSyntaxError(text, mode);
+            this.errorLines = error == null ? Collections.emptyList()
+                    : this.fontRendererObj.listFormattedStringToWidth(error, this.textField.w);
         }
-        return this.syntaxError;
+        return this.errorLines;
     }
 
     @Override
     public void drawBG(int offsetX, int offsetY, int mouseX, int mouseY) {
         this.bindTexture("guis/renamer.png");
-        this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, this.ySize);
+        // The panel is 61 rows: 57 down to below the error line, then a 4 row bottom edge. Each further error line
+        // repeats the 10 plain rows above that edge.
+        final int extraHeight = 10 * Math.max(0, getErrorLines().size() - 1);
+        this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, 57);
+        for (int y = 0; y < extraHeight; y += 10) {
+            this.drawTexturedModalRect(offsetX, offsetY + 57 + y, 0, 47, this.xSize, 10);
+        }
+        this.drawTexturedModalRect(offsetX, offsetY + 57 + extraHeight, 0, 57, this.xSize, 4);
         this.textField.drawTextBox();
 
         if (this.useNEIFilter) {
