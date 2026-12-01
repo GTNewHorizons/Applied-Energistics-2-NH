@@ -24,5 +24,7 @@ public interface IStackWatcher {
 
     void unwatch(AEKey key);
 
+    void watchAll(boolean enabled);
+
     void clear();
 }

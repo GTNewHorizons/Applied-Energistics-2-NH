@@ -65,6 +65,14 @@ public interface IStorageGrid extends IGridCache, IStorageMonitorable {
      */
     void forEachStoredCandidate(StorageCandidateQuery query, AmountVisitor visitor);
 
+    /**
+     * For hosts that are not grid nodes. The watcher is passed to {@link IStackWatcherHost#updateWatcher} before this
+     * returns, and must be destroyed when the host no longer needs it.
+     */
+    IStackWatcher createStackWatcher(IStackWatcherHost host);
+
+    void destroyStackWatcher(IStackWatcher watcher);
+
     long getFuzzyStoredAmount(AEKey key, FuzzyMode mode);
 
     long getTypeStoredAmount(AEKeyTypeFilter types);

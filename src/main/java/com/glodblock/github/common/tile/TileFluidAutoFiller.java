@@ -3,6 +3,9 @@ package com.glodblock.github.common.tile;
 import static appeng.util.Platform.writeStackNBT;
 import static com.glodblock.github.loader.RecipeLoader.BUCKET;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
@@ -21,7 +24,6 @@ import com.glodblock.github.FluidCraft;
 import com.glodblock.github.util.NameConst;
 import com.glodblock.github.util.Util;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.implementations.ICraftingPatternItem;
@@ -31,23 +33,23 @@ import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.api.networking.crafting.ICraftingProviderHelper;
 import appeng.api.networking.events.MENetworkBootingStatusChange;
+import appeng.api.networking.events.MENetworkChannelsChanged;
 import appeng.api.networking.events.MENetworkCraftingPatternChange;
 import appeng.api.networking.events.MENetworkEventSubscribe;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.MachineSource;
-import appeng.api.networking.storage.IBaseMonitor;
+import appeng.api.networking.storage.IStackWatcher;
+import appeng.api.networking.storage.IStackWatcherHost;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
+import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEKey;
-import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
-import appeng.api.storage.data.IItemList;
 import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
 import appeng.helpers.Reflected;
@@ -61,11 +63,13 @@ import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.registry.GameRegistry;
 
 public class TileFluidAutoFiller extends AENetworkInvTile
-        implements ICraftingProvider, IMEMonitorHandlerReceiver<IAEStack<?>>, IGridTickable {
+        implements ICraftingProvider, IStackWatcherHost, IGridTickable {
 
     private final AppEngInternalInventory inventory = new AppEngInternalInventory(this, 1);
     private final BaseActionSource source = new MachineSource(this);
-    private IItemList<IAEFluidStack> fluids = AEApi.instance().storage().createFluidList();
+    private final Set<AEFluidKey> fluids = new HashSet<>();
+    private boolean fluidsLoaded;
+    private boolean fluidsChangedWhileInactive;
     private final Item encodedPattern = GameRegistry.findItem(FluidCraft.MODID, NameConst.ITEM_FLUID_ENCODED_PATTERN);
     private IAEItemStack returnStack;
     private boolean isPowered;
@@ -162,19 +166,23 @@ public class TileFluidAutoFiller extends AENetworkInvTile
         if (storage == null) return;
         ItemStack containerItem = this.getContainerItem();
 
-        if (this.fluids.isEmpty()) {
-            this.fluids = storage.getFluidInventory().getStorageList();
+        if (!this.fluidsLoaded) {
+            storage.getInventory().forEachAmount((key, amount) -> {
+                if (key instanceof AEFluidKey fluidKey) {
+                    this.fluids.add(fluidKey);
+                }
+            });
+            this.fluidsLoaded = true;
         }
-        for (IAEFluidStack fluidStack : this.fluids) {
-            Fluid fluid = fluidStack.getFluid();
-            if (fluid == null) continue;
+        for (AEFluidKey fluidKey : this.fluids) {
+            Fluid fluid = fluidKey.getFluid();
             int maxCapacity = Util.FluidUtil.getCapacity(containerItem, fluid);
             if (maxCapacity == 0) continue;
             MutablePair<Integer, ItemStack> filled = Util.FluidUtil
                     .fillStack(containerItem.copy(), new FluidStack(fluid, maxCapacity));
             if (filled == null) continue;
             if (filled.right == null) continue;
-            ItemStack pattern = getPattern(containerItem, filled.right, fluidStack.copy().setStackSize(maxCapacity));
+            ItemStack pattern = getPattern(containerItem, filled.right, fluidKey.toAEStack(maxCapacity));
             ICraftingPatternItem patter = (ICraftingPatternItem) pattern.getItem();
             craftingTracker.addCraftingOption(this, patter.getPatternForItem(pattern, getWorldObj()));
         }
@@ -220,21 +228,21 @@ public class TileFluidAutoFiller extends AENetworkInvTile
     }
 
     @Override
-    public boolean isValid(Object verificationToken) {
-        return true;
+    public void updateWatcher(IStackWatcher newWatcher) {
+        this.fluids.clear();
+        this.fluidsLoaded = false;
+        this.fluidsChangedWhileInactive = false;
+        newWatcher.watchAll(true);
     }
 
     @Override
-    public void postChange(IBaseMonitor<IAEStack<?>> monitor, Iterable<IAEStack<?>> change, BaseActionSource source) {
-        if (this.getProxy().isActive() && this.getStorageGrid() != null) {
-            boolean hasChanged = false;
-            for (IAEStack<?> tmp : change) {
-                if (this.fluids.findPrecise((IAEFluidStack) tmp) == null) {
-                    hasChanged = true;
-                    this.fluids.add((IAEFluidStack) tmp);
-                }
+    public void onStackChange(AEKey what, long amount) {
+        if (what instanceof AEFluidKey fluidKey && this.fluids.add(fluidKey)) {
+            if (this.getProxy().isActive()) {
+                this.postEvent();
+            } else {
+                this.fluidsChangedWhileInactive = true;
             }
-            if (hasChanged) postEvent();
         }
     }
 
@@ -248,9 +256,6 @@ public class TileFluidAutoFiller extends AENetworkInvTile
         }
     }
 
-    @Override
-    public void onListUpdate() {}
-
     @MENetworkEventSubscribe
     public void stateChange(final MENetworkPowerStatusChange p) {
         this.updatePowerState();
@@ -261,28 +266,26 @@ public class TileFluidAutoFiller extends AENetworkInvTile
         this.updatePowerState();
     }
 
+    @MENetworkEventSubscribe
+    public void channelsChanged(final MENetworkChannelsChanged c) {
+        this.updatePowerState();
+    }
+
     private void updatePowerState() {
         boolean newState = false;
         try {
             newState = this.getProxy().isActive()
                     && this.getProxy().getEnergy().extractAEPower(1, Actionable.SIMULATE, PowerMultiplier.CONFIG)
                             > 0.0001;
-            if (newState != this.isPowered && newState) {
-                this.getProxy().getStorage().getFluidInventory().addListener(this, null);
-            }
         } catch (final GridAccessException ignored) {}
+        if (this.fluidsChangedWhileInactive && this.getProxy().isActive()) {
+            this.fluidsChangedWhileInactive = false;
+            this.postEvent();
+        }
         if (newState != this.isPowered) {
             this.isPowered = newState;
             this.markForUpdate();
         }
-    }
-
-    @Override
-    public void gridChanged() {
-        try {
-            this.getProxy().getStorage().getFluidInventory().removeListener(this);
-        } catch (final GridAccessException ignored) {}
-        super.gridChanged();
     }
 
     @Override
