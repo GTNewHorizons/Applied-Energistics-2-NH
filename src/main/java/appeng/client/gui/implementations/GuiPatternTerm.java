@@ -117,9 +117,6 @@ public class GuiPatternTerm extends GuiMEMonitorable {
                 }
             });
 
-    private ItemStack pendingTargetIcon;
-    private List<String> pendingTargetTooltip;
-
     public GuiPatternTerm(final InventoryPlayer inventoryPlayer, final ITerminalHost te,
             final ContainerPatternTerm containerPatternTerm) {
         super(inventoryPlayer, te, containerPatternTerm);
@@ -346,8 +343,6 @@ public class GuiPatternTerm extends GuiMEMonitorable {
     }
 
     private void drawTargetPanel(final int mouseX, final int mouseY) {
-        this.pendingTargetIcon = null;
-        this.pendingTargetTooltip = null;
         this.targetPanel.setList(this.container.getClientTargets());
         if (!this.targetPanel.isVisible()) {
             return;
@@ -362,16 +357,20 @@ public class GuiPatternTerm extends GuiMEMonitorable {
                 IntegrationRegistry.INSTANCE.isEnabled(IntegrationType.NEI) ? NEIWidgetBounds.controls()
                         : Collections.emptyList());
         this.targetPanel.draw(mouseX, mouseY);
-        this.pendingTargetIcon = this.targetPanel.hoveredSuffixIcon(mouseX, mouseY);
-        if (this.pendingTargetIcon == null) {
-            this.pendingTargetTooltip = this.targetPanel.getTooltip(mouseX, mouseY);
-        }
     }
 
     @Override
     public void drawScreen(final int mouseX, final int mouseY, final float btn) {
         super.drawScreen(mouseX, mouseY, btn);
-        if (this.pendingTargetIcon == null && this.pendingTargetTooltip == null) {
+        if (!this.targetPanel.isVisible()) {
+            return;
+        }
+
+        final int panelMouseX = mouseX - this.guiLeft;
+        final int panelMouseY = mouseY - this.guiTop;
+        final ItemStack targetIcon = this.targetPanel.hoveredSuffixIcon(panelMouseX, panelMouseY);
+        final List<String> tooltip = targetIcon == null ? this.targetPanel.getTooltip(panelMouseX, panelMouseY) : null;
+        if (targetIcon == null && tooltip == null) {
             return;
         }
 
@@ -380,14 +379,12 @@ public class GuiPatternTerm extends GuiMEMonitorable {
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        if (this.pendingTargetIcon != null) {
-            this.renderToolTip(this.pendingTargetIcon, mouseX, mouseY);
+        if (targetIcon != null) {
+            this.renderToolTip(targetIcon, mouseX, mouseY);
         } else {
-            this.drawHoveringText(this.pendingTargetTooltip, mouseX, mouseY, this.fontRendererObj);
+            this.drawHoveringText(tooltip, mouseX, mouseY, this.fontRendererObj);
         }
         GL11.glPopAttrib();
-        this.pendingTargetIcon = null;
-        this.pendingTargetTooltip = null;
     }
 
     // Addons add their own buttons to the left column, so its height is read from the buttons themselves.
