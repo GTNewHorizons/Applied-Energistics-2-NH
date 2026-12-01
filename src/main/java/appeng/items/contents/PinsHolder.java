@@ -16,12 +16,11 @@ import org.jspecify.annotations.Nullable;
 
 import appeng.api.config.PinsRows;
 import appeng.api.config.PinsState;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.ITerminalPins;
-import appeng.api.storage.data.IAEStack;
 import appeng.tile.inventory.IAEAppEngInventory;
 import appeng.tile.inventory.InvOperation;
-import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
 
 public class PinsHolder implements IAEAppEngInventory {
 
@@ -68,11 +67,9 @@ public class PinsHolder implements IAEAppEngInventory {
             itemList.setInteger("craftingPinsRows", cr != null ? cr.ordinal() : 0);
             itemList.setInteger("playerPinsRows", pr != null ? pr.ordinal() : 0);
             for (int x = 0; x < pins.size(); x++) {
-                // final ItemStack pinStack = pins.getStackInSlot(x);
-                final IAEStack<?> pinStack = pins.getPin(x);
-                if (pinStack != null) {
-                    // itemList.setTag("#" + x, pinStack.writeToNBT(new NBTTagCompound()));
-                    itemList.setTag("#" + x, Platform.writeStackNBT(pinStack, new NBTTagCompound(), true));
+                final AEKey pin = pins.getPin(x);
+                if (pin != null) {
+                    itemList.setTag("#" + x, pin.toNBT());
                 }
             }
             c.appendTag(itemList);
@@ -108,14 +105,7 @@ public class PinsHolder implements IAEAppEngInventory {
                 for (int x = 0; x < 36; x++) {
                     final String key = "#" + x;
                     if (itemList.hasKey(key)) {
-                        NBTTagCompound tag = itemList.getCompoundTag(key);
-                        int destIdx = PinList.PLAYER_OFFSET + x;
-                        if (tag.hasKey("StackType")) {
-                            pins.setPin(destIdx, Platform.readStackNBT(tag));
-                        } else {
-                            ItemStack pinStack = ItemStack.loadItemStackFromNBT(itemList.getCompoundTag(key));
-                            pins.setPin(destIdx, AEItemStack.create(pinStack));
-                        }
+                        pins.setPin(PinList.PLAYER_OFFSET + x, readPin(itemList.getCompoundTag(key)));
                     }
                 }
             }
@@ -127,16 +117,7 @@ public class PinsHolder implements IAEAppEngInventory {
             for (int x = 0; x < pins.size(); x++) {
                 final String key = "#" + x;
                 if (hasNewFormat && itemList.hasKey(key)) {
-                    NBTTagCompound tag = itemList.getCompoundTag(key);
-                    if (tag.hasKey("StackType")) {
-                        IAEStack<?> stack = Platform.readStackNBT(tag);
-                        // pins.setInventorySlotContents();
-                        pins.setPin(x, stack);
-                    } else {
-                        ItemStack pinStack = ItemStack.loadItemStackFromNBT(itemList.getCompoundTag(key));
-                        // pins.setInventorySlotContents(x, pinStack);
-                        pins.setPin(x, AEItemStack.create(pinStack));
-                    }
+                    pins.setPin(x, readPin(itemList.getCompoundTag(key)));
                 }
             }
 
@@ -146,6 +127,13 @@ public class PinsHolder implements IAEAppEngInventory {
             this.playerPinsRowsMap
                     .put(playerId, PinsRows.fromOrdinal(Math.min(playerOrdinal, PinsRows.values().length - 1)));
         }
+    }
+
+    private static @Nullable AEKey readPin(NBTTagCompound tag) {
+        if (tag.hasKey(AEKey.TYPE_FIELD, NBT.TAG_STRING)) {
+            return AEKey.fromNBT(tag);
+        }
+        return AEItemKey.of(ItemStack.loadItemStackFromNBT(tag));
     }
 
     public PinList getPinsInv(EntityPlayer player) {

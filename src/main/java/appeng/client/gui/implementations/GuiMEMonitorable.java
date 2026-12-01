@@ -92,7 +92,7 @@ import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketInventoryAction;
 import appeng.core.sync.packets.PacketMonitorableAction;
 import appeng.core.sync.packets.PacketMonitorableTypeFilter;
-import appeng.core.sync.packets.PacketPinsUpdate;
+import appeng.core.sync.packets.PacketSetPinsRows;
 import appeng.core.sync.packets.PacketSwitchGuis;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.IPinsHandler;
@@ -279,26 +279,22 @@ public class GuiMEMonitorable extends AEBaseGui
         }
 
         if (btn == this.pinsStateButton) {
-            try {
-                boolean rmb = Mouse.isButtonDown(1);
-                boolean ctrl = GuiScreen.isCtrlKeyDown();
-                int maxC = AEConfig.instance.maxCraftingPinRows;
-                int maxP = AEConfig.instance.maxPlayerPinRows;
-                int c = Math.min(craftingPinsRows.ordinal(), maxC);
-                int p = Math.min(playerPinsRows.ordinal(), maxP);
-                if (ctrl) {
-                    if (rmb) c = Math.max(0, c - 1);
-                    else c = Math.min(maxC, c + 1);
-                } else {
-                    if (rmb) p = Math.max(0, p - 1);
-                    else p = Math.min(maxP, p + 1);
-                }
-                if (c + p >= rows) return;
-                NetworkHandler.instance.sendToServer(new PacketPinsUpdate(
-                        PinsRows.fromOrdinal(c), PinsRows.fromOrdinal(p)));
-            } catch (final IOException e) {
-                AELog.debug(e);
+            boolean rmb = Mouse.isButtonDown(1);
+            boolean ctrl = GuiScreen.isCtrlKeyDown();
+            int maxC = AEConfig.instance.maxCraftingPinRows;
+            int maxP = AEConfig.instance.maxPlayerPinRows;
+            int c = Math.min(craftingPinsRows.ordinal(), maxC);
+            int p = Math.min(playerPinsRows.ordinal(), maxP);
+            if (ctrl) {
+                if (rmb) c = Math.max(0, c - 1);
+                else c = Math.min(maxC, c + 1);
+            } else {
+                if (rmb) p = Math.max(0, p - 1);
+                else p = Math.min(maxP, p + 1);
             }
+            if (c + p >= rows) return;
+            NetworkHandler.instance
+                    .sendToServer(new PacketSetPinsRows(PinsRows.fromOrdinal(c), PinsRows.fromOrdinal(p)));
             reinitalize();
             return;
         }
@@ -362,18 +358,14 @@ public class GuiMEMonitorable extends AEBaseGui
         int totalPinRows = craft + player;
         if (totalPinRows <= pinMaxSize) return;
 
-        try {
-            if (player > pinMaxSize) {
-                player = pinMaxSize;
-                craft = 0;
-            } else {
-                craft = Math.min(craft, pinMaxSize - player);
-            }
-            NetworkHandler.instance
-                    .sendToServer(new PacketPinsUpdate(PinsRows.fromOrdinal(craft), PinsRows.fromOrdinal(player)));
-        } catch (final IOException e) {
-            AELog.debug(e);
+        if (player > pinMaxSize) {
+            player = pinMaxSize;
+            craft = 0;
+        } else {
+            craft = Math.min(craft, pinMaxSize - player);
         }
+        NetworkHandler.instance
+                .sendToServer(new PacketSetPinsRows(PinsRows.fromOrdinal(craft), PinsRows.fromOrdinal(player)));
     }
 
     @Override
@@ -1214,7 +1206,7 @@ public class GuiMEMonitorable extends AEBaseGui
     }
 
     @Override
-    public void setAEPins(IAEStack<?>[] pins) {
+    public void setAEPins(@Nullable AEKey[] pins) {
         repo.setAEPins(pins);
     }
 

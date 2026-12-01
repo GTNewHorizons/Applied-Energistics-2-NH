@@ -1,7 +1,6 @@
 package appeng.items.contents;
 
 import java.io.IOException;
-import java.util.Arrays;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -9,8 +8,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants.NBT;
 
+import org.jspecify.annotations.Nullable;
+
 import appeng.api.config.PinsRows;
-import appeng.api.storage.data.IAEStack;
+import appeng.api.stacks.AEKey;
 import appeng.core.AELog;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketPinsUpdate;
@@ -23,9 +24,8 @@ public class PinsHandler {
     private PinsRows playerPinsRows;
     private final EntityPlayer player;
 
-    private boolean needUpdate = true;
-
-    IAEStack<?>[] cache = new IAEStack<?>[0];
+    private @Nullable PinList sentPins;
+    private int sentVersion;
 
     public PinsHandler(PinsHolder holder, EntityPlayer player) {
         this.holder = holder;
@@ -35,72 +35,57 @@ public class PinsHandler {
         this.playerPinsRows = this.holder.getPlayerPinsRows(player);
     }
 
-    public void setPin(int idx, IAEStack<?> stack) {
+    public void setPin(int idx, @Nullable AEKey key) {
         final int craftLimit = craftingPinsRows.getSlotCount();
 
         // Block pin items
         if (idx < craftLimit) {
-            if (stack != null) {
+            if (key != null) {
                 return;
             }
         }
 
-        if (stack != null) {
-            stack = stack.copy();
-            stack.setStackSize(0);
+        if (key != null) {
             for (int i = 0; i < pinsInv.size(); i++) {
 
                 // Block swap items
                 if (i < craftLimit) continue;
 
-                if (pinsInv.getPin(i) != null && pinsInv.getPin(i).isSameType(stack)) {
+                if (key.equals(pinsInv.getPin(i))) {
                     pinsInv.setPin(i, pinsInv.getPin(idx));
                     break;
                 }
             }
         }
-        pinsInv.setPin(idx, stack);
-        needUpdate = true;
+        pinsInv.setPin(idx, key);
         holder.markDirty();
     }
 
-    public IAEStack<?> getPin(int idx) {
-        return pinsInv.getPin(idx);
-    }
-
     // Adds crafted items only to the crafting pin section (indices 0 to craftingRows*9-1).
-    public void addItemsToPins(Iterable<IAEStack<?>> pinsList) {
+    public void addCraftingPin(AEKey key) {
         int maxCraftingSlots = craftingPinsRows.getSlotCount();
         if (maxCraftingSlots <= 0) return;
 
-        for (IAEStack<?> ais : pinsList) {
-            if (ais == null) continue;
-
-            final IAEStack<?> pinStack = ais.copy();
-            pinStack.setStackSize(0);
-
-            // Stop at first empty slot or duplicate, avoid needless shifting.
-            int shiftLimit = -1;
-            for (int i = 0; i < maxCraftingSlots; i++) {
-                final IAEStack<?> current = pinsInv.getPin(i);
-                if (current == null || current.isSameType(pinStack)) {
-                    shiftLimit = i;
-                    break;
-                }
+        // Stop at first empty slot or duplicate, avoid needless shifting.
+        int shiftLimit = -1;
+        for (int i = 0; i < maxCraftingSlots; i++) {
+            final AEKey current = pinsInv.getPin(i);
+            if (current == null || current.equals(key)) {
+                shiftLimit = i;
+                break;
             }
-
-            // No duplicate and no empty slot found -> section is full, drop the oldest entry.
-            if (shiftLimit < 0) {
-                shiftLimit = maxCraftingSlots - 1;
-            }
-
-            for (int i = shiftLimit; i > 0; i--) {
-                pinsInv.setPin(i, pinsInv.getPin(i - 1));
-            }
-            pinsInv.setPin(0, pinStack);
         }
 
-        needUpdate = true;
+        // No duplicate and no empty slot found -> section is full, drop the oldest entry.
+        if (shiftLimit < 0) {
+            shiftLimit = maxCraftingSlots - 1;
+        }
+
+        for (int i = shiftLimit; i > 0; i--) {
+            pinsInv.setPin(i, pinsInv.getPin(i - 1));
+        }
+        pinsInv.setPin(0, key);
+
         holder.markDirty();
     }
 
@@ -117,7 +102,6 @@ public class PinsHandler {
         craftingPinsRows = craftingRows;
         playerPinsRows = playerRows;
         holder.setPinsRows(player, craftingRows, playerRows);
-        update(true);
     }
 
     public PinsRows getCraftingPinsRows() {
@@ -152,37 +136,26 @@ public class PinsHandler {
         pinsInv = holder.getPinsInv(player);
         craftingPinsRows = holder.getCraftingPinsRows(player);
         playerPinsRows = holder.getPlayerPinsRows(player);
-        needUpdate = true;
         holder.markDirty();
-    }
-
-    /** Returns the full pins array (TOTAL_SLOTS) for the client. */
-    public IAEStack<?>[] getEnabledPins() {
-        if (needUpdate) update();
-        return cache;
     }
 
     public EntityPlayer getPlayer() {
         return player;
     }
 
-    public void update() {
-        update(false);
-    }
-
     public void update(boolean forceSendPacket) {
-        needUpdate = false;
-        final IAEStack<?>[] newPins = new IAEStack<?>[PinList.TOTAL_SLOTS];
-        for (int i = 0; i < PinList.TOTAL_SLOTS; i++) {
-            newPins[i] = pinsInv.getPin(i);
-        }
+        if (!forceSendPacket && pinsInv == sentPins && pinsInv.getVersion() == sentVersion) return;
+        sentPins = pinsInv;
+        sentVersion = pinsInv.getVersion();
 
-        if (!forceSendPacket && Arrays.equals(cache, newPins)) return;
-        cache = newPins;
+        final AEKey[] pins = new AEKey[PinList.TOTAL_SLOTS];
+        for (int i = 0; i < PinList.TOTAL_SLOTS; i++) {
+            pins[i] = pinsInv.getPin(i);
+        }
 
         if (player instanceof EntityPlayerMP mp) {
             try {
-                NetworkHandler.instance.sendTo(new PacketPinsUpdate(newPins, craftingPinsRows, playerPinsRows), mp);
+                NetworkHandler.instance.sendTo(new PacketPinsUpdate(pins, craftingPinsRows, playerPinsRows), mp);
             } catch (IOException e) {
                 AELog.debug(e);
             }

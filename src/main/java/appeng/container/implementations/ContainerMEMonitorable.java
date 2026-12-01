@@ -493,17 +493,11 @@ public class ContainerMEMonitorable extends AEBaseContainer
     }
 
     @Override
-    public void setPin(IAEStack<?> is, int idx) {
+    public void setPin(@Nullable AEKey key, int idx) {
         if (pinsHandler == null || !(host instanceof ITerminalPins itp)) return;
 
-        pinsHandler.setPin(idx, is);
+        pinsHandler.setPin(idx, key);
         updatePins(true);
-    }
-
-    @Override
-    public IAEStack<?> getPin(int idx) {
-        if (pinsHandler == null) return null;
-        return pinsHandler.getPin(idx);
     }
 
     @Override
@@ -566,7 +560,7 @@ public class ContainerMEMonitorable extends AEBaseContainer
             case SET_PIN -> {
                 IAEStack<?> targetStack = getTargetStack();
                 if (targetStack == null) return;
-                this.setPin(targetStack, custom);
+                this.setPin(targetStack.getKey(), custom);
             }
             case UNSET_PIN -> {
                 this.setPin(null, custom);

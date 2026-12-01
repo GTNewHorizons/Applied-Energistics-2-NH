@@ -347,8 +347,7 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
         final IAEStack<?> craftedItem = this.getItemToCraft();
         if (craftedItem == null) return;
 
-        pinsHandler.addItemsToPins(java.util.Collections.singletonList(craftedItem));
-        pinsHandler.update(true);
+        pinsHandler.addCraftingPin(craftedItem.getKey());
     }
 
     public void optimizePatterns() {

@@ -57,6 +57,7 @@ import appeng.util.partitionlist.IPartitionList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 
 public class ItemRepo implements IDisplayRepo {
@@ -65,7 +66,7 @@ public class ItemRepo implements IDisplayRepo {
 
     private final IItemList<IAEStack<?>> list = AEApi.instance().storage().createAEStackList();
     private final Long2ObjectMap<AEKey> keysBySerial = new Long2ObjectOpenHashMap<>();
-    private IAEStack<?>[] pinsRepo = new IAEStack<?>[0];
+    private AEKey[] pinsRepo = new AEKey[0];
     private int visibleCraftingRows = 0;
     private int visiblePlayerRows = 0;
     private final ArrayList<IAEStack<?>> view = new ArrayList<>();
@@ -94,33 +95,11 @@ public class ItemRepo implements IDisplayRepo {
     }
 
     @Override
-    public void setAEPins(IAEStack<?>[] newPins) {
-        IItemList<IAEStack<?>> oldPins = getPinsCache(true, true);
-        pinsRepo = new IAEStack<?>[newPins.length];
-
-        for (int i = 0; i < pinsRepo.length; i++) {
-            IAEStack<?> isToPin = list.findPrecise(newPins[i]);
-
-            if (isToPin == null) {
-                // If the item is not found in the repo, try to find it in the previous pins.
-                isToPin = oldPins.findPrecise(newPins[i]);
-            }
-
-            if (isToPin != null) {
-                pinsRepo[i] = isToPin.copy();
-            } else {
-                pinsRepo[i] = newPins[i];
-            }
+    public void setAEPins(AEKey[] newPins) {
+        for (AEKey pin : getVisiblePins(true, true)) {
+            list.add(pin.toAEStack(0));
         }
-
-        for (IAEStack<?> ais : oldPins) {
-            if (ais.getStackSize() != -1) {
-                IAEStack<?> copy = ais.copy();
-                copy.setStackSize(0);
-                list.add(copy);
-            }
-        }
-
+        pinsRepo = newPins.clone();
         updateView();
     }
 
@@ -134,13 +113,13 @@ public class ItemRepo implements IDisplayRepo {
     }
 
     /** Returns only pins in currently visible rows, so items in reduced rows show in main inventory. */
-    private IItemList<IAEStack<?>> getPinsCache(boolean includeCrafting, boolean includePlayer) {
-        IItemList<IAEStack<?>> oldPins = AEApi.instance().storage().createAEStackList();
+    private Set<AEKey> getVisiblePins(boolean includeCrafting, boolean includePlayer) {
+        final Set<AEKey> visiblePins = new ObjectOpenHashSet<>();
 
         if (includeCrafting) {
             int craftLimit = Math.min(visibleCraftingRows * 9, pinsRepo.length);
             for (int i = 0; i < craftLimit; i++) {
-                if (pinsRepo[i] != null) oldPins.add(pinsRepo[i]);
+                if (pinsRepo[i] != null) visiblePins.add(pinsRepo[i]);
             }
         }
 
@@ -148,17 +127,19 @@ public class ItemRepo implements IDisplayRepo {
             int playerStart = PinList.PLAYER_OFFSET;
             int playerLimit = Math.min(playerStart + visiblePlayerRows * 9, pinsRepo.length);
             for (int i = playerStart; i < playerLimit; i++) {
-                if (pinsRepo[i] != null) oldPins.add(pinsRepo[i]);
+                if (pinsRepo[i] != null) visiblePins.add(pinsRepo[i]);
             }
         }
 
-        return oldPins;
+        return visiblePins;
     }
 
     @Override
     public IAEStack<?> getAEPin(int idx) {
-        if (idx < 0 || idx >= pinsRepo.length) return null;
-        return pinsRepo[idx];
+        if (idx < 0 || idx >= pinsRepo.length || pinsRepo[idx] == null) return null;
+        final IAEStack<?> pin = pinsRepo[idx].toAEStack(0);
+        final IAEStack<?> stored = list.findPrecise(pin);
+        return stored != null ? stored : pin;
     }
 
     @Override
@@ -218,13 +199,6 @@ public class ItemRepo implements IDisplayRepo {
     public void postUpdate(final IAEStack<?> is) {
         final IAEStack st = this.list.findPrecise(is);
 
-        for (IAEStack pin : pinsRepo) {
-            if (pin != null && pin.isSameType((Object) is)) {
-                pin.reset();
-                pin.add(is);
-            }
-        }
-
         if (st != null) {
             final boolean wasMeaningful = st.isMeaningful();
             final boolean wasCraftable = st.isCraftable();
@@ -267,13 +241,12 @@ public class ItemRepo implements IDisplayRepo {
         this.viewStale = false;
         this.sizesChanged = false;
         this.flowRatesChanged = false;
-        IItemList<IAEStack<?>> visiblePins = getPinsCache(!AEConfig.instance.showCraftingPinsItemsInMainView, true);
+        final Set<AEKey> visiblePins = getVisiblePins(!AEConfig.instance.showCraftingPinsItemsInMainView, true);
         if (this.paused) {
             for (int i = this.view.size() - 1; i >= 0; i--) {
                 IAEStack<?> entry = this.view.get(i);
                 IAEStack<?> serverEntry = this.list.findPrecise(entry);
-                IAEStack<?> pinsEntry = visiblePins.findPrecise(entry);
-                if (pinsEntry != null) {
+                if (visiblePins.contains(entry.getKey())) {
                     this.view.remove(i);
                 } else if (serverEntry == null) {
                     entry.reset();
@@ -281,7 +254,6 @@ public class ItemRepo implements IDisplayRepo {
                     this.view.set(i, serverEntry);
                 }
             }
-            // Append newly added item stacks to the end of the view
             Set<IAEStack<?>> viewSet = new HashSet<>(this.view);
             ArrayList<IAEStack<?>> entriesToAdd = new ArrayList<>();
             for (IAEStack<?> serverEntry : this.list) {
@@ -296,7 +268,6 @@ public class ItemRepo implements IDisplayRepo {
             addEntriesToView(this.list, visiblePins);
         }
 
-        // Don't sort the view if paused.
         if (!this.paused) {
             final Enum SortBy = this.sortSrc.getSortBy();
             final Enum SortDir = this.sortSrc.getSortDir();
@@ -342,7 +313,7 @@ public class ItemRepo implements IDisplayRepo {
         return this.sortKeys.computeIfAbsent(stack, SortKey::new);
     }
 
-    private void addEntriesToView(Iterable<IAEStack<?>> entries, IItemList<IAEStack<?>> visiblePins) {
+    private void addEntriesToView(Iterable<IAEStack<?>> entries, Set<AEKey> visiblePins) {
         final Enum viewMode = this.sortSrc.getSortDisplay();
         Reference2BooleanMap<IAEStackType<?>> typeFilters = this.sortSrc.getTypeFilter();
         Predicate<IAEStack<?>> itemFilter = null;
@@ -370,7 +341,7 @@ public class ItemRepo implements IDisplayRepo {
         IItemDisplayRegistry registry = AEApi.instance().registries().itemDisplay();
 
         for (IAEStack<?> is : entries) {
-            if (visiblePins != null && visiblePins.findPrecise(is) != null) {
+            if (visiblePins.contains(is.getKey())) {
                 continue;
             }
 
