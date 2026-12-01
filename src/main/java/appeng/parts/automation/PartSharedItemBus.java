@@ -33,7 +33,6 @@ import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.ConfigInventory;
 import appeng.api.storage.IConfigInventoryHost;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.KeyConfigInventory;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
@@ -272,8 +271,6 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
     }
 
     public abstract IAEStackType<StackType> getStackType();
-
-    protected abstract IMEMonitor<StackType> getMonitor();
 
     protected boolean supportFuzzy() {
         return false;

@@ -13,6 +13,8 @@ package appeng.me.cache;
 import static appeng.util.item.AEFluidStackType.FLUID_STACK_TYPE;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,6 +33,7 @@ import com.google.common.collect.HashMultimap;
 import com.google.common.collect.SetMultimap;
 import com.gtnewhorizon.gtnhlib.util.map.ItemStackMap;
 
+import appeng.api.config.FuzzyMode;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
@@ -44,11 +47,15 @@ import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.storage.IStackWatcher;
 import appeng.api.networking.storage.IStackWatcherHost;
 import appeng.api.networking.storage.IStorageGrid;
+import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
+import appeng.api.storage.AmountVisitor;
 import appeng.api.storage.ICellCacheRegistry;
 import appeng.api.storage.ICellContainer;
 import appeng.api.storage.ICellProvider;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.StorageCandidateQuery;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
@@ -316,6 +323,38 @@ public class GridStorageCache implements IStorageGrid {
     public void unregisterCellProvider(final ICellProvider provider) {
         this.removeCellProvider(provider, new CellChangeTracker()).applyChanges();
         this.inactiveCellProviders.remove(provider);
+    }
+
+    @Override
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void forEachStoredCandidate(StorageCandidateQuery query, AmountVisitor visitor) {
+        final List<GenericStack> candidates = new ArrayList<>();
+        final AEKey fuzzyKey = query.fuzzyKey();
+        final FuzzyMode fuzzyMode = query.fuzzyMode();
+        if (fuzzyKey != null && fuzzyMode != null) {
+            final IAEStack<?> request = fuzzyKey.toAEStack(1);
+            final NetworkMonitor monitor = this.monitors.get(request.getStackType());
+            if (monitor != null) {
+                final Collection<IAEStack<?>> found = monitor.getHandler()
+                        .getSortedFuzzyItems(new ArrayList<>(), request, fuzzyMode, IterationCounter.fetchNewId());
+                for (IAEStack<?> stack : found) {
+                    if (stack.getStackSize() > 0 && query.matches(stack.getKey())) {
+                        candidates.add(new GenericStack(stack.getKey(), stack.getStackSize()));
+                    }
+                }
+            }
+        } else {
+            this.getInventory().forEachAmount((key, amount) -> {
+                if (query.matches(key)) {
+                    candidates.add(new GenericStack(key, amount));
+                }
+            });
+        }
+        for (GenericStack candidate : candidates) {
+            if (!visitor.visit(candidate.getKey(), candidate.getAmount())) {
+                return;
+            }
+        }
     }
 
     @Override

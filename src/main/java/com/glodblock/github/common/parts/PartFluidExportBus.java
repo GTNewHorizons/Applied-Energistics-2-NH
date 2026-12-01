@@ -13,11 +13,10 @@ import appeng.api.config.FuzzyMode;
 import appeng.api.config.Upgrades;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.stacks.AEItemKey;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.KeyConfigInventory;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStackType;
-import appeng.me.GridAccessException;
 import appeng.parts.automation.PartBaseExportBus;
 import appeng.util.InventoryAdaptor;
 
@@ -64,20 +63,10 @@ public class PartFluidExportBus extends PartBaseExportBus<IAEFluidStack> {
     }
 
     @Override
-    protected IMEMonitor<IAEFluidStack> getMonitor() {
-        try {
-            return this.getProxy().getStorage().getFluidInventory();
-        } catch (final GridAccessException e) {
-            return null;
-        }
-    }
+    protected void doFuzzy(IAEFluidStack aes, FuzzyMode fzMode, IEnergyGrid energy, MEStorage gridInv) {}
 
     @Override
-    protected void doFuzzy(IAEFluidStack aes, FuzzyMode fzMode, IEnergyGrid energy,
-            IMEMonitor<IAEFluidStack> gridInv) {}
-
-    @Override
-    protected void doOreDict(IEnergyGrid energy, IMEMonitor<IAEFluidStack> gridInv) {}
+    protected void doOreDict(IEnergyGrid energy, MEStorage gridInv) {}
 
     // legacy
     @Override

@@ -24,8 +24,8 @@ import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPartCollisionHelper;
 import appeng.api.parts.IPartRenderHelper;
 import appeng.api.stacks.AEKey;
-import appeng.api.storage.IMEInventory;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.AELog;
@@ -83,7 +83,7 @@ public abstract class PartBaseExportBus<StackType extends IAEStack<StackType>> e
                 return TickRateModulation.SLEEP;
             }
 
-            final IMEMonitor<StackType> gridInv = this.getMonitor();
+            final MEStorage gridInv = this.getProxy().getStorage().getInventory();
             final IEnergyGrid energy = this.getProxy().getEnergy();
             final ICraftingGrid cg = this.getProxy().getCrafting();
             final FuzzyMode fuzzyMode = supportFuzzy()
@@ -269,7 +269,7 @@ public abstract class PartBaseExportBus<StackType extends IAEStack<StackType>> e
         return false;
     };
 
-    protected void pushItemIntoTarget(final IEnergyGrid energy, final IMEInventory<StackType> inv, StackType aes) {
+    protected void pushItemIntoTarget(final IEnergyGrid energy, final MEStorage inv, StackType aes) {
         if (!(this.getTarget() instanceof InventoryAdaptor d)) {
             throw new IllegalStateException("Target is not a InventoryAdaptor");
         }
@@ -281,17 +281,18 @@ public abstract class PartBaseExportBus<StackType extends IAEStack<StackType>> e
         final long canFit = o == null ? this.itemToSend : this.itemToSend - o.getStackSize();
 
         if (canFit > 0) {
-            aes = aes.copy();
-            aes.setStackSize(canFit);
-            final StackType itemsToAdd = Platform.poweredExtraction(energy, inv, aes, this.mySrc);
+            final AEKey key = aes.getKey();
+            final long extracted = StorageHelper
+                    .poweredExtract(energy, inv, key, canFit, this.mySrc, Actionable.MODULATE);
 
-            if (itemsToAdd != null) {
-                this.itemToSend -= itemsToAdd.getStackSize();
+            if (extracted > 0) {
+                this.itemToSend -= extracted;
 
+                final StackType itemsToAdd = aes.copy();
+                itemsToAdd.setStackSize(extracted);
                 final StackType failed = (StackType) d.addStack(itemsToAdd, InsertionMode.DEFAULT);
                 if (failed != null) {
-                    aes.setStackSize(failed.getStackSize());
-                    inv.injectItems(aes, Actionable.MODULATE, this.mySrc);
+                    inv.insert(key, failed.getStackSize(), Actionable.MODULATE, this.mySrc);
                 } else {
                     this.didSomething = true;
                 }
@@ -317,7 +318,7 @@ public abstract class PartBaseExportBus<StackType extends IAEStack<StackType>> e
         }
     }
 
-    protected abstract void doFuzzy(StackType aes, FuzzyMode fzMode, IEnergyGrid energy, IMEMonitor<StackType> gridInv);
+    protected abstract void doFuzzy(StackType aes, FuzzyMode fzMode, IEnergyGrid energy, MEStorage gridInv);
 
-    protected abstract void doOreDict(IEnergyGrid energy, IMEMonitor<StackType> gridInv);
+    protected abstract void doOreDict(IEnergyGrid energy, MEStorage gridInv);
 }

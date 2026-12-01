@@ -12,8 +12,7 @@ package appeng.parts.automation;
 
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
-import java.util.ArrayList;
-import java.util.Collection;
+import java.util.function.Predicate;
 
 import net.minecraft.item.ItemStack;
 
@@ -22,14 +21,14 @@ import appeng.api.config.Settings;
 import appeng.api.config.Upgrades;
 import appeng.api.networking.crafting.ICraftingRequester;
 import appeng.api.networking.energy.IEnergyGrid;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageCandidateQuery;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.helpers.Reflected;
 import appeng.me.GridAccessException;
-import appeng.me.cache.NetworkMonitor;
 import appeng.util.InventoryAdaptor;
-import appeng.util.IterationCounter;
 import appeng.util.partitionlist.OreFilterPartitionList;
 
 public class PartExportBus extends PartBaseExportBus<IAEItemStack> implements ICraftingRequester {
@@ -79,41 +78,32 @@ public class PartExportBus extends PartBaseExportBus<IAEItemStack> implements IC
     }
 
     @Override
-    protected IMEMonitor<IAEItemStack> getMonitor() {
-        try {
-            return this.getProxy().getStorage().getItemInventory();
-        } catch (final GridAccessException e) {
-            return null;
-        }
+    protected void doFuzzy(IAEItemStack aes, FuzzyMode fzMode, IEnergyGrid energy, MEStorage gridInv) {
+        this.pushCandidates(StorageCandidateQuery.fuzzy(aes.getKey(), fzMode), energy, gridInv);
     }
 
     @Override
-    protected void doFuzzy(IAEItemStack aes, FuzzyMode fzMode, IEnergyGrid energy, IMEMonitor<IAEItemStack> gridInv) {
-        /*
-         * This actually returns a NetworkInventoryHandler object. The method .getSortedFuzzyItems() used is the
-         * overriden one found in the .java file.
-         */
-        if (gridInv instanceof NetworkMonitor<?>) {
-            final Collection<IAEItemStack> fzlist = ((NetworkMonitor<IAEItemStack>) gridInv).getHandler()
-                    .getSortedFuzzyItems(new ArrayList<>(), aes, fzMode, IterationCounter.fetchNewId());
-
-            for (final IAEItemStack o : fzlist) {
-                this.pushItemIntoTarget(energy, gridInv, o);
-            }
-        }
-    }
-
-    @Override
-    protected void doOreDict(IEnergyGrid energy, IMEMonitor<IAEItemStack> gridInv) {
+    protected void doOreDict(IEnergyGrid energy, MEStorage gridInv) {
         if (!oreFilterString.isEmpty()) {
             if (filterPredicate == null) filterPredicate = OreFilterPartitionList.makeFilter(oreFilterString);
-            if (filterPredicate == null) return;
+            final Predicate<AEItemKey> predicate = this.filterPredicate;
+            if (predicate == null) return;
 
-            for (IAEItemStack stack : gridInv.getStorageList()) {
-                if (stack == null || !this.filterPredicate.test(stack.getKey())) continue;
-                this.pushItemIntoTarget(energy, gridInv, stack);
-                if (this.itemToSend <= 0) break;
-            }
+            this.pushCandidates(
+                    StorageCandidateQuery.filter(key -> key instanceof AEItemKey itemKey && predicate.test(itemKey)),
+                    energy,
+                    gridInv);
+        }
+    }
+
+    private void pushCandidates(StorageCandidateQuery query, IEnergyGrid energy, MEStorage gridInv) {
+        try {
+            this.getProxy().getStorage().forEachStoredCandidate(query, (key, amount) -> {
+                this.pushItemIntoTarget(energy, gridInv, (IAEItemStack) key.toAEStack(amount));
+                return this.itemToSend > 0;
+            });
+        } catch (final GridAccessException e) {
+            // :P
         }
     }
 
