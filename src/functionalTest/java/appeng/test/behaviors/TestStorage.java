@@ -1,10 +1,15 @@
 package appeng.test.behaviors;
 
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.IChatComponent;
+
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.stacks.AEKey;
+import appeng.api.storage.AmountVisitor;
 import appeng.api.storage.MEStorage;
 import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 final class TestStorage implements MEStorage {
@@ -47,8 +52,18 @@ final class TestStorage implements MEStorage {
         this.stored.addTo(what, amount);
     }
 
-    long getAmount(AEKey what) {
+    @Override
+    public long getAmount(AEKey what) {
         return this.stored.getLong(what);
+    }
+
+    @Override
+    public void visitAmounts(AmountVisitor visitor) {
+        for (Object2LongMap.Entry<AEKey> entry : this.stored.object2LongEntrySet()) {
+            if (entry.getLongValue() > 0 && !visitor.visit(entry.getKey(), entry.getLongValue())) {
+                return;
+            }
+        }
     }
 
     @Override
@@ -75,6 +90,11 @@ final class TestStorage implements MEStorage {
             this.stored.addTo(what, -extracted);
         }
         return extracted;
+    }
+
+    @Override
+    public IChatComponent getDescription() {
+        return new ChatComponentText("Test Storage");
     }
 
     private long getTotal() {
