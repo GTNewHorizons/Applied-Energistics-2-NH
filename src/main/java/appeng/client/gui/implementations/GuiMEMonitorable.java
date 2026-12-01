@@ -236,7 +236,7 @@ public class GuiMEMonitorable extends AEBaseGui
         }
     }
 
-    public void updateFlowRates(final Map<IAEStack<?>, FlowRate> rates) {
+    public void updateFlowRates(final Map<AEKey, FlowRate> rates) {
         this.repo.updateFlowRates(rates);
         this.needsViewUpdate = true;
     }
@@ -665,7 +665,7 @@ public class GuiMEMonitorable extends AEBaseGui
                     currentToolTip.add(EnumChatFormatting.GRAY + String.format(local, formattedAmount));
                 }
 
-                final FlowRate rate = this.repo.getFlowRate(aes);
+                final FlowRate rate = this.repo.getFlowRate(aes.getKey());
                 if (rate != null && (rate.in() != 0 || rate.out() != 0)) {
                     currentToolTip.add(EnumChatFormatting.GRAY + FlowRateFormatter.formatTooltipLine(rate));
                 }

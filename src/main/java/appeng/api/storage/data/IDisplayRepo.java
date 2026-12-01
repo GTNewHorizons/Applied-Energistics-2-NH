@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.NonNull;
 
+import appeng.api.stacks.AEKey;
 import appeng.helpers.IPinsHandler;
 import appeng.me.cache.ItemFlowGridCache.FlowRate;
 
@@ -50,7 +51,7 @@ public interface IDisplayRepo extends IPinsHandler {
 
     void setPaused(boolean paused);
 
-    FlowRate getFlowRate(IAEStack<?> stack);
+    FlowRate getFlowRate(AEKey what);
 
-    void updateFlowRates(final Map<IAEStack<?>, FlowRate> rates);
+    void updateFlowRates(final Map<AEKey, FlowRate> rates);
 }

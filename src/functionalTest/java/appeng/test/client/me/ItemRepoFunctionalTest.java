@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import appeng.api.config.SortDir;
 import appeng.api.config.SortOrder;
 import appeng.api.config.ViewItems;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.gui.widgets.ISortSource;
@@ -160,8 +162,8 @@ public class ItemRepoFunctionalTest {
     void flowRatesRebuildOnlyInFlowingMode() {
         final Fixture fixture = newFixture();
 
-        final Map<IAEStack<?>, FlowRate> rates = new HashMap<>();
-        rates.put(AEItemStack.create(new ItemStack(Items.apple, 1)), new FlowRate(1, 0));
+        final Map<AEKey, FlowRate> rates = new HashMap<>();
+        rates.put(AEItemKey.of(new ItemStack(Items.apple, 1)), new FlowRate(1, 0));
         fixture.repo.updateFlowRates(rates);
         assertFalse(fixture.repo.updateViewIfChanged());
 

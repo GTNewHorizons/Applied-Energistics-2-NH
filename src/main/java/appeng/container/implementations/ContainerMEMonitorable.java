@@ -337,7 +337,7 @@ public class ContainerMEMonitorable extends AEBaseContainer
         }
 
         final ItemFlowGridCache flowCache = grid.getCache(ItemFlowGridCache.class);
-        final Map<IAEStack<?>, FlowRate> rates = flowCache.getAllRecentFlow();
+        final Map<AEKey, FlowRate> rates = flowCache.getAllRecentFlow();
         if (rates.isEmpty() && this.lastFlowRatesEmpty) {
             return;
         }

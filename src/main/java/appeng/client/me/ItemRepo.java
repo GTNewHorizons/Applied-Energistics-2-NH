@@ -11,6 +11,7 @@
 package appeng.client.me;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Map;
@@ -77,7 +78,7 @@ public class ItemRepo implements IDisplayRepo {
 
     private String searchString = "";
     private Map<IAEStack<?>, Boolean> searchCache = new WeakHashMap<>();
-    private Map<IAEStack<?>, FlowRate> flowRates = new WeakHashMap<>();
+    private Map<AEKey, FlowRate> flowRates = Collections.emptyMap();
     private @Nullable IPartitionList myPartitionList;
     private boolean hasPower;
     private boolean paused = false;
@@ -359,7 +360,7 @@ public class ItemRepo implements IDisplayRepo {
 
             if (typeFilters != null && !typeFilters.getBoolean(is.getStackType())) continue;
 
-            if (viewMode == ViewItems.FLOWING && !this.flowRates.containsKey(is)) continue;
+            if (viewMode == ViewItems.FLOWING && !this.flowRates.containsKey(is.getKey())) continue;
 
             if (is instanceof IAEItemStack ais) {
                 final Item item = ais.getItem();
@@ -503,12 +504,12 @@ public class ItemRepo implements IDisplayRepo {
     }
 
     @Override
-    public FlowRate getFlowRate(IAEStack<?> stack) {
-        return this.flowRates.get(stack);
+    public FlowRate getFlowRate(AEKey what) {
+        return this.flowRates.get(what);
     }
 
     @Override
-    public void updateFlowRates(final Map<IAEStack<?>, FlowRate> rates) {
+    public void updateFlowRates(final Map<AEKey, FlowRate> rates) {
         this.flowRates = rates;
         this.flowRatesChanged = true;
     }
