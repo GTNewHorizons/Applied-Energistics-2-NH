@@ -213,11 +213,11 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         try {
             IAEFluidStack ias = invFluids.drain(index, amount, true);
             storedFluidCount -= ias.getStackSize();
-            IAEFluidStack notInserted = this.getProxy().getStorage().getFluidInventory()
-                    .injectItems(ias, Actionable.MODULATE, this.source);
-            if (notInserted != null) {
-                invFluids.fill(index, notInserted, true);
-                storedFluidCount += notInserted.getStackSize();
+            final long notInserted = ias.getStackSize() - this.getProxy().getStorage().getInventory()
+                    .insert(ias.getKey(), ias.getStackSize(), Actionable.MODULATE, this.source);
+            if (notInserted > 0) {
+                invFluids.fill(index, ias.copy().setStackSize(notInserted), true);
+                storedFluidCount += notInserted;
                 checkSlotsAccessible();
             }
         } catch (final GridAccessException ignored) {}
@@ -228,11 +228,11 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         try {
             long remFluid = getRemainingFluidCount();
             if (fs.getStackSize() > remFluid) fs.setStackSize(remFluid);
-            IAEFluidStack extracted = this.getProxy().getStorage().getFluidInventory()
-                    .extractItems(fs, Actionable.MODULATE, this.source);
-            if (extracted != null) {
-                storedFluidCount += extracted.getStackSize();
-                invFluids.fill(index, extracted, true);
+            final long extracted = this.getProxy().getStorage().getInventory()
+                    .extract(fs.getKey(), fs.getStackSize(), Actionable.MODULATE, this.source);
+            if (extracted > 0) {
+                storedFluidCount += extracted;
+                invFluids.fill(index, fs.copy().setStackSize(extracted), true);
                 checkSlotsAccessible();
             }
         } catch (final GridAccessException ignored) {}
@@ -251,19 +251,21 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
 
             this.storedItemCount -= is.stackSize;
 
-            IAEItemStack notInserted = this.getProxy().getStorage().getItemInventory()
-                    .injectItems(AEItemStack.create(is), Actionable.MODULATE, this.source);
-            if (notInserted != null) {
+            final int notInserted = is.stackSize - (int) this.getProxy().getStorage().getInventory()
+                    .insert(AEItemKey.of(is), is.stackSize, Actionable.MODULATE, this.source);
+            if (notInserted > 0) {
                 if (invItems.getStackInSlot(index) != null) {
                     ItemStack tempStack = invItems.getStackInSlot(index).copy();
-                    tempStack.stackSize = tempStack.stackSize + (int) notInserted.getStackSize();
+                    tempStack.stackSize = tempStack.stackSize + notInserted;
                     invItems.setInventorySlotContents(index, tempStack);
                     checkSlotsAccessible();
                 } else {
-                    invItems.setInventorySlotContents(index, notInserted.getItemStack());
+                    final ItemStack leftover = is.copy();
+                    leftover.stackSize = notInserted;
+                    invItems.setInventorySlotContents(index, leftover);
                     checkSlotsAccessible();
                 }
-                this.storedItemCount += notInserted.getStackSize();
+                this.storedItemCount += notInserted;
             }
         } catch (final GridAccessException ignored) {}
     }
@@ -273,22 +275,22 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         try {
             long remItem = getRemainingItemCount();
             if (is.getStackSize() > remItem) is.setStackSize(remItem);
-            IAEItemStack extracted = this.getProxy().getStorage().getItemInventory()
-                    .extractItems(is, Actionable.MODULATE, this.source);
-            if (extracted != null) {
+            final long extracted = this.getProxy().getStorage().getInventory()
+                    .extract(is.getKey(), is.getStackSize(), Actionable.MODULATE, this.source);
+            if (extracted > 0) {
                 if (invItems.getStackInSlot(index) != null) {
                     ItemStack tempStack = invItems.getStackInSlot(index).copy();
-                    tempStack.stackSize = tempStack.stackSize + (int) extracted.getStackSize();
+                    tempStack.stackSize = tempStack.stackSize + (int) extracted;
                     invItems.setInventorySlotContents(index, tempStack);
                     checkSlotsAccessible();
 
                 } else {
-                    invItems.setInventorySlotContents(index, extracted.getItemStack());
+                    invItems.setInventorySlotContents(index, is.copy().setStackSize(extracted).getItemStack());
                     checkSlotsAccessible();
 
                 }
 
-                this.storedItemCount += extracted.getStackSize();
+                this.storedItemCount += extracted;
             }
         } catch (final GridAccessException ignored) {}
     }
