@@ -34,6 +34,7 @@ import appeng.api.config.SearchBoxMode;
 import appeng.api.config.Settings;
 import appeng.api.config.SortOrder;
 import appeng.api.config.ViewItems;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.IItemDisplayRegistry;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
@@ -42,6 +43,7 @@ import appeng.api.storage.data.IDisplayRepo;
 import appeng.api.storage.data.IItemList;
 import appeng.client.gui.widgets.IScrollSource;
 import appeng.client.gui.widgets.ISortSource;
+import appeng.container.implementations.TerminalInventoryEntry;
 import appeng.core.AEConfig;
 import appeng.integration.modules.NEI;
 import appeng.items.contents.PinList;
@@ -52,6 +54,8 @@ import appeng.util.Platform;
 import appeng.util.item.OreHelper;
 import appeng.util.item.OreReference;
 import appeng.util.partitionlist.IPartitionList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 
@@ -60,6 +64,7 @@ public class ItemRepo implements IDisplayRepo {
     private static final int SORT_KEY_PRUNE_FLOOR = 256;
 
     private final IItemList<IAEStack<?>> list = AEApi.instance().storage().createAEStackList();
+    private final Long2ObjectMap<AEKey> keysBySerial = new Long2ObjectOpenHashMap<>();
     private IAEStack<?>[] pinsRepo = new IAEStack<?>[0];
     private int visibleCraftingRows = 0;
     private int visiblePlayerRows = 0;
@@ -170,6 +175,43 @@ public class ItemRepo implements IDisplayRepo {
     public ItemStack getItem(int idx) {
         IAEStack<?> stack = getReferenceStack(idx);
         return stack instanceof IAEItemStack ais ? ais.getItemStack() : null;
+    }
+
+    public long getStoredAmount(AEKey key) {
+        final IAEStack<?> stored = this.list.findPrecise(key.toAEStack(1));
+        return stored == null ? 0 : stored.getStackSize();
+    }
+
+    public boolean isCraftable(AEKey key) {
+        final IAEStack<?> stored = this.list.findPrecise(key.toAEStack(1));
+        return stored != null && stored.isCraftable();
+    }
+
+    public void postTerminalUpdate(final boolean fullUpdate, final Iterable<TerminalInventoryEntry> entries) {
+        if (fullUpdate) {
+            this.clear();
+            this.keysBySerial.clear();
+        }
+
+        for (TerminalInventoryEntry entry : entries) {
+            AEKey key = entry.what();
+            if (key == null) {
+                key = this.keysBySerial.get(entry.serial());
+                if (key == null) {
+                    continue;
+                }
+            }
+
+            final IAEStack<?> stack = key.toAEStack(entry.storedAmount());
+            stack.setCraftable(entry.craftable());
+            this.postUpdate(stack);
+
+            if (entry.isRemoval()) {
+                this.keysBySerial.remove(entry.serial());
+            } else {
+                this.keysBySerial.put(entry.serial(), key);
+            }
+        }
     }
 
     @Override

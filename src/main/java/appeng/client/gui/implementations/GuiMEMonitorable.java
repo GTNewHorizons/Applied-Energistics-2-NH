@@ -13,6 +13,7 @@ package appeng.client.gui.implementations;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.text.NumberFormat;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
@@ -49,6 +50,7 @@ import appeng.api.config.TerminalStyle;
 import appeng.api.config.ViewItems;
 import appeng.api.config.YesNo;
 import appeng.api.implementations.tiles.IViewCellStorage;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.ITerminalPins;
 import appeng.api.storage.ITerminalTypeFilterProvider;
@@ -74,6 +76,7 @@ import appeng.client.gui.widgets.TypeToggleButton;
 import appeng.client.me.ItemRepo;
 import appeng.container.AEBaseContainer;
 import appeng.container.implementations.ContainerMEMonitorable;
+import appeng.container.implementations.TerminalInventoryEntry;
 import appeng.container.slot.AppEngSlot;
 import appeng.container.slot.SlotCraftingMatrix;
 import appeng.container.slot.SlotFakeCraftingMatrix;
@@ -118,6 +121,7 @@ public class GuiMEMonitorable extends AEBaseGui
     public static final int keyBindPickBlockAction = 1_000_101;
 
     private static String memoryText = "";
+    private static WeakReference<GuiMEMonitorable> lastOpened = new WeakReference<>(null);
     private final ItemRepo repo;
     protected int offsetRepoX = 9;
     protected int offsetRepoY = 18;
@@ -210,14 +214,26 @@ public class GuiMEMonitorable extends AEBaseGui
         if (te instanceof ITerminalTypeFilterProvider) {
             this.typeFilters = new AEStackTypeFilter();
         }
+
+        lastOpened = new WeakReference<>(this);
     }
 
-    public void postUpdate(final List<IAEStack<?>> list) {
-        for (final IAEStack<?> is : list) {
-            this.repo.postUpdate(is);
-        }
+    protected long getStoredAmount(AEKey key) {
+        return this.repo.getStoredAmount(key);
+    }
 
-        this.needsViewUpdate = true;
+    protected boolean isCraftable(AEKey key) {
+        return this.repo.isCraftable(key);
+    }
+
+    public static void postTerminalUpdate(final int windowId, final boolean fullUpdate,
+            final List<TerminalInventoryEntry> entries) {
+        // The terminal may be hidden behind a NEI screen, and the server never repeats the keys it has sent.
+        final GuiMEMonitorable gui = lastOpened.get();
+        if (gui != null && gui.inventorySlots.windowId == windowId) {
+            gui.repo.postTerminalUpdate(fullUpdate, entries);
+            gui.needsViewUpdate = true;
+        }
     }
 
     public void updateFlowRates(final Map<IAEStack<?>, FlowRate> rates) {

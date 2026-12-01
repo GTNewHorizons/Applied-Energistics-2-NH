@@ -9,8 +9,6 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import org.jspecify.annotations.NonNull;
-
 import appeng.api.AEApi;
 import appeng.api.implementations.ICraftingPatternItem;
 import appeng.api.implementations.tiles.IViewCellStorage;
@@ -27,7 +25,6 @@ import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.ITerminalPins;
 import appeng.api.storage.StackConfigInventory;
-import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.helpers.PatternHelper;
 import appeng.helpers.UltimatePatternHelper;
@@ -35,7 +32,6 @@ import appeng.items.misc.ItemEncodedPattern;
 import appeng.me.helpers.ChannelPowerSrc;
 import appeng.tile.inventory.IAEAppEngInventory;
 import appeng.util.IConfigManagerHost;
-import appeng.util.item.AEItemStack;
 
 public interface IPatternTerminal extends IConfigInventoryHost, ITerminalHost, IConfigManagerHost, IViewCellStorage,
         IAEAppEngInventory, ITerminalPins, IActionHost {
@@ -142,11 +138,6 @@ public interface IPatternTerminal extends IConfigInventoryHost, ITerminalHost, I
 
     boolean encode(IEnergySource powerSource, IMEMonitor<IAEItemStack> itemMonitor, BaseActionSource actionSource,
             String auther, World world);
-
-    @NonNull
-    static IAEItemStack createBlankPattern() {
-        return AEItemStack.create(AEApi.instance().definitions().materials().blankPattern().maybeStack(1).get());
-    }
 
     static boolean isBlankPattern(final ItemStack stack) {
         return stack != null && AEApi.instance().definitions().materials().blankPattern().isSameAs(stack);

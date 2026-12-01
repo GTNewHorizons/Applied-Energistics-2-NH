@@ -14,13 +14,10 @@ import static appeng.util.IterationCounter.fetchNewId;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
 import java.io.IOException;
-import java.nio.BufferOverflowException;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -55,11 +52,9 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingGrid;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.energy.IEnergySource;
-import appeng.api.networking.security.BaseActionSource;
-import appeng.api.networking.storage.IBaseMonitor;
+import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.stacks.AEKey;
 import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.ITerminalPins;
 import appeng.api.storage.ITerminalTypeFilterProvider;
@@ -68,7 +63,6 @@ import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
-import appeng.api.storage.data.IItemList;
 import appeng.api.util.IConfigManager;
 import appeng.api.util.IConfigurableObject;
 import appeng.client.gui.implementations.GuiMEMonitorable;
@@ -84,9 +78,9 @@ import appeng.container.sync.SyncRegistrar;
 import appeng.container.sync.handlers.ObjectSyncHandler;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
+import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketFlowRates;
-import appeng.core.sync.packets.PacketMEInventoryUpdate;
 import appeng.core.sync.packets.PacketMonitorableTypeFilter;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.IPinsHandler;
@@ -111,14 +105,13 @@ import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap.Entry;
 
 public class ContainerMEMonitorable extends AEBaseContainer
-        implements IConfigManagerHost, IConfigurableObject, IMEMonitorHandlerReceiver<IAEStack<?>>, IPinsHandler {
+        implements IConfigManagerHost, IConfigurableObject, IPinsHandler {
 
     private final SlotRestrictedInput[] cellView = new SlotRestrictedInput[5];
 
     private final Map<IAEStackType<?>, IMEMonitor<?>> monitors = new IdentityHashMap<>();
-    private final Map<IAEStackType<?>, Set<IAEStack<?>>> updateQueue = new IdentityHashMap<>();
     private @Nullable ICraftingGrid craftingGrid;
-    private Set<AEKey> sentCraftables = Collections.emptySet();
+    private @Nullable TerminalSession terminalSession;
 
     private final IConfigManager clientCM;
     private final ITerminalHost host;
@@ -138,8 +131,6 @@ public class ContainerMEMonitorable extends AEBaseContainer
     private IConfigManagerHost gui;
     private IConfigManager serverCM;
     private IGridNode networkNode;
-
-    private boolean needListUpdate = false;
 
     private int flowRateSyncCounter = 0;
     private boolean lastFlowRatesEmpty = true;
@@ -170,17 +161,18 @@ public class ContainerMEMonitorable extends AEBaseContainer
 
             this.serverCM = monitorable.getConfigManager();
 
+            IStorageGrid storageGrid = null;
             for (IAEStackType<?> type : AEStackTypeRegistry.getAllTypes()) {
                 IMEMonitor<?> monitor = monitorable.getMEMonitor(type);
                 if (monitor != null) {
-                    monitor.addListener(this, null);
                     this.monitors.put(type, monitor);
-                    this.updateQueue.put(type, new HashSet<>());
-                    if (this.craftingGrid == null && monitor instanceof NetworkMonitor<?>networkMonitor) {
+                    if (storageGrid == null && monitor instanceof NetworkMonitor<?>networkMonitor) {
+                        storageGrid = networkMonitor.getGrid().getCache(IStorageGrid.class);
                         this.craftingGrid = networkMonitor.getGrid().getCache(ICraftingGrid.class);
                     }
                 }
             }
+            this.terminalSession = new TerminalSession(monitorable.getInventory(), storageGrid);
 
             if (monitorable instanceof IGridHost igh) {
                 this.networkNode = igh.getGridNode(ForgeDirection.UNKNOWN);
@@ -266,14 +258,10 @@ public class ContainerMEMonitorable extends AEBaseContainer
 
                 if (sideLocal != sideRemote) {
                     this.clientCM.putSetting(set, sideLocal);
-                    for (final Object crafter : this.crafters) {
-                        try {
-                            NetworkHandler.instance.sendTo(
-                                    new PacketValueConfig(set.name(), sideLocal.name()),
-                                    (EntityPlayerMP) crafter);
-                        } catch (final IOException e) {
-                            AELog.debug(e);
-                        }
+                    try {
+                        this.sendToCrafters(new PacketValueConfig(set.name(), sideLocal.name()));
+                    } catch (final IOException e) {
+                        AELog.debug(e);
                     }
                 }
             }
@@ -282,40 +270,8 @@ public class ContainerMEMonitorable extends AEBaseContainer
                 updatePins(false);
             }
 
-            this.queueCraftableChanges();
-
-            if (this.needListUpdate) {
-                this.needListUpdate = false;
-
-                for (final Object c : this.crafters) {
-                    if (c instanceof EntityPlayerMP player) {
-                        this.queueInventory(player);
-                    }
-                }
-            } else {
-                try {
-                    PacketMEInventoryUpdate piu = new PacketMEInventoryUpdate();
-
-                    for (var entry : this.updateQueue.entrySet()) {
-                        IItemList list = this.monitors.get(entry.getKey()).getStorageList();
-                        for (IAEStack<?> aes : entry.getValue()) {
-                            final IAEStack<?> send = list.findPrecise(aes);
-                            if (send == null) {
-                                aes.setStackSize(0);
-                                piu = this.appendToCrafters(piu, aes);
-                            } else {
-                                piu = this.appendToCrafters(piu, send);
-                            }
-                        }
-                        entry.getValue().clear();
-                    }
-
-                    if (!piu.isEmpty()) {
-                        this.sendToCrafters(piu);
-                    }
-                } catch (final IOException e) {
-                    AELog.debug(e);
-                }
+            if (!this.crafters.isEmpty()) {
+                this.terminalSession.emitUpdate(this.windowId, this.getCraftables(), this::sendToCrafters);
             }
 
             this.updatePowerStatus();
@@ -429,125 +385,17 @@ public class ContainerMEMonitorable extends AEBaseContainer
                     AELog.debug(e);
                 }
             }
-
-            this.queueInventory(player);
         }
-    }
-
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    private void queueInventory(final EntityPlayerMP player) {
-        this.sentCraftables = this.getCraftables();
-
-        try {
-            PacketMEInventoryUpdate piu = new PacketMEInventoryUpdate();
-
-            final Consumer<PacketMEInventoryUpdate> sender = packet -> NetworkHandler.instance.sendTo(packet, player);
-
-            for (var monitor : this.monitors.values()) {
-                piu = queueInventoryList(piu, monitor.getStorageList(), sender);
-            }
-
-            for (AEKey craftable : this.sentCraftables) {
-                final IAEStack<?> stack = craftable.toAEStack(0);
-                stack.setCraftable(true);
-                final IMEMonitor<?> monitor = this.monitors.get(stack.getStackType());
-                if (monitor != null && ((IItemList) monitor.getStorageList()).findPrecise(stack) == null) {
-                    piu = this.append(piu, stack, sender);
-                }
-            }
-
-            NetworkHandler.instance.sendTo(piu, player);
-        } catch (final IOException e) {
-            AELog.debug(e);
-        }
-    }
-
-    @SuppressWarnings({ "rawtypes" })
-    private PacketMEInventoryUpdate queueInventoryList(PacketMEInventoryUpdate piu, IItemList monitorCache,
-            Consumer<PacketMEInventoryUpdate> sender) {
-        try {
-            for (final IAEStack<?> send : (IItemList<?>) monitorCache) {
-                piu = this.append(piu, send, sender);
-            }
-        } catch (Exception ignored) {}
-
-        return piu;
-    }
-
-    private PacketMEInventoryUpdate appendToCrafters(PacketMEInventoryUpdate piu, IAEStack<?> stack)
-            throws IOException {
-        return this.append(piu, stack, this::sendToCrafters);
-    }
-
-    private PacketMEInventoryUpdate append(PacketMEInventoryUpdate piu, IAEStack<?> stack,
-            Consumer<PacketMEInventoryUpdate> sender) throws IOException {
-        final IAEStack<?> send = this.withCraftable(stack);
-        try {
-            piu.appendItem(send);
-            return piu;
-        } catch (final BufferOverflowException e) {
-            sender.accept(piu);
-            final PacketMEInventoryUpdate next = new PacketMEInventoryUpdate();
-            next.appendItem(send);
-            return next;
-        }
-    }
-
-    private void sendToCrafters(PacketMEInventoryUpdate piu) {
-        for (final Object c : this.crafters) {
-            if (c instanceof EntityPlayerMP player) {
-                NetworkHandler.instance.sendTo(piu, player);
-            }
-        }
-    }
-
-    private IAEStack<?> withCraftable(IAEStack<?> stack) {
-        final boolean craftable = this.sentCraftables.contains(stack.getKey());
-        if (stack.isCraftable() == craftable) {
-            return stack;
-        }
-        final IAEStack<?> copy = stack.copy();
-        copy.setCraftable(craftable);
-        return copy;
     }
 
     private Set<AEKey> getCraftables() {
         return this.craftingGrid == null ? Collections.emptySet() : this.craftingGrid.getCraftables();
     }
 
-    private void queueCraftableChanges() {
-        final Set<AEKey> craftables = this.getCraftables();
-        if (craftables == this.sentCraftables) {
-            return;
-        }
-        for (AEKey key : this.sentCraftables) {
-            if (!craftables.contains(key)) {
-                this.queueUpdate(key);
-            }
-        }
-        for (AEKey key : craftables) {
-            if (!this.sentCraftables.contains(key)) {
-                this.queueUpdate(key);
-            }
-        }
-        this.sentCraftables = craftables;
-    }
-
-    private void queueUpdate(AEKey key) {
-        final IAEStack<?> stack = key.toAEStack(0);
-        final Set<IAEStack<?>> queue = this.updateQueue.get(stack.getStackType());
-        if (queue != null) {
-            queue.add(stack);
-        }
-    }
-
-    @Override
-    public void removeCraftingFromCrafters(final ICrafting c) {
-        super.removeCraftingFromCrafters(c);
-
-        if (this.crafters.isEmpty()) {
-            for (IMEMonitor<?> monitor : this.monitors.values()) {
-                monitor.removeListener(this);
+    private void sendToCrafters(final AppEngPacket packet) {
+        for (final Object c : this.crafters) {
+            if (c instanceof EntityPlayerMP player) {
+                NetworkHandler.instance.sendTo(packet, player);
             }
         }
     }
@@ -556,27 +404,9 @@ public class ContainerMEMonitorable extends AEBaseContainer
     public void onContainerClosed(final EntityPlayer player) {
         super.onContainerClosed(player);
 
-        for (IMEMonitor<?> monitor : this.monitors.values()) {
-            monitor.removeListener(this);
+        if (this.terminalSession != null) {
+            this.terminalSession.close();
         }
-    }
-
-    @Override
-    public boolean isValid(final Object verificationToken) {
-        return true;
-    }
-
-    @Override
-    public void postChange(IBaseMonitor<IAEStack<?>> monitor, Iterable<IAEStack<?>> change,
-            BaseActionSource actionSource) {
-        for (final IAEStack<?> aes : change) {
-            this.updateQueue.get(aes.getStackType()).add(aes);
-        }
-    }
-
-    @Override
-    public void onListUpdate() {
-        this.needListUpdate = true;
     }
 
     @Override
