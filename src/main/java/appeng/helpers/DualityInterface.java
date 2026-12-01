@@ -94,6 +94,7 @@ import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IStorageBus;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IStorageMonitorable;
@@ -116,6 +117,7 @@ import appeng.me.helpers.IGridProxyable;
 import appeng.me.storage.MEMonitorIInventory;
 import appeng.me.storage.MEMonitorPassThrough;
 import appeng.me.storage.NullInventory;
+import appeng.parts.automation.PartSharedItemBus;
 import appeng.parts.automation.StackUpgradeInventory;
 import appeng.parts.automation.UpgradeInventory;
 import appeng.tile.inventory.AppEngInternalAEInventory;
@@ -152,6 +154,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     private static final Collection<Block> BAD_BLOCKS = new HashSet<>(100);
     private static final IPatternTargetKey UNKNOWN_PATTERN_TARGET = pattern -> PatternMatch.UNKNOWN;
+    private static final IPatternTargetKey EXCLUDED_PATTERN_TARGET = pattern -> PatternMatch.NO_MATCH;
     private final int[] sides = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
     private final IAEItemStack[] requireWork = { null, null, null, null, null, null, null, null, null };
     private final MultiCraftingTracker craftingTracker;
@@ -1695,6 +1698,18 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             }
 
             final ForgeDirection face = direction.getOpposite();
+            final IPart part = Platform.getPartFromTE(directedTile, face);
+            final IInterfaceHost adjacentInterface = directedTile instanceof IInterfaceHost host ? host
+                    : part instanceof IInterfaceHost host ? host : null;
+            if (adjacentInterface != null) {
+                keys.add(this.getAdjacentInterfaceTarget(adjacentInterface));
+                continue;
+            }
+            if (part instanceof IStorageBus || part instanceof PartSharedItemBus) {
+                keys.add(EXCLUDED_PATTERN_TARGET);
+                continue;
+            }
+
             final IPatternTargetKeyProvider target = getCapability(directedTile, IPatternTargetKeyProvider.class, face);
             if (target != null) {
                 final IPatternTargetKey key = target.getTargetKey();
@@ -1706,6 +1721,16 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         }
 
         return keys;
+    }
+
+    private IPatternTargetKey getAdjacentInterfaceTarget(IInterfaceHost host) {
+        final DualityInterface destination = host.getInterfaceDuality();
+        try {
+            if (destination.getProxy().isActive() && !destination.sameGrid(this.gridProxy.getGrid())) {
+                return UNKNOWN_PATTERN_TARGET;
+            }
+        } catch (GridAccessException ignored) {}
+        return EXCLUDED_PATTERN_TARGET;
     }
 
     @Override
