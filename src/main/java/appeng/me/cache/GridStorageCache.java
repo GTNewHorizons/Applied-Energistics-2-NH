@@ -79,6 +79,7 @@ public class GridStorageCache implements IStorageGrid {
     private final HashSet<ICellProvider> activeCellProviders = new HashSet<>();
     private final HashSet<ICellProvider> inactiveCellProviders = new HashSet<>();
     private final Map<AEKey, List<StackWatcher>> stackWatchersByKey = new HashMap<>();
+    private final List<StackWatcher> allKeyStackWatchers = new ArrayList<>();
     private final Map<IAEStackType<?>, NetworkMonitor<?>> monitors = new IdentityHashMap<>();
     private final Map<IAEStackType<?>, NetworkInventoryHandler<?>> inventoryHandlers = new IdentityHashMap<>();
     private final HashMap<IGridNode, StackWatcher> watchers = new HashMap<>();
@@ -410,13 +411,29 @@ public class GridStorageCache implements IStorageGrid {
         }
 
         final List<StackWatcher> watching = this.stackWatchersByKey.get(key);
-        if (watching == null) {
+        if (watching == null && this.allKeyStackWatchers.isEmpty()) {
             return;
         }
+        final Set<StackWatcher> targets = new LinkedHashSet<>(this.allKeyStackWatchers);
+        if (watching != null) {
+            targets.addAll(watching);
+        }
         final long current = amount.getAsLong();
-        for (StackWatcher watcher : new ArrayList<>(watching)) {
+        for (StackWatcher watcher : targets) {
             watcher.host.onStackChange(key, current);
         }
+    }
+
+    @Override
+    public IStackWatcher createStackWatcher(IStackWatcherHost host) {
+        final StackWatcher watcher = new StackWatcher(host);
+        host.updateWatcher(watcher);
+        return watcher;
+    }
+
+    @Override
+    public void destroyStackWatcher(IStackWatcher watcher) {
+        watcher.clear();
     }
 
     @Override
@@ -529,11 +546,23 @@ public class GridStorageCache implements IStorageGrid {
         }
 
         @Override
+        public void watchAll(boolean enabled) {
+            if (enabled) {
+                if (!allKeyStackWatchers.contains(this)) {
+                    allKeyStackWatchers.add(this);
+                }
+            } else {
+                allKeyStackWatchers.remove(this);
+            }
+        }
+
+        @Override
         public void clear() {
             for (AEKey key : this.keys) {
                 this.removeFromIndex(key);
             }
             this.keys.clear();
+            allKeyStackWatchers.remove(this);
         }
 
         private void removeFromIndex(AEKey key) {
