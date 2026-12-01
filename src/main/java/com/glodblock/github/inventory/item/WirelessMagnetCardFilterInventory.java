@@ -212,9 +212,9 @@ public class WirelessMagnetCardFilterInventory extends BaseWirelessInventory imp
     }
 
     public boolean doInject(IAEItemStack is, EntityItem itemToGet) {
-        IAEItemStack ais = (IAEItemStack) injectItems(is);
-        if (ais == null) return true;
-        itemToGet.getEntityItem().stackSize = (int) ais.getStackSize();
+        final long inserted = this.insertIntoNetwork(is.getKey(), is.getStackSize());
+        if (inserted >= is.getStackSize()) return true;
+        itemToGet.getEntityItem().stackSize = (int) (is.getStackSize() - inserted);
         return false;
     }
 

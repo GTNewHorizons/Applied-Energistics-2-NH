@@ -1,6 +1,9 @@
 package appeng.api.storage;
 
+import net.minecraft.item.ItemStack;
+
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
@@ -70,6 +73,18 @@ public final class StorageHelper {
             }
         }
         return extracted;
+    }
+
+    /**
+     * @return a copy of the part of {@code stack} that was not inserted, or null if everything was inserted
+     */
+    public static @Nullable ItemStack notInserted(ItemStack stack, long inserted) {
+        if (inserted >= stack.stackSize) {
+            return null;
+        }
+        final ItemStack rest = stack.copy();
+        rest.stackSize -= (int) inserted;
+        return rest;
     }
 
     private static long limitByPower(IEnergySource energy, AEKey what, long amount) {

@@ -17,9 +17,9 @@ import appeng.api.networking.crafting.ICraftingGrid;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.ICraftingTerminal;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
 import appeng.container.PrimaryGui;
 import appeng.container.implementations.ContainerCraftAmount;
 import appeng.core.localization.PlayerMessages;
@@ -144,18 +144,19 @@ public class PacketPickBlock extends AppEngPacket {
             return;
         }
 
-        // Create an IAEItemStack for the target block with the calculated amount
-        ItemStack targetItemStack = pickedBlock.copy();
-        targetItemStack.stackSize = amountToWithdraw;
-        IAEItemStack targetAeItemStack = AEApi.instance().storage().createItemStack(targetItemStack);
-        if (targetAeItemStack == null) {
+        final AEItemKey targetKey = AEItemKey.of(pickedBlock);
+        if (targetKey == null) {
             movePickBlockItemStack(sender, pickBlockSlot);
             return;
         }
 
-        if (pickBlockItemStack == null
-                && isMissingFromStorage(wirelessInventory.getStorageList().findPrecise(targetAeItemStack))
-                && openCraftAmountGui(sender, wirelessTerminal, terminalSlot, targetAeItemStack, wirelessGrid)) {
+        if (pickBlockItemStack == null && wirelessInventory.getAmount(targetKey) <= 0
+                && openCraftAmountGui(
+                        sender,
+                        wirelessTerminal,
+                        terminalSlot,
+                        targetKey.toAEStack(amountToWithdraw),
+                        wirelessGrid)) {
             return;
         }
 
@@ -165,18 +166,14 @@ public class PacketPickBlock extends AppEngPacket {
 
         // 6. Extract items from the network
         PlayerSource source = new PlayerSource(player, null);
-        IAEStack<IAEItemStack> extractedStack = wirelessInventory
-                .extractItems(targetAeItemStack, Actionable.MODULATE, source);
-        if (extractedStack instanceof IAEItemStack extractedAeItemStack && extractedStack.getStackSize() > 0) {
-            ItemStack itemsToGive = extractedAeItemStack.getItemStack();
+        final long extracted = wirelessInventory.extract(targetKey, amountToWithdraw, Actionable.MODULATE, source);
+        if (extracted > 0) {
             // Update the player's inventory with the withdrawn items
-            if (itemsToGive != null && itemsToGive.stackSize > 0) {
-                if (pickBlockItemStack == null) {
-                    pickBlockItemStack = itemsToGive;
-                    sender.inventory.setInventorySlotContents(pickBlockSlot, pickBlockItemStack);
-                } else {
-                    pickBlockItemStack.stackSize += itemsToGive.stackSize;
-                }
+            if (pickBlockItemStack == null) {
+                pickBlockItemStack = targetKey.toStack(extracted);
+                sender.inventory.setInventorySlotContents(pickBlockSlot, pickBlockItemStack);
+            } else {
+                pickBlockItemStack.stackSize += (int) extracted;
             }
         }
 
@@ -228,13 +225,13 @@ public class PacketPickBlock extends AppEngPacket {
         return wirelessGrid;
     }
 
-    private IMEMonitor<IAEItemStack> getWirelessItemInventory(IGrid wirelessGrid) {
+    private MEStorage getWirelessItemInventory(IGrid wirelessGrid) {
         IStorageGrid wirelessGridCache = wirelessGrid.getCache(IStorageGrid.class);
         if (wirelessGridCache == null) {
             return null;
         }
 
-        return wirelessGridCache.getItemInventory();
+        return wirelessGridCache.getInventory();
     }
 
     private boolean openCraftAmountGui(EntityPlayerMP player, ItemStack wirelessTerminal, int terminalSlot,
@@ -263,10 +260,6 @@ public class PacketPickBlock extends AppEngPacket {
         craftAmount.setInitialCraftAmount(1);
         craftAmount.detectAndSendChanges();
         return true;
-    }
-
-    static boolean isMissingFromStorage(IAEItemStack stored) {
-        return stored == null || stored.getStackSize() <= 0;
     }
 
     /**
