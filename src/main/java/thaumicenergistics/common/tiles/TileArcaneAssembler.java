@@ -34,8 +34,8 @@ import appeng.api.networking.events.MENetworkEventSubscribe;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.MachineSource;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
 import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
 import appeng.core.localization.WailaText;
@@ -47,7 +47,6 @@ import appeng.tile.TileEvent;
 import appeng.tile.events.TileEventType;
 import appeng.tile.grid.AENetworkInvTile;
 import appeng.tile.inventory.InvOperation;
-import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -349,17 +348,19 @@ public class TileArcaneAssembler extends AENetworkInvTile implements ICraftingPr
             boolean allInserted = true;
             try {
                 // Get the storage grid
-                final IMEMonitor<IAEItemStack> itemInventory = this.getProxy().getStorage().getItemInventory();
+                final MEStorage storage = this.getProxy().getStorage().getInventory();
 
                 for (int i = 0; i < this.currentResult.length; i++) {
                     final ItemStack is = this.currentResult[i];
                     if (is != null) {
-                        final IAEItemStack rest = itemInventory
-                                .injectItems(AEItemStack.create(is), Actionable.MODULATE, this.mySource);
-                        if (rest != null && rest.getStackSize() > 0) {
+                        final int inserted = (int) storage
+                                .insert(AEItemKey.of(is), is.stackSize, Actionable.MODULATE, this.mySource);
+                        if (inserted < is.stackSize) {
                             allInserted = false;
-                            if (is.stackSize != rest.getStackSize()) somethingChanged = true;
-                            this.currentResult[i] = rest.getItemStack();
+                            if (inserted > 0) somethingChanged = true;
+                            final ItemStack rest = is.copy();
+                            rest.stackSize -= inserted;
+                            this.currentResult[i] = rest;
                         } else {
                             somethingChanged = true;
                             this.currentResult[i] = null;

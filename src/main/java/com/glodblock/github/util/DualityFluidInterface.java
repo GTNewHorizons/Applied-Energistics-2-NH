@@ -41,9 +41,10 @@ import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
-import appeng.api.storage.IMEInventory;
+import appeng.api.stacks.AEFluidKey;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IStorageMonitorable;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
@@ -190,11 +191,11 @@ public class DualityFluidInterface implements IGridTickable, IStorageMonitorable
         return this.tanks;
     }
 
-    private IMEMonitor<IAEFluidStack> getFluidGrid() {
+    private MEStorage getGridStorage() {
         if (!this.gridProxy.isActive()) return null;
 
         try {
-            return gridProxy.getGrid().<IStorageGrid>getCache(IStorageGrid.class).getFluidInventory();
+            return gridProxy.getGrid().<IStorageGrid>getCache(IStorageGrid.class).getInventory();
         } catch (GridAccessException e) {
             return null;
         }
@@ -339,7 +340,7 @@ public class DualityFluidInterface implements IGridTickable, IStorageMonitorable
         this.isWorking = slot;
         boolean changed = false;
 
-        IMEInventory<IAEFluidStack> dest = getFluidGrid();
+        MEStorage dest = getGridStorage();
         if (dest == null) {
             this.isWorking = -1;
             return false;
@@ -351,11 +352,12 @@ public class DualityFluidInterface implements IGridTickable, IStorageMonitorable
             } else if ((long) this.tanks.fill(slot, work.getFluidStack(), false) != work.getStackSize()) {
                 changed = true;
             } else {
-                toStore = dest.extractItems(work, Actionable.MODULATE, this.mySource);
-                if (toStore != null) {
+                final long extracted = dest
+                        .extract(work.getKey(), work.getStackSize(), Actionable.MODULATE, this.mySource);
+                if (extracted > 0) {
                     changed = true;
-                    int filled = this.tanks.fill(slot, toStore.getFluidStack(), true);
-                    if ((long) filled != toStore.getStackSize()) {
+                    int filled = this.tanks.fill(slot, work.copy().setStackSize(extracted).getFluidStack(), true);
+                    if (filled != extracted) {
                         throw new IllegalStateException("bad attempt at managing tanks. ( fill )");
                     }
                 } else {
@@ -367,8 +369,8 @@ public class DualityFluidInterface implements IGridTickable, IStorageMonitorable
             toStore.setStackSize(-toStore.getStackSize());
             FluidStack canExtract = this.tanks.drain(slot, toStore.getFluidStack(), false);
             if (canExtract != null && (long) canExtract.amount == toStore.getStackSize()) {
-                IAEFluidStack notStored = dest.injectItems(toStore, Actionable.MODULATE, this.mySource);
-                toStore.setStackSize(toStore.getStackSize() - (notStored == null ? 0L : notStored.getStackSize()));
+                toStore.setStackSize(
+                        dest.insert(toStore.getKey(), toStore.getStackSize(), Actionable.MODULATE, this.mySource));
                 if (toStore.getStackSize() > 0L) {
                     changed = true;
                     FluidStack removed = this.tanks.drain(slot, toStore.getFluidStack(), true);
@@ -519,20 +521,11 @@ public class DualityFluidInterface implements IGridTickable, IStorageMonitorable
 
     @Override
     public int fill(ForgeDirection from, FluidStack resource, boolean doFill) {
-        IMEMonitor<IAEFluidStack> fluidGrid = getFluidGrid();
-        if (fluidGrid == null || resource == null) return 0;
-        int ori = resource.amount;
-        IAEFluidStack remove;
-        if (doFill) {
-            remove = fluidGrid.injectItems(AEFluidStack.create(resource), Actionable.MODULATE, this.mySource);
-            if (remove == null) {} else {
-                FluidStack copy = resource.copy();
-                copy.amount -= (int) remove.getStackSize();
-            }
-        } else {
-            remove = fluidGrid.injectItems(AEFluidStack.create(resource), Actionable.SIMULATE, this.mySource);
-        }
-        return remove == null ? ori : (int) (ori - remove.getStackSize());
+        MEStorage storage = getGridStorage();
+        AEFluidKey key = AEFluidKey.of(resource);
+        if (storage == null || key == null) return 0;
+        return (int) storage
+                .insert(key, resource.amount, doFill ? Actionable.MODULATE : Actionable.SIMULATE, this.mySource);
     }
 
     @Override

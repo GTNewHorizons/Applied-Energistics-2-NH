@@ -1,7 +1,5 @@
 package thaumicenergistics.common.tiles.abstraction;
 
-import static thaumicenergistics.common.storage.AEEssentiaStackType.ESSENTIA_STACK_TYPE;
-
 import java.io.IOException;
 import java.util.List;
 
@@ -27,7 +25,7 @@ import appeng.api.networking.events.MENetworkEventSubscribe;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.util.AECableType;
 import appeng.api.util.AEColor;
@@ -37,7 +35,6 @@ import appeng.me.GridAccessException;
 import appeng.tile.TileEvent;
 import appeng.tile.events.TileEventType;
 import appeng.tile.grid.AENetworkTile;
-import appeng.util.IterationCounter;
 import appeng.util.Platform;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
@@ -46,6 +43,7 @@ import io.netty.buffer.ByteBuf;
 import thaumcraft.api.aspects.Aspect;
 import thaumicenergistics.common.integration.IWailaSource;
 import thaumicenergistics.common.registries.EnumCache;
+import thaumicenergistics.common.storage.AEEssentiaKey;
 import thaumicenergistics.common.storage.AEEssentiaStack;
 import thaumicenergistics.common.tiles.TileAdvancedInfusionProvider;
 import thaumicenergistics.common.tiles.TileEssentiaProvider;
@@ -77,10 +75,7 @@ public abstract class TileProviderBase extends AENetworkTile
      */
     protected int attachmentSide;
 
-    /**
-     * ME monitor that watches for changes in essentia.
-     */
-    protected IMEMonitor<AEEssentiaStack> monitor = null;
+    protected MEStorage networkStorage = null;
 
     /**
      * True if the provider is connected and powered.
@@ -131,15 +126,10 @@ public abstract class TileProviderBase extends AENetworkTile
      */
     protected int extractEssentiaFromNetwork(final Aspect wantedAspect, final int wantedAmount,
             final boolean mustMatch) {
-        // Ensure we have a monitor
-        if (this.getEssentiaMonitor()) {
-            // Request the essentia
-            final AEEssentiaStack extracted = this.monitor.extractItems(
-                    new AEEssentiaStack(wantedAspect, wantedAmount),
-                    Actionable.SIMULATE,
-                    this.asMachineSource);
-
-            long amountExtracted = extracted != null ? extracted.getStackSize() : 0;
+        if (this.fetchNetworkStorage()) {
+            final AEEssentiaKey key = AEEssentiaKey.of(wantedAspect);
+            final long amountExtracted = this.networkStorage
+                    .extract(key, wantedAmount, Actionable.SIMULATE, this.asMachineSource);
 
             // Was any essentia extracted?
             if (amountExtracted == 0) {
@@ -157,26 +147,19 @@ public abstract class TileProviderBase extends AENetworkTile
             }
 
             // Extract the essentia
-            this.monitor.extractItems(
-                    new AEEssentiaStack(wantedAspect, wantedAmount),
-                    Actionable.MODULATE,
-                    this.asMachineSource);
+            this.networkStorage.extract(key, wantedAmount, Actionable.MODULATE, this.asMachineSource);
 
             // Return how much was extracted
             return (int) amountExtracted;
         }
 
-        // No monitor
         return 0;
     }
 
     /**
-     * Gets the essentia monitor from the network.
-     * 
-     * @return true if a monitor was retrieved.
+     * @return true if the network storage was retrieved.
      */
-    @SuppressWarnings({ "unchecked" })
-    protected boolean getEssentiaMonitor() {
+    protected boolean fetchNetworkStorage() {
         IGridNode node = this.getProxy().getNode();
 
         // Ensure we have the node
@@ -186,14 +169,13 @@ public abstract class TileProviderBase extends AENetworkTile
 
             // Is there a grid?
             if (grid != null) {
-                // Get the monitor
                 IStorageGrid storage = grid.getCache(IStorageGrid.class);
-                this.monitor = (IMEMonitor<AEEssentiaStack>) storage.getMEMonitor(ESSENTIA_STACK_TYPE);
+                this.networkStorage = storage.getInventory();
                 return true;
             }
         }
 
-        this.monitor = null;
+        this.networkStorage = null;
         return false;
     }
 
@@ -256,8 +238,7 @@ public abstract class TileProviderBase extends AENetworkTile
 
         // Is this server side?
         if (EffectiveSide.isServerSide()) {
-            // Update the monitor
-            this.getEssentiaMonitor();
+            this.fetchNetworkStorage();
         }
 
         // Mark for update
@@ -337,15 +318,10 @@ public abstract class TileProviderBase extends AENetworkTile
      * @return how much of the specified aspect is in the network.
      */
     public long getAspectAmountInNetwork(final Aspect searchAspect) {
-        // Ensure there is a monitor
-        if (this.getEssentiaMonitor()) {
-            // Return the amount in the network
-            final AEEssentiaStack stack = this.monitor
-                    .getAvailableItem(new AEEssentiaStack(searchAspect), IterationCounter.fetchNewId());
-            return stack != null ? stack.getStackSize() : 0;
+        if (this.fetchNetworkStorage()) {
+            return this.networkStorage.getAmount(AEEssentiaKey.of(searchAspect));
         }
 
-        // No monitor.
         return 0;
     }
 

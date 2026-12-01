@@ -14,6 +14,7 @@ import net.minecraftforge.fluids.IFluidHandler;
 import com.glodblock.github.common.item.ItemFluidDrop;
 import com.glodblock.github.common.item.ItemFluidPacket;
 
+import appeng.api.config.Actionable;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
@@ -23,8 +24,9 @@ import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEFluidStack;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.helpers.Reflected;
 import appeng.me.GridAccessException;
 import appeng.tile.TileEvent;
@@ -33,8 +35,6 @@ import appeng.tile.grid.AENetworkTile;
 import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.tile.inventory.IAEAppEngInventory;
 import appeng.tile.inventory.InvOperation;
-import appeng.util.Platform;
-import appeng.util.item.AEFluidStack;
 
 public class TileFluidPacketDecoder extends AENetworkTile
         implements IGridTickable, IAEAppEngInventory, IInventory, IFluidHandler {
@@ -82,18 +82,20 @@ public class TileFluidPacketDecoder extends AENetworkTile
             inventory.setInventorySlotContents(0, null);
             return TickRateModulation.SLEEP;
         }
-        IAEFluidStack aeFluid = AEFluidStack.create(fluid.copy());
         IEnergyGrid energyGrid = node.getGrid().getCache(IEnergyGrid.class);
-        IMEMonitor<IAEFluidStack> fluidGrid = node.getGrid().<IStorageGrid>getCache(IStorageGrid.class)
-                .getFluidInventory();
-        IAEFluidStack remaining = Platform.poweredInsert(energyGrid, fluidGrid, aeFluid, ownActionSource);
-        if (remaining != null) {
-            if (remaining.getStackSize() == aeFluid.getStackSize()) {
-                inventory.setInventorySlotContents(0, ItemFluidPacket.newStack(remaining.getFluidStack()));
-                return TickRateModulation.SLOWER;
-            }
-            inventory.setInventorySlotContents(0, ItemFluidPacket.newStack(remaining.getFluidStack()));
-            return TickRateModulation.FASTER;
+        MEStorage storage = node.getGrid().<IStorageGrid>getCache(IStorageGrid.class).getInventory();
+        long inserted = StorageHelper.poweredInsert(
+                energyGrid,
+                storage,
+                AEFluidKey.of(fluid),
+                fluid.amount,
+                ownActionSource,
+                Actionable.MODULATE);
+        if (inserted < fluid.amount) {
+            FluidStack remaining = fluid.copy();
+            remaining.amount -= (int) inserted;
+            inventory.setInventorySlotContents(0, ItemFluidPacket.newStack(remaining));
+            return inserted <= 0 ? TickRateModulation.SLOWER : TickRateModulation.FASTER;
         } else {
             inventory.setInventorySlotContents(0, null);
             return TickRateModulation.SLEEP;
