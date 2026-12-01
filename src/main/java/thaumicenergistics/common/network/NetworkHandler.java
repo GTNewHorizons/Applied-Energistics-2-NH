@@ -4,7 +4,6 @@ import java.util.HashMap;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
-import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.NetworkRegistry.TargetPoint;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
@@ -15,7 +14,6 @@ import thaumicenergistics.common.network.packet.client.Packet_C_DistillationEnco
 import thaumicenergistics.common.network.packet.client.Packet_C_EssentiaVibrationChamber;
 import thaumicenergistics.common.network.packet.client.Packet_C_ExportBusVoidButtonUpdate;
 import thaumicenergistics.common.network.packet.client.Packet_C_KnowledgeInscriber;
-import thaumicenergistics.common.network.packet.client.Packet_C_Sync;
 import thaumicenergistics.common.network.packet.client.Packet_C_UpdatePlayerArmor;
 import thaumicenergistics.common.network.packet.client.Packet_R_ParticleFX;
 import thaumicenergistics.common.network.packet.client.ThEAreaPacket;
@@ -41,7 +39,7 @@ public class NetworkHandler {
     /**
      * Channel used to send packets.
      */
-    private static SimpleNetworkWrapper channel = NetworkRegistry.INSTANCE.newSimpleChannel(ThaumicEnergistics.MOD_ID);
+    private static final SimpleNetworkWrapper channel = new SimpleNetworkWrapper(ThaumicEnergistics.MOD_ID);
 
     /**
      * Next packet ID.
@@ -51,12 +49,12 @@ public class NetworkHandler {
     /**
      * Maps a class to a unique id.
      */
-    private static HashMap<Class<?>, Short> ClassToID = new HashMap<>();
+    private static final HashMap<Class<?>, Short> ClassToID = new HashMap<>();
 
     /**
      * Maps a unique id to a class.
      */
-    private static HashMap<Short, Class<?>> IDToClass = new HashMap<>();
+    private static final HashMap<Short, Class<?>> IDToClass = new HashMap<>();
 
     /**
      * Registers a packet.
@@ -124,9 +122,6 @@ public class NetworkHandler {
         // Distillation encoder
         registerPacket(Packet_C_DistillationEncoder.class);
         registerPacket(Packet_S_DistillationEncoder.class);
-
-        // Sync packet
-        registerPacket(Packet_C_Sync.class);
 
         // Cell microscope
         registerPacket(Packet_C_CellMicroscopeScanFeedback.class);
