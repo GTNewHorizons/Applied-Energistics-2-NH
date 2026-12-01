@@ -214,6 +214,33 @@ public class OreFilteredListTest {
     }
 
     @Test
+    public void simpleModeKeepsTextLiteralForEveryPlacementOfStars() {
+        // no star, star at the end, at the start, at both ends: plain string tests
+        assertRejects(SIMPLE, "a.b", "aXb");
+        assertMatches(SIMPLE, "a.b*", "a.bc");
+        assertRejects(SIMPLE, "a.b*", "aXbc");
+        assertMatches(SIMPLE, "*a.b", "ca.b");
+        assertRejects(SIMPLE, "*a.b", "caXb");
+        assertMatches(SIMPLE, "*a.b*", "ca.bc");
+        assertRejects(SIMPLE, "*a.b*", "caXbc");
+        // stars anywhere else: regex with the text between them quoted
+        assertMatches(SIMPLE, "a.b*c", "a.bXc");
+        assertRejects(SIMPLE, "a.b*c", "aXbXc");
+        assertMatches(SIMPLE, "a*b*c", "abc");
+        assertMatches(SIMPLE, "a*b*c", "aXbXc");
+        assertRejects(SIMPLE, "a*b*c", "aXbXcX");
+        assertMatches(SIMPLE, "a**b", "ab");
+        assertMatches(SIMPLE, "a**b", "aXXb");
+        assertRejects(SIMPLE, "a**b", "aXXbX");
+        assertMatches(SIMPLE, "*a.*b", "Xa.Xb");
+        assertRejects(SIMPLE, "*a.*b", "XaXXb");
+        assertMatches(SIMPLE, "a*.b*", "aX.bX");
+        assertRejects(SIMPLE, "a*.b*", "aXXbX");
+        // the same text in Mixed mode is a regex fragment, where the dot matches anything
+        assertMatches(OreFilterMode.MIXED, "a.b*c", "aXbXc");
+    }
+
+    @Test
     public void simpleModeRejectsBrokenSyntax() {
         for (String expression : new String[] { "(ingotIron", "ingotIron)", "((ingotIron)", "(ingotIron))", ")", "(",
                 "()", "!", "ingotIron&", "&ingotIron", "ingotIron|", "|ingotIron", "ingotIron&&dustIron",

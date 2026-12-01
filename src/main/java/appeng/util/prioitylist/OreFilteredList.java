@@ -218,40 +218,7 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         if (mode == OreFilterMode.MIXED) {
             return makeBooleanMatcher(f, OreFilteredList::filterToNamesPredicate);
         }
-        final String regex = simpleToRegex(f);
-        return regex == null ? null : joinedNamesMatcher(regex);
-    }
-
-    // The simplified syntax compiles to one regex that is run once against all ore names of an item, joined with line
-    // breaks. Every operand becomes a lookahead that searches the lines for a matching name, so "and" is two lookaheads
-    // in a row, "or" is an alternation of them and "not" is a negative lookahead.
-
-    private static Predicate<String[]> joinedNamesMatcher(String regex) {
-        final Pattern pattern = Pattern.compile(regex, Pattern.MULTILINE | Pattern.UNIX_LINES);
-        return (names) -> pattern.matcher(String.join("\n", names)).lookingAt();
-    }
-
-    /**
-     * @param nameRegex regex for one whole ore name
-     */
-    private static String anyNameMatches(String nameRegex) {
-        return "(?=(?s:.*)^" + nameRegex + "$)";
-    }
-
-    /**
-     * Regex for one whole ore name where {@code *} is a wildcard and every other character is literal.
-     */
-    private static String wildcardToRegex(String filter) {
-        if (StringUtils.countMatches(filter, "*") == filter.length()) {
-            return ".+";
-        }
-        final StringBuilder regex = new StringBuilder();
-        for (String literal : StringUtils.splitPreserveAllTokens(filter, '*')) {
-            if (!literal.isEmpty()) regex.append(Pattern.quote(literal));
-            regex.append(".*");
-        }
-        regex.setLength(regex.length() - 2);
-        return regex.toString();
+        return makeSimpleMatcher(f);
     }
 
     /**
@@ -260,49 +227,47 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
      *
      * @return null if the text is blank
      */
-    private static String simpleToRegex(String f) {
+    private static Predicate<String[]> makeSimpleMatcher(String f) {
         if (f.trim().isEmpty()) return null;
         final int[] pos = { 0 };
-        final String regex = simpleOr(f, pos);
+        final Predicate<String[]> matcher = simpleOr(f, pos);
         if (pos[0] < f.length()) {
             // simpleOr only stops early at something that cannot continue an expression
             throw new SimpleSyntaxException(
                     f.charAt(pos[0]) == ')' ? GuiText.OreFilterUnexpectedBracket : GuiText.OreFilterMissingOperator,
                     pos[0]);
         }
-        return regex;
+        return matcher;
     }
 
-    private static String simpleOr(String f, int[] pos) {
-        String regex = simpleAnd(f, pos);
-        boolean alternation = false;
+    private static Predicate<String[]> simpleOr(String f, int[] pos) {
+        Predicate<String[]> matcher = simpleAnd(f, pos);
         while (pos[0] < f.length() && f.charAt(pos[0]) == '|') {
             pos[0]++;
-            regex += "|" + simpleAnd(f, pos);
-            alternation = true;
+            matcher = matcher.or(simpleAnd(f, pos));
         }
-        return alternation ? "(?:" + regex + ")" : regex;
+        return matcher;
     }
 
-    private static String simpleAnd(String f, int[] pos) {
-        String regex = simpleUnary(f, pos);
+    private static Predicate<String[]> simpleAnd(String f, int[] pos) {
+        Predicate<String[]> matcher = simpleUnary(f, pos);
         while (pos[0] < f.length() && f.charAt(pos[0]) == '&') {
             pos[0]++;
-            regex += simpleUnary(f, pos);
+            matcher = matcher.and(simpleUnary(f, pos));
         }
-        return regex;
+        return matcher;
     }
 
-    private static String simpleUnary(String f, int[] pos) {
+    private static Predicate<String[]> simpleUnary(String f, int[] pos) {
         skipSpaces(f, pos);
         final char c = pos[0] < f.length() ? f.charAt(pos[0]) : 0;
         if (c == '!') {
             pos[0]++;
-            return "(?!" + simpleUnary(f, pos) + ")";
+            return simpleUnary(f, pos).negate();
         }
         if (c == '(') {
             final int open = pos[0]++;
-            final String regex = simpleOr(f, pos);
+            final Predicate<String[]> matcher = simpleOr(f, pos);
             if (pos[0] >= f.length()) {
                 throw new SimpleSyntaxException(GuiText.OreFilterMissingBracket, open);
             }
@@ -311,7 +276,7 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
             }
             pos[0]++;
             skipSpaces(f, pos);
-            return regex;
+            return matcher;
         }
         final int start = pos[0];
         while (pos[0] < f.length() && "!&|()".indexOf(f.charAt(pos[0])) < 0) pos[0]++;
@@ -319,7 +284,30 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         if (name.isEmpty()) {
             throw new SimpleSyntaxException(GuiText.OreFilterMissingName, start);
         }
-        return anyNameMatches(wildcardToRegex(name));
+        final Predicate<String> test = simpleNameToPredicate(name);
+        return (names) -> Stream.of(names).anyMatch(test);
+    }
+
+    /**
+     * Uses the same plain string tests as Mixed mode for a name without stars, with one star at the start or end, or
+     * with one at each end. Any other placement of stars needs a regex, but unlike in Mixed mode the text between the
+     * stars is quoted, so it stays literal.
+     */
+    private static Predicate<String> simpleNameToPredicate(String name) {
+        final int numStars = StringUtils.countMatches(name, "*");
+        final boolean plain = numStars == name.length() || numStars == 0
+                || numStars == 1 && (name.startsWith("*") || name.endsWith("*"))
+                || numStars == 2 && name.startsWith("*") && name.endsWith("*");
+        if (plain) return filterToPredicate(name);
+
+        final StringBuilder regex = new StringBuilder();
+        for (String literal : StringUtils.splitPreserveAllTokens(name, '*')) {
+            if (!literal.isEmpty()) regex.append(Pattern.quote(literal));
+            regex.append(".*");
+        }
+        regex.setLength(regex.length() - 2);
+        final Pattern pattern = Pattern.compile(regex.toString());
+        return (str) -> pattern.matcher(str).matches();
     }
 
     private static void skipSpaces(String f, int[] pos) {
