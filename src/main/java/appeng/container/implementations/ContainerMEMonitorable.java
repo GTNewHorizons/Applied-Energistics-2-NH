@@ -10,9 +10,6 @@
 
 package appeng.container.implementations;
 
-import static appeng.util.IterationCounter.fetchNewId;
-import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
-
 import java.io.IOException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -30,9 +27,6 @@ import net.minecraftforge.common.util.ForgeDirection;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
-
-import appeng.api.AEApi;
 import appeng.api.behaviors.ContainerTransfer;
 import appeng.api.behaviors.ItemSlotAccess;
 import appeng.api.config.Actionable;
@@ -53,12 +47,15 @@ import appeng.api.networking.crafting.ICraftingGrid;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.storage.IStorageGrid;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.AEKeyType;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.ITerminalPins;
 import appeng.api.storage.ITerminalTypeFilterProvider;
 import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
@@ -93,13 +90,11 @@ import appeng.me.cache.ItemFlowGridCache;
 import appeng.me.cache.ItemFlowGridCache.FlowRate;
 import appeng.me.cache.NetworkMonitor;
 import appeng.me.helpers.ChannelPowerSrc;
-import appeng.me.storage.LegacyInventoryStorage;
 import appeng.util.ConfigManager;
 import appeng.util.IConfigManagerHost;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.inv.AdaptorPlayerHand;
-import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap.Entry;
@@ -392,6 +387,10 @@ public class ContainerMEMonitorable extends AEBaseContainer
         return this.craftingGrid == null ? Collections.emptySet() : this.craftingGrid.getCraftables();
     }
 
+    protected boolean isCraftable(AEKey key) {
+        return this.getCraftables().contains(key);
+    }
+
     private void sendToCrafters(final AppEngPacket packet) {
         for (final Object c : this.crafters) {
             if (c instanceof EntityPlayerMP player) {
@@ -484,8 +483,8 @@ public class ContainerMEMonitorable extends AEBaseContainer
         return false;
     }
 
-    public IMEMonitor<IAEItemStack> getItemMonitor() {
-        return getMonitor(ITEM_STACK_TYPE);
+    public MEStorage getStorage() {
+        return this.host.getInventory();
     }
 
     public void updatePins(boolean forceUpdate) {
@@ -526,49 +525,38 @@ public class ContainerMEMonitorable extends AEBaseContainer
         return pinsHandler;
     }
 
-    @SuppressWarnings("unchecked")
-    @Nullable
-    private <T extends IAEStack<T>> IMEMonitor<T> getMonitor(IAEStackType<T> type) {
-        return (IMEMonitor<T>) this.monitors.get(type);
-    }
-
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    private MEStorage createStorage() {
-        return new LegacyInventoryStorage(type -> this.getMonitorWithFilter((IAEStackType) type));
-    }
-
-    @Nullable
-    private <T extends IAEStack<T>> IMEMonitor<T> getMonitorWithFilter(IAEStackType<T> type) {
-        if (this.typeFilters == null) return this.getMonitor(type);
-        if (this.typeFilters.getBoolean(type)) {
-            return this.getMonitor(type);
+    private boolean isVisible(AEKeyType keyType) {
+        if (this.typeFilters == null) return true;
+        for (IAEStackType<?> type : AEStackTypeRegistry.getAllTypes()) {
+            if (type.getKeyType() == keyType) {
+                return this.typeFilters.getBoolean(type);
+            }
         }
-        return null;
+        return false;
     }
 
-    @SuppressWarnings({ "unchecked", "rawtypes" })
     public void doMonitorableAction(MonitorableAction action, int custom, final EntityPlayerMP player) {
-        IMEMonitor<IAEItemStack> itemMonitor = getMonitorWithFilter(ITEM_STACK_TYPE);
-        IAEItemStack slotItem = null;
-        if (itemMonitor != null && this.getTargetStack() instanceof IAEItemStack ais) {
-            slotItem = itemMonitor.getAvailableItem(ais, fetchNewId());
+        final MEStorage storage = this.getStorage();
+        final boolean itemsVisible = this.isVisible(AEKeyType.items());
+        AEItemKey slotKey = null;
+        if (itemsVisible && this.getTargetStack() instanceof IAEItemStack ais && storage.getAmount(ais.getKey()) > 0) {
+            slotKey = (AEItemKey) ais.getKey();
         }
 
         final ItemStack tempHand = player.inventory.getItemStack();
         if (tempHand != null && tempHand.getItem() instanceof ItemMEStackPacket) {
             if (this.getPowerSource() == null) return;
             final IAEStack<?> tempAes = ItemMEStackPacket.toAEStack(tempHand);
-            if (tempAes == null) return;
-            final IMEMonitor tempMonitor = getMonitorWithFilter(tempAes.getStackType());
-            if (tempMonitor == null) return;
+            if (tempAes == null || !this.isVisible(tempAes.getKey().getType())) return;
+
+            final long inserted = this.poweredInsert(storage, tempAes.getKey(), tempAes.getStackSize());
+            if (inserted <= 0) return;
 
             player.inventory.setItemStack(null);
             this.updateHeld(player);
 
-            final IAEStack<?> res = Platform
-                    .poweredInsert(this.getPowerSource(), tempMonitor, tempAes, this.getActionSource());
-
-            if (res != null) Platform.handleLeftover(player, res);
+            final long leftover = tempAes.getStackSize() - inserted;
+            if (leftover > 0) Platform.handleLeftover(player, tempAes.getKey(), leftover);
 
             return;
         }
@@ -584,29 +572,22 @@ public class ContainerMEMonitorable extends AEBaseContainer
                 this.setPin(null, custom);
             }
             case SHIFT_CLICK -> { // shift left click
-                if (this.getPowerSource() == null || itemMonitor == null || slotItem == null) {
+                if (this.getPowerSource() == null || slotKey == null) {
                     return;
                 }
 
-                IAEItemStack ais = slotItem.copy();
-                ItemStack myItem = ais.getItemStack();
-                ais.setStackSize(myItem.getMaxStackSize());
-                myItem.stackSize = (int) ais.getStackSize();
-
+                final int maxSize = slotKey.getReadonlyStack().getMaxStackSize();
                 final InventoryAdaptor adaptor = InventoryAdaptor.getAdaptor(player, ForgeDirection.UNKNOWN);
-                myItem = adaptor.simulateAdd(myItem);
+                final ItemStack overflow = adaptor.simulateAdd(slotKey.toStack(maxSize));
+                final long toMove = maxSize - (overflow == null ? 0 : overflow.stackSize);
 
-                if (myItem != null) {
-                    ais.setStackSize(ais.getStackSize() - myItem.stackSize);
-                }
-
-                ais = Platform.poweredExtraction(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-                if (ais != null) {
-                    adaptor.addItems(ais.getItemStack());
+                final long extracted = this.poweredExtract(storage, slotKey, toMove);
+                if (extracted > 0) {
+                    adaptor.addItems(slotKey.toStack(extracted));
                 }
             }
             case PICKUP_SINGLE, ROLL_UP -> { // shift right click, roll up
-                if (this.getPowerSource() == null || itemMonitor == null || slotItem == null) {
+                if (this.getPowerSource() == null || slotKey == null) {
                     return;
                 }
 
@@ -614,118 +595,81 @@ public class ContainerMEMonitorable extends AEBaseContainer
 
                 if (hand != null) {
                     if (hand.stackSize >= hand.getMaxStackSize()) return;
-                    if (!Platform.isSameItemPrecise(slotItem.getItemStack(), hand)) return;
+                    if (!Platform.isSameItemPrecise(slotKey.getReadonlyStack(), hand)) return;
                 }
 
-                IAEItemStack ais = slotItem.copy();
-                ais.setStackSize(1);
-                ais = Platform.poweredExtraction(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-                if (ais != null) {
+                final long extracted = this.poweredExtract(storage, slotKey, 1);
+                if (extracted > 0) {
                     final InventoryAdaptor ia = new AdaptorPlayerHand(player);
 
-                    final ItemStack fail = ia.addItems(ais.getItemStack());
+                    final ItemStack fail = ia.addItems(slotKey.toStack(extracted));
                     if (fail != null) {
-                        itemMonitor.injectItems(ais, Actionable.MODULATE, this.getActionSource());
+                        storage.insert(slotKey, fail.stackSize, Actionable.MODULATE, this.getActionSource());
                     }
 
                     this.updateHeld(player);
                 }
             }
             case PICKUP_OR_SET_DOWN -> { // left click
-                if (this.getPowerSource() == null || itemMonitor == null) {
+                if (this.getPowerSource() == null || !itemsVisible) {
                     return;
                 }
 
-                ItemStack hand = player.inventory.getItemStack();
+                final ItemStack hand = player.inventory.getItemStack();
                 if (hand == null) {
-                    if (slotItem == null) return;
+                    if (slotKey == null) return;
 
-                    IAEItemStack ais = slotItem.copy();
-                    this.pickupStoredItems(ais, player, itemMonitor);
+                    this.pickupStoredItems(slotKey, player, storage);
                 } else {
-                    IAEItemStack ais = AEApi.instance().storage().createItemStack(hand);
-                    ais = Platform.poweredInsert(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-                    if (ais != null) {
-                        player.inventory.setItemStack(ais.getItemStack());
-                    } else {
-                        player.inventory.setItemStack(null);
-                    }
+                    final long inserted = this.poweredInsert(storage, AEItemKey.of(hand), hand.stackSize);
+                    player.inventory.setItemStack(StorageHelper.notInserted(hand, inserted));
                     this.updateHeld(player);
                 }
             }
             case SPLIT_OR_PLACE_SINGLE -> { // right click
-                if (this.getPowerSource() == null || itemMonitor == null) {
+                if (this.getPowerSource() == null || !itemsVisible) {
                     return;
                 }
 
-                ItemStack hand = player.inventory.getItemStack();
+                final ItemStack hand = player.inventory.getItemStack();
                 if (hand == null) {
-                    if (slotItem == null) return;
+                    if (slotKey == null) return;
 
-                    IAEItemStack ais = slotItem.copy();
-                    this.splitStoredItems(ais, player, itemMonitor);
+                    this.splitStoredItems(slotKey, player, storage);
                 } else {
-                    IAEItemStack ais = AEApi.instance().storage().createItemStack(player.inventory.getItemStack());
-                    ais.setStackSize(1);
-                    ais = Platform.poweredInsert(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-                    if (ais == null) {
-                        final ItemStack is = player.inventory.getItemStack();
-                        is.stackSize--;
-                        if (is.stackSize <= 0) {
-                            player.inventory.setItemStack(null);
-                        }
-                        this.updateHeld(player);
-                    }
+                    this.placeSingle(storage, hand, player);
                 }
             }
             case ROLL_DOWN -> {
                 final ItemStack hand = player.inventory.getItemStack();
-                if (this.getPowerSource() == null || itemMonitor == null || hand == null) {
+                if (this.getPowerSource() == null || !itemsVisible || hand == null) {
                     return;
                 }
 
-                IAEItemStack ais = AEItemStack.create(hand);
-                ais.setStackSize(1);
-
-                ais = Platform.poweredInsert(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-                if (ais == null) {
-                    hand.stackSize--;
-                    if (hand.stackSize <= 0) {
-                        player.inventory.setItemStack(null);
-                    }
-                    this.updateHeld(player);
-                }
+                this.placeSingle(storage, hand, player);
             }
             case MOVE_REGION -> {
-                if (slotItem == null) return;
+                if (this.getPowerSource() == null || slotKey == null) return;
 
-                final long maxSize = slotItem.getItemStack().getMaxStackSize();
+                final int maxSize = slotKey.getReadonlyStack().getMaxStackSize();
                 final InventoryAdaptor adaptor = InventoryAdaptor.getAdaptor(player, ForgeDirection.UNKNOWN);
                 while (true) {
-                    IAEItemStack ais = slotItem.copy();
-                    ais.setStackSize(maxSize);
-                    ais = itemMonitor.extractItems(ais, Actionable.SIMULATE, this.getActionSource());
+                    final long available = storage
+                            .extract(slotKey, maxSize, Actionable.SIMULATE, this.getActionSource());
+                    if (available <= 0) break;
 
-                    if (ais == null || ais.getStackSize() <= 0) break;
+                    final ItemStack overflow = adaptor.simulateAdd(slotKey.toStack(available));
+                    final long toMove = available - (overflow == null ? 0 : overflow.stackSize);
+                    if (toMove <= 0) break;
 
-                    ItemStack myItem = ais.getItemStack();
-                    myItem = adaptor.simulateAdd(myItem);
-
-                    if (myItem != null) {
-                        if (ais.getStackSize() == myItem.stackSize) break;
-                        ais.setStackSize(ais.getStackSize() - myItem.stackSize);
-                    }
-
-                    ais = Platform.poweredExtraction(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-                    if (ais == null || ais.getStackSize() <= 0) break;
-                    adaptor.addItems(ais.getItemStack());
+                    final long extracted = this.poweredExtract(storage, slotKey, toMove);
+                    if (extracted <= 0) break;
+                    adaptor.addItems(slotKey.toStack(extracted));
                 }
             }
             case CREATIVE_DUPLICATE -> {
-                if (player.capabilities.isCreativeMode && slotItem != null) {
-                    final ItemStack is = slotItem.getItemStack();
-                    is.stackSize = is.getMaxStackSize();
-                    player.inventory.setItemStack(is);
+                if (player.capabilities.isCreativeMode && slotKey != null) {
+                    player.inventory.setItemStack(slotKey.toStack(slotKey.getReadonlyStack().getMaxStackSize()));
                     this.updateHeld(player);
                 }
             }
@@ -735,10 +679,10 @@ public class ContainerMEMonitorable extends AEBaseContainer
 
                 ContainerTransfer.drainInto(
                         ItemSlotAccess.carried(player, () -> this.updateHeld(player)),
-                        this.createStorage(),
+                        storage,
                         energy,
                         this.getActionSource(),
-                        key -> true,
+                        key -> this.isVisible(key.getType()),
                         action == MonitorableAction.DRAIN_SINGLE_CONTAINER ? 1 : Integer.MAX_VALUE,
                         false,
                         Actionable.MODULATE);
@@ -746,11 +690,11 @@ public class ContainerMEMonitorable extends AEBaseContainer
             case FILL_SINGLE_CONTAINER, FILL_CONTAINERS -> {
                 final IEnergySource energy = this.getPowerSource();
                 final IAEStack<?> target = this.getTargetStack();
-                if (energy == null || target == null) return;
+                if (energy == null || target == null || !this.isVisible(target.getKey().getType())) return;
 
                 ContainerTransfer.fillFrom(
                         ItemSlotAccess.carried(player, () -> this.updateHeld(player)),
-                        this.createStorage(),
+                        storage,
                         energy,
                         this.getActionSource(),
                         target.getKey(),
@@ -767,10 +711,10 @@ public class ContainerMEMonitorable extends AEBaseContainer
                 // Only transfer when the whole stack can be emptied.
                 ContainerTransfer.drainInto(
                         ItemSlotAccess.slot(player, slot),
-                        this.createStorage(),
+                        storage,
                         energy,
                         this.getActionSource(),
-                        key -> true,
+                        key -> this.isVisible(key.getType()),
                         Integer.MAX_VALUE,
                         true,
                         Actionable.MODULATE);
@@ -778,34 +722,50 @@ public class ContainerMEMonitorable extends AEBaseContainer
         }
     }
 
-    protected void pickupStoredItems(IAEItemStack ais, EntityPlayerMP player, IMEMonitor<IAEItemStack> itemMonitor) {
-        ais.setStackSize(ais.getItemStack().getMaxStackSize());
-        ais = Platform.poweredExtraction(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-        if (ais != null) {
-            player.inventory.setItemStack(ais.getItemStack());
-        } else {
-            player.inventory.setItemStack(null);
+    private void placeSingle(final MEStorage storage, final ItemStack hand, final EntityPlayerMP player) {
+        if (this.poweredInsert(storage, AEItemKey.of(hand), 1) > 0) {
+            hand.stackSize--;
+            if (hand.stackSize <= 0) {
+                player.inventory.setItemStack(null);
+            }
+            this.updateHeld(player);
         }
+    }
+
+    protected void pickupStoredItems(AEItemKey key, EntityPlayerMP player, MEStorage storage) {
+        final long extracted = this.poweredExtract(storage, key, key.getReadonlyStack().getMaxStackSize());
+        player.inventory.setItemStack(extracted > 0 ? key.toStack(extracted) : null);
         this.updateHeld(player);
     }
 
-    protected void splitStoredItems(IAEItemStack ais, EntityPlayerMP player, IMEMonitor<IAEItemStack> itemMonitor) {
-        final long maxSize = ais.getItemStack().getMaxStackSize();
-        ais.setStackSize(maxSize);
-        ais = itemMonitor.extractItems(ais, Actionable.SIMULATE, this.getActionSource());
+    protected void splitStoredItems(AEItemKey key, EntityPlayerMP player, MEStorage storage) {
+        final int maxSize = key.getReadonlyStack().getMaxStackSize();
+        final long available = storage.extract(key, maxSize, Actionable.SIMULATE, this.getActionSource());
 
-        if (ais != null) {
-            final long stackSize = Math.min(maxSize, ais.getStackSize());
-            ais.setStackSize((stackSize + 1) >> 1);
-            ais = Platform.poweredExtraction(this.getPowerSource(), itemMonitor, ais, this.getActionSource());
-        }
+        final long extracted = available > 0 ? this.poweredExtract(storage, key, (available + 1) >> 1) : 0;
 
-        if (ais != null) {
-            player.inventory.setItemStack(ais.getItemStack());
-        } else {
-            player.inventory.setItemStack(null);
-        }
+        player.inventory.setItemStack(extracted > 0 ? key.toStack(extracted) : null);
         this.updateHeld(player);
+    }
+
+    private long poweredInsert(final MEStorage storage, final AEKey key, final long amount) {
+        return StorageHelper.poweredInsert(
+                this.getPowerSource(),
+                storage,
+                key,
+                amount,
+                this.getActionSource(),
+                Actionable.MODULATE);
+    }
+
+    private long poweredExtract(final MEStorage storage, final AEKey key, final long amount) {
+        return StorageHelper.poweredExtract(
+                this.getPowerSource(),
+                storage,
+                key,
+                amount,
+                this.getActionSource(),
+                Actionable.MODULATE);
     }
 
     @Override
@@ -838,36 +798,19 @@ public class ContainerMEMonitorable extends AEBaseContainer
         if (input.getItem() instanceof ItemMEStackPacket) {
             final IAEStack<?> tempAes = ItemMEStackPacket.toAEStack(input);
             if (tempAes == null) return null;
-            final IMEMonitor tempMonitor = getMonitorWithFilter(tempAes.getStackType());
-            if (tempMonitor == null) return input;
+            if (!this.isVisible(tempAes.getKey().getType())) return input;
 
-            final IAEStack<?> res = Platform
-                    .poweredInsert(this.getPowerSource(), tempMonitor, tempAes, this.getActionSource());
-
-            if (res != null) {
-                final ItemStack stackPacket = AEApi.instance().definitions().items().itemMEStackPacket().maybeStack(1)
-                        .get();
-                Platform.writeStackNBT(res, ItemStackNBT.get(stackPacket));
-                return stackPacket;
-            } else {
-                return null;
-            }
+            final long leftover = tempAes.getStackSize()
+                    - this.poweredInsert(this.getStorage(), tempAes.getKey(), tempAes.getStackSize());
+            return leftover > 0 ? ItemMEStackPacket.create(tempAes.getKey(), leftover) : null;
         }
 
-        IMEMonitor<IAEItemStack> itemMonitor = this.getMonitorWithFilter(ITEM_STACK_TYPE);
-        if (itemMonitor == null) {
+        if (!this.isVisible(AEKeyType.items())) {
             return input;
         }
 
-        final IAEItemStack ais = Platform.poweredInsert(
-                this.getPowerSource(),
-                itemMonitor,
-                AEApi.instance().storage().createItemStack(input),
-                this.getActionSource());
-        if (ais == null) {
-            return null;
-        }
-        return ais.getItemStack();
+        final long inserted = this.poweredInsert(this.getStorage(), AEItemKey.of(input), input.stackSize);
+        return StorageHelper.notInserted(input, inserted);
     }
 
     public void saveSearchString(final String searchString) {
