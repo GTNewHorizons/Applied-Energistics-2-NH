@@ -25,15 +25,12 @@ import com.glodblock.github.common.item.ItemFluidPacket;
 import com.glodblock.github.util.Util;
 
 import appeng.api.implementations.parts.IPartStorageMonitor;
-import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.storage.IStackWatcher;
 import appeng.api.networking.storage.IStackWatcherHost;
 import appeng.api.parts.IPartRenderHelper;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.StorageChannel;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
-import appeng.api.storage.data.IItemList;
 import appeng.client.ClientHelper;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.AELog;
@@ -161,7 +158,6 @@ public abstract class FCPartMonitor extends AbstractPartDisplay implements IPart
         return true;
     }
 
-    // update the system...
     private void configureWatchers() {
         if (this.myWatcher != null) {
             this.myWatcher.clear();
@@ -169,27 +165,17 @@ public abstract class FCPartMonitor extends AbstractPartDisplay implements IPart
 
         try {
             if (this.configuredFluid != null) {
+                final AEKey key = this.configuredFluid.getKey();
                 if (this.myWatcher != null) {
-                    this.myWatcher.add(this.configuredFluid);
+                    this.myWatcher.watch(key);
                 }
 
-                this.updateReportingValue(this.getProxy().getStorage().getFluidInventory());
+                this.configuredFluid.setStackSize(this.getProxy().getStorage().getInventory().getAmount(key));
             }
         } catch (final GridAccessException ignored) {}
     }
 
     protected void extractItem(final EntityPlayer player) {}
-
-    private void updateReportingValue(final IMEMonitor<IAEFluidStack> fluidInventory) {
-        if (this.configuredFluid != null) {
-            final IAEFluidStack result = fluidInventory.getStorageList().findPrecise(this.configuredFluid);
-            if (result == null) {
-                this.configuredFluid.setStackSize(0);
-            } else {
-                this.configuredFluid.setStackSize(result.getStackSize());
-            }
-        }
-    }
 
     @Override
     @SideOnly(Side.CLIENT)
@@ -323,16 +309,9 @@ public abstract class FCPartMonitor extends AbstractPartDisplay implements IPart
     }
 
     @Override
-    public void onStackChange(@SuppressWarnings("rawtypes") final IItemList o,
-            @SuppressWarnings("rawtypes") final IAEStack fullStack,
-            @SuppressWarnings("rawtypes") final IAEStack diffStack, final BaseActionSource src,
-            final StorageChannel chan) {
+    public void onStackChange(final AEKey what, final long amount) {
         if (this.configuredFluid != null) {
-            if (fullStack == null) {
-                this.configuredFluid.setStackSize(0);
-            } else {
-                this.configuredFluid.setStackSize(fullStack.getStackSize());
-            }
+            this.configuredFluid.setStackSize(amount);
 
             final long stackSize = this.configuredFluid.getStackSize();
             final String humanReadableText = NUMBER_CONVERTER.toWideReadableForm(stackSize);

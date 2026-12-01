@@ -23,14 +23,13 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 
 import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.SetMultimap;
 import com.gtnewhorizon.gtnhlib.util.map.ItemStackMap;
 
 import appeng.api.config.FuzzyMode;
@@ -63,8 +62,6 @@ import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
 import appeng.core.AEConfig;
-import appeng.me.helpers.GenericInterestManager;
-import appeng.me.storage.ItemWatcher;
 import appeng.me.storage.MEInventoryHandler;
 import appeng.me.storage.NetworkInventoryHandler;
 import appeng.tile.storage.TileChest;
@@ -76,11 +73,10 @@ public class GridStorageCache implements IStorageGrid {
     private final IGrid myGrid;
     private final HashSet<ICellProvider> activeCellProviders = new HashSet<>();
     private final HashSet<ICellProvider> inactiveCellProviders = new HashSet<>();
-    private final SetMultimap<IAEStack, ItemWatcher> interests = HashMultimap.create();
-    private final GenericInterestManager<ItemWatcher> interestManager = new GenericInterestManager<>(this.interests);
+    private final Map<AEKey, List<StackWatcher>> stackWatchersByKey = new HashMap<>();
     private final Map<IAEStackType<?>, NetworkMonitor<?>> monitors = new IdentityHashMap<>();
     private final Map<IAEStackType<?>, NetworkInventoryHandler<?>> inventoryHandlers = new IdentityHashMap<>();
-    private final HashMap<IGridNode, IStackWatcher> watchers = new HashMap<>();
+    private final HashMap<IGridNode, StackWatcher> watchers = new HashMap<>();
     private double itemBytesTotal;
     private double itemBytesUsed;
     private long itemTypesTotal;
@@ -158,10 +154,10 @@ public class GridStorageCache implements IStorageGrid {
         }
 
         if (machine instanceof IStackWatcherHost) {
-            final IStackWatcher myWatcher = this.watchers.remove(node);
+            final StackWatcher watcher = this.watchers.remove(node);
 
-            if (myWatcher != null) {
-                myWatcher.clear();
+            if (watcher != null) {
+                watcher.clear();
             }
         }
     }
@@ -182,9 +178,9 @@ public class GridStorageCache implements IStorageGrid {
         }
 
         if (machine instanceof IStackWatcherHost swh) {
-            final ItemWatcher iw = new ItemWatcher(this, swh);
-            this.watchers.put(node, iw);
-            swh.updateWatcher(iw);
+            final StackWatcher watcher = new StackWatcher(swh);
+            this.watchers.put(node, watcher);
+            swh.updateWatcher(watcher);
         }
     }
 
@@ -372,8 +368,58 @@ public class GridStorageCache implements IStorageGrid {
         return this.monitors.get(type);
     }
 
-    public GenericInterestManager<ItemWatcher> getInterestManager() {
-        return this.interestManager;
+    /**
+     * Notifies the hosts watching {@code key}. {@code amount} is only evaluated when someone watches the key.
+     */
+    void postStackChange(AEKey key, LongSupplier amount) {
+        final List<StackWatcher> watching = this.stackWatchersByKey.get(key);
+        if (watching == null) {
+            return;
+        }
+        final long current = amount.getAsLong();
+        for (StackWatcher watcher : new ArrayList<>(watching)) {
+            watcher.host.onStackChange(key, current);
+        }
+    }
+
+    private final class StackWatcher implements IStackWatcher {
+
+        private final IStackWatcherHost host;
+        private final Set<AEKey> keys = new HashSet<>();
+
+        private StackWatcher(IStackWatcherHost host) {
+            this.host = host;
+        }
+
+        @Override
+        public void watch(AEKey key) {
+            if (this.keys.add(key)) {
+                stackWatchersByKey.computeIfAbsent(key, k -> new ArrayList<>(1)).add(this);
+            }
+        }
+
+        @Override
+        public void unwatch(AEKey key) {
+            if (this.keys.remove(key)) {
+                this.removeFromIndex(key);
+            }
+        }
+
+        @Override
+        public void clear() {
+            for (AEKey key : this.keys) {
+                this.removeFromIndex(key);
+            }
+            this.keys.clear();
+        }
+
+        private void removeFromIndex(AEKey key) {
+            final List<StackWatcher> watching = stackWatchersByKey.get(key);
+            watching.remove(this);
+            if (watching.isEmpty()) {
+                stackWatchersByKey.remove(key);
+            }
+        }
     }
 
     IGrid getGrid() {

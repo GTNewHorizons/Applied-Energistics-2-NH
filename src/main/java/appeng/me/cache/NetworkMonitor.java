@@ -10,7 +10,6 @@
 
 package appeng.me.cache;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -45,9 +44,7 @@ import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
-import appeng.me.storage.ItemWatcher;
 import appeng.util.IterationCounter;
-import appeng.util.item.LazyItemList;
 import appeng.util.item.NetworkItemList;
 import appeng.util.item.PrioritizedNetworkItemList;
 
@@ -309,35 +306,10 @@ public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
                 continue;
             }
 
-            T difference = (T) changedItem;
-
-            if (!add) {
-                difference = (T) changedItem.copy();
-                difference.setStackSize(-changedItem.getStackSize());
-            }
-
-            if (this.myGridCache.getInterestManager().containsKey(changedItem)) {
-                final Collection<ItemWatcher> list = this.myGridCache.getInterestManager().get(changedItem);
-
-                if (!list.isEmpty()) {
-                    IAEStack<T> fullStack = this.getHandler()
-                            .getAvailableItem((T) changedItem, IterationCounter.fetchNewId());
-
-                    if (fullStack == null) {
-                        fullStack = changedItem.copy();
-                        fullStack.setStackSize(0);
-                    }
-
-                    this.myGridCache.getInterestManager().enableTransactions();
-
-                    IItemList<T> itemList = new LazyItemList<>(this::getStorageList);
-                    for (final ItemWatcher iw : list) {
-                        iw.getHost().onStackChange(itemList, fullStack, difference, src, this.getChannel());
-                    }
-
-                    this.myGridCache.getInterestManager().disableTransactions();
-                }
-            }
+            this.myGridCache.postStackChange(changedItem.getKey(), () -> {
+                final T stored = this.getHandler().getAvailableItem((T) changedItem, IterationCounter.fetchNewId());
+                return stored == null ? 0 : stored.getStackSize();
+            });
         }
 
         final NetworkMonitor<?> last = GLOBAL_DEPTH.pop();
