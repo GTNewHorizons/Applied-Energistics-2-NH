@@ -77,7 +77,16 @@ public abstract class CellInventoryHandler<StackType extends IAEStack<StackType>
         }
     }
 
-    protected void setOreFilteredList(String filter, OreFilterMode mode) {}
+    protected void setOreFilteredList(String filter, OreFilterMode mode) {
+        setOreFilteredList(filter);
+    }
+
+    /**
+     * @deprecated override {@link #setOreFilteredList(String, OreFilterMode)} instead. Still called by its default
+     *             implementation, so handlers written before modes existed keep working.
+     */
+    @Deprecated
+    protected void setOreFilteredList(String filter) {}
 
     protected void setPriorityList(boolean hasFuzzy, IAEStackInventory config, FuzzyMode fzMode) {}
 

@@ -34,6 +34,13 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
 
         private final Supplier<OreFilterMode> mode;
 
+        /**
+         * Mixed mode colouring, for callers that have no mode setting.
+         */
+        public OreFilterTextFormatter() {
+            this(() -> OreFilterMode.MIXED);
+        }
+
         public OreFilterTextFormatter(Supplier<OreFilterMode> mode) {
             this.mode = mode;
         }
@@ -114,6 +121,13 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
     }
 
     private final Predicate<IAEItemStack> filterPredicate;
+
+    /**
+     * Mixed mode filter, for callers that have no mode setting.
+     */
+    public OreFilteredList(String filter) {
+        this(filter, OreFilterMode.MIXED);
+    }
 
     public OreFilteredList(String filter, OreFilterMode mode) {
         filterPredicate = makeFilter(filter.trim(), mode);
