@@ -62,13 +62,11 @@ import appeng.api.stacks.AEKey;
 import appeng.api.storage.ConfigInventory;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.KeyConfigInventory;
-import appeng.api.storage.StorageChannel;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
-import appeng.api.storage.data.IItemList;
 import appeng.api.util.AECableType;
 import appeng.api.util.IConfigManager;
 import appeng.client.texture.CableBusTextures;
@@ -232,7 +230,6 @@ public class PartLevelEmitter extends PartUpgradeable implements ILevelEmitter {
         this.updateState();
     }
 
-    // update the system...
     private void configureWatchers() {
         final IAEStack<?> myStack = this.getConfiguredStack(0);
 
@@ -268,7 +265,6 @@ public class PartLevelEmitter extends PartUpgradeable implements ILevelEmitter {
             }
 
             try {
-                // update to power...
                 this.lastReportedValue = (long) this.getProxy().getEnergy().getStoredPower();
                 this.updateState();
 
@@ -310,7 +306,7 @@ public class PartLevelEmitter extends PartUpgradeable implements ILevelEmitter {
                 }
 
                 if (this.myWatcher != null) {
-                    this.myWatcher.add(myStack);
+                    this.myWatcher.watch(myStack.getKey());
                 }
             }
 
@@ -376,13 +372,9 @@ public class PartLevelEmitter extends PartUpgradeable implements ILevelEmitter {
     }
 
     @Override
-    public void onStackChange(final IItemList o, final IAEStack fullStack, final IAEStack diffStack,
-            final BaseActionSource src, final StorageChannel chan) {
-        final AEKey myKey = this.config.getKey(0);
-        if (myKey == null) return;
-
-        if (myKey.equals(fullStack.getKey())) {
-            this.lastReportedValue = fullStack.getStackSize();
+    public void onStackChange(final AEKey what, final long amount) {
+        if (what.equals(this.config.getKey(0))) {
+            this.lastReportedValue = amount;
             this.updateState();
         }
     }
