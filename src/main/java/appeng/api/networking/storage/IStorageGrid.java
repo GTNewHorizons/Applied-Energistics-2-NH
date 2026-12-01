@@ -13,9 +13,12 @@
 
 package appeng.api.networking.storage;
 
+import appeng.api.config.FuzzyMode;
 import appeng.api.networking.IGridCache;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.security.BaseActionSource;
+import appeng.api.stacks.AEKey;
+import appeng.api.stacks.AEKeyTypeFilter;
 import appeng.api.storage.AmountVisitor;
 import appeng.api.storage.ICellContainer;
 import appeng.api.storage.ICellProvider;
@@ -61,5 +64,9 @@ public interface IStorageGrid extends IGridCache, IStorageMonitorable {
      * this method is called.
      */
     void forEachStoredCandidate(StorageCandidateQuery query, AmountVisitor visitor);
+
+    long getFuzzyStoredAmount(AEKey key, FuzzyMode mode);
+
+    long getTypeStoredAmount(AEKeyTypeFilter types);
 
 }
