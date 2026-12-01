@@ -21,14 +21,12 @@ import org.lwjgl.opengl.GL11;
 
 import com.projecturanus.betterp2p.BetterP2P;
 import com.projecturanus.betterp2p.client.ClientCache;
-import com.projecturanus.betterp2p.client.TextureBound;
 import com.projecturanus.betterp2p.client.gui.widget.GuiScale;
 import com.projecturanus.betterp2p.client.gui.widget.ITypeReceiver;
 import com.projecturanus.betterp2p.client.gui.widget.P2PEntryConstants;
 import com.projecturanus.betterp2p.client.gui.widget.WidgetButton;
 import com.projecturanus.betterp2p.client.gui.widget.WidgetP2PColumn;
 import com.projecturanus.betterp2p.client.gui.widget.WidgetP2PDevice;
-import com.projecturanus.betterp2p.client.gui.widget.WidgetScrollBar;
 import com.projecturanus.betterp2p.client.gui.widget.WidgetTypeSelector;
 import com.projecturanus.betterp2p.item.BetterMemoryCardModes;
 import com.projecturanus.betterp2p.network.ModNetwork;
@@ -41,6 +39,7 @@ import com.projecturanus.betterp2p.network.packet.C2SUpdateMemoryInfo;
 import com.projecturanus.betterp2p.util.p2p.ClientTunnelInfo;
 import com.projecturanus.betterp2p.util.p2p.TunnelInfo;
 
+import appeng.client.gui.widgets.GuiScrollbar;
 import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.parts.p2p.PartP2PGT5Power;
 import appeng.parts.p2p.PartP2PInterface;
@@ -48,7 +47,7 @@ import appeng.parts.p2p.PartP2PLiquids;
 import appeng.parts.p2p.PartP2PRedstone;
 import appeng.parts.p2p.PartP2PTunnelME;
 
-public class GuiAdvancedMemoryCard extends GuiScreen implements TextureBound {
+public class GuiAdvancedMemoryCard extends GuiScreen {
 
     public static final int GUI_WIDTH = 288;
     public static final int GUI_TEX_HEIGHT = 264;
@@ -68,7 +67,7 @@ public class GuiAdvancedMemoryCard extends GuiScreen implements TextureBound {
     private @Nullable ClientTunnelInfo type;
 
     private final InfoList infos;
-    private final WidgetScrollBar scrollBar;
+    private final GuiScrollbar scrollBar;
     private final WidgetP2PColumn col;
     private final MEGuiTextField searchBar;
     private final ResizeButton resizeButton;
@@ -84,7 +83,7 @@ public class GuiAdvancedMemoryCard extends GuiScreen implements TextureBound {
         type = BetterP2P.proxy.getP2PFromIndex(memoryInfo.getType()) instanceof ClientTunnelInfo info ? info : null;
         infos = new InfoList(wrap(p2pInfos), this::getSearchText);
         infos.select(memoryInfo.getSelectedEntry());
-        scrollBar = new WidgetScrollBar(0, 0);
+        scrollBar = new GuiScrollbar();
         col = new WidgetP2PColumn(this, infos, 0, 0, () -> mode, scrollBar);
         searchBar = new MEGuiTextField(100, 10);
         resizeButton = new ResizeButton();
@@ -144,9 +143,9 @@ public class GuiAdvancedMemoryCard extends GuiScreen implements TextureBound {
         guiTop = (h - ySize) / 2;
         guiLeft = (width - GUI_WIDTH) / 2;
 
-        scrollBar.setPosition(guiLeft + 268, guiTop + 19);
+        scrollBar.setLeft(guiLeft + 268).setTop(guiTop + 19);
         scrollBar.setHeight(numEntries * P2PEntryConstants.HEIGHT + (numEntries - 1) - 7);
-        scrollBar.setRange(0, Math.max(0, infos.size() - numEntries));
+        scrollBar.setRange(0, Math.max(0, infos.size() - numEntries), 1);
 
         searchBar.setMaxStringLength(40);
         searchBar.x = guiLeft + 163;
@@ -251,7 +250,7 @@ public class GuiAdvancedMemoryCard extends GuiScreen implements TextureBound {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor3f(255f, 255f, 255f);
-        scrollBar.draw(this);
+        scrollBar.draw(this, this::bindTexture);
 
         col.render(mouseX, mouseY, partialTicks);
         GL11.glPopAttrib();
@@ -319,13 +318,13 @@ public class GuiAdvancedMemoryCard extends GuiScreen implements TextureBound {
     protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
         super.mouseMovedOrUp(mouseX, mouseY, state);
         if (state != -1) {
-            scrollBar.stopMoving();
+            scrollBar.release();
         }
     }
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
-        scrollBar.click(mouseX, mouseY);
+        scrollBar.clickMove(mouseY);
         super.mouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
     }
 
@@ -339,7 +338,6 @@ public class GuiAdvancedMemoryCard extends GuiScreen implements TextureBound {
         }
     }
 
-    @Override
     public void bindTexture(String modid, String location) {
         bindTexture(new ResourceLocation(modid, location));
     }
