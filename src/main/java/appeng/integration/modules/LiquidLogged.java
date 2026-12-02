@@ -1,9 +1,9 @@
 package appeng.integration.modules;
 
 import net.minecraft.block.Block;
-import net.minecraft.init.Blocks;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
 
@@ -60,16 +60,18 @@ public class LiquidLogged implements IIntegrationModule, ILiquidLogged {
     public void postInit() {}
 
     @Override
-    public boolean isWaterSource(final World world, final int x, final int y, final int z) {
-        final Block block = world.getBlock(x, y, z);
-        return (block == Blocks.water || block == Blocks.flowing_water) && world.getBlockMetadata(x, y, z) == 0;
+    public boolean shouldDeferPlacement(final World world, final int x, final int y, final int z) {
+        return LiquidLoggedAPI.shouldDeferPlacement(world, x, y, z);
     }
 
     @Override
-    public void fillWater(final World world, final int x, final int y, final int z) {
-        if (!world.isRemote && LiquidLoggedAPI.canHold(world, x, y, z, FluidRegistry.WATER)) {
-            LiquidLoggedAPI.setFluid(world, x, y, z, FluidRegistry.WATER);
-        }
+    public void finishPlacement(final World world, final BlockSnapshot replaced) {
+        LiquidLoggedAPI.finishPlacement(world, replaced);
+    }
+
+    @Override
+    public boolean hasWater(final World world, final int x, final int y, final int z) {
+        return LiquidLoggedAPI.getFluid(world, x, y, z) == FluidRegistry.WATER;
     }
 
     @Override

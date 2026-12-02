@@ -51,6 +51,7 @@ import appeng.helpers.Reflected;
 import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
 import appeng.integration.abstraction.IFMP;
+import appeng.integration.abstraction.ILiquidLogged;
 import appeng.parts.ICableBusContainer;
 import appeng.parts.NullCableBusContainer;
 import appeng.tile.AEBaseTile;
@@ -176,6 +177,13 @@ public class BlockCableBus extends AEBaseTileBlock implements IRedNetConnection 
     @Override
     public boolean removedByPlayer(final World world, final EntityPlayer player, final int x, final int y,
             final int z) {
+        if (world.isRemote) {
+            final ILiquidLogged liquidLogged = IntegrationRegistry.INSTANCE
+                    .getInstanceIfEnabled(IntegrationType.LiquidLogged);
+            if (liquidLogged != null && liquidLogged.hasWater(world, x, y, z)) {
+                return false;
+            }
+        }
         if (player.capabilities.isCreativeMode) {
             final AEBaseTile tile = this.getTileEntity(world, x, y, z);
             if (tile != null) {
