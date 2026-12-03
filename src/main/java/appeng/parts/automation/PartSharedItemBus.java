@@ -22,6 +22,7 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.RedstoneMode;
 import appeng.api.config.Settings;
 import appeng.api.config.Upgrades;
@@ -60,6 +61,7 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
     private boolean lastRedstone = false;
     private boolean pendingStateUpdate = false;
     protected String oreFilterString = "";
+    protected OreFilterMode oreFilterMode = OreFilterMode.SIMPLE;
     protected Predicate<IAEItemStack> filterPredicate = null;
     protected final BaseActionSource mySrc;
 
@@ -81,6 +83,7 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
     public void upgradesChanged() {
         if (getInstalledUpgrades(Upgrades.ORE_FILTER) == 0) {
             oreFilterString = "";
+            oreFilterMode = OreFilterMode.SIMPLE;
             filterPredicate = null;
         }
         this.updateState();
@@ -91,6 +94,7 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
         super.readFromNBT(extra);
         this.config.readFromNBT(extra, "config");
         this.oreFilterString = extra.getString("filter");
+        this.oreFilterMode = OreFilterMode.resolve(extra.getString("filterMode"), this.oreFilterString);
     }
 
     @Override
@@ -98,6 +102,7 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
         super.writeToNBT(extra);
         this.config.writeToNBT(extra, "config");
         extra.setString("filter", this.oreFilterString);
+        extra.setString("filterMode", this.oreFilterMode.name());
     }
 
     @Override
@@ -210,6 +215,17 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
     @Override
     public void setFilter(String filter) {
         oreFilterString = filter;
+        filterPredicate = null;
+    }
+
+    @Override
+    public OreFilterMode getFilterMode() {
+        return oreFilterMode;
+    }
+
+    @Override
+    public void setFilterMode(OreFilterMode mode) {
+        oreFilterMode = mode;
         filterPredicate = null;
     }
 

@@ -2,6 +2,7 @@ package appeng.container.implementations;
 
 import net.minecraft.entity.player.InventoryPlayer;
 
+import appeng.api.config.OreFilterMode;
 import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.container.ContainerSubGui;
 import appeng.container.guisync.GuiSync;
@@ -20,6 +21,9 @@ public class ContainerOreFilter extends ContainerSubGui {
     @GuiSync(2)
     public String filter = "";
 
+    @GuiSync(3)
+    public OreFilterMode filterMode = OreFilterMode.SIMPLE;
+
     public ContainerOreFilter(final InventoryPlayer ip, final IOreFilterable te) {
         super(ip, te);
         this.filterHost = te;
@@ -36,9 +40,17 @@ public class ContainerOreFilter extends ContainerSubGui {
         this.filter = newValue;
     }
 
+    public void setFilterMode(final OreFilterMode newValue) {
+        this.filterHost.setFilterMode(newValue);
+        this.filterMode = newValue;
+    }
+
     @Override
     public void detectAndSendChanges() {
-        if (Platform.isServer()) this.filter = this.filterHost.getFilter();
+        if (Platform.isServer()) {
+            this.filter = this.filterHost.getFilter();
+            this.filterMode = this.filterHost.getFilterMode();
+        }
         super.detectAndSendChanges();
     }
 

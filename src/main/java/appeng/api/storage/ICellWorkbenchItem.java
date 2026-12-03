@@ -20,7 +20,10 @@ import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.storage.data.IAEStackType;
 import appeng.items.contents.CellConfigLegacy;
 import appeng.items.contents.CellConfigLegacyWrapper;
@@ -83,6 +86,23 @@ public interface ICellWorkbenchItem {
      * @param filter new ore dictionary filter
      */
     default void setOreFilter(ItemStack is, String filter) {}
+
+    /**
+     * @param is cell item
+     * @return how the ore dictionary filter text is interpreted. A filter saved before modes existed is
+     *         {@link OreFilterMode#MIXED}.
+     */
+    default OreFilterMode getOreFilterMode(ItemStack is) {
+        return OreFilterMode.resolve(ItemStackNBT.getString(is, "OreFilterMode"), getOreFilter(is));
+    }
+
+    /**
+     * @param is   cell item
+     * @param mode new ore dictionary filter mode
+     */
+    default void setOreFilterMode(ItemStack is, OreFilterMode mode) {
+        ItemStackNBT.setString(is, "OreFilterMode", mode.name());
+    }
 
     /**
      * @return stack type for this cell. null for all types.

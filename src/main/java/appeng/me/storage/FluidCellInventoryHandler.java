@@ -6,6 +6,7 @@ import com.glodblock.github.util.Util;
 
 import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEFluidStack;
@@ -23,7 +24,7 @@ public class FluidCellInventoryHandler extends CellInventoryHandler<IAEFluidStac
     }
 
     @Override
-    protected void setOreFilteredList(String filter) {
+    protected void setOreFilteredList(String filter, OreFilterMode mode) {
         // no ore dict
     }
 

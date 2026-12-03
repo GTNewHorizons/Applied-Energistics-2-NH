@@ -21,6 +21,7 @@ import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Settings;
 import appeng.api.util.IConfigManager;
 import appeng.api.util.IConfigurableObject;
@@ -152,6 +153,12 @@ public class PacketValueConfig extends AppEngPacket {
             pc.setPriority(Integer.parseInt(this.Value), player);
         } else if (this.Name.equals("OreFilter") && c instanceof ContainerOreFilter fc) {
             fc.setFilter(this.Value);
+        } else if (this.Name.equals("OreFilterMode") && c instanceof ContainerOreFilter fc) {
+            try {
+                fc.setFilterMode(OreFilterMode.valueOf(this.Value));
+            } catch (IllegalArgumentException ignored) {
+                // not a mode this server knows, keep the current one
+            }
         } else if (this.Name.startsWith("StorageBus.") && c instanceof final ContainerStorageBus ccw) {
             if (this.Name.equals("StorageBus.Action")) {
                 switch (this.Value) {

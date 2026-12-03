@@ -29,6 +29,7 @@ import com.gtnewhorizons.horizonqa.api.annotation.GameTestHolder;
 import appeng.api.AEApi;
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Settings;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.security.ReshuffleActionSource;
@@ -443,6 +444,50 @@ public class StorageBusTests {
                 "ingotIron",
                 reloadedStorageBus.getFilter(),
                 "Reinserting the ore filter card after reload should restore its filter");
+        helper.succeed();
+    }
+
+    // A new ore filter starts in Simple mode, and the chosen mode is saved with the bus.
+    @GameTest(template = "storage_bus")
+    public static void oreFilterModeSurvivesReload(GameTestHelper helper) {
+        PartStorageBus storageBus = getStorageBus(helper);
+        installOreFilterCard(helper, storageBus);
+        helper.assertEquals(
+                OreFilterMode.SIMPLE,
+                storageBus.getFilterMode(),
+                "A storage bus without a filter should start in Simple mode");
+
+        storageBus.setFilter("(ingotIron|dustIron)");
+        helper.assertEquals(
+                OreFilterMode.SIMPLE,
+                reloadStorageBus(storageBus).getFilterMode(),
+                "Typing a filter should not change the mode across a reload");
+
+        storageBus.setFilterMode(OreFilterMode.REGEX);
+        helper.assertEquals(
+                OreFilterMode.REGEX,
+                reloadStorageBus(storageBus).getFilterMode(),
+                "Reloaded storage bus should retain its ore filter mode");
+        helper.succeed();
+    }
+
+    // Filters saved before modes existed have no mode in their data and must keep their old behaviour.
+    @GameTest(template = "storage_bus")
+    public static void oreFilterSavedWithoutModeLoadsAsMixed(GameTestHelper helper) {
+        PartStorageBus storageBus = getStorageBus(helper);
+        installOreFilterCard(helper, storageBus);
+        storageBus.setFilter("ingot*&!*Iron");
+
+        NBTTagCompound data = new NBTTagCompound();
+        storageBus.writeToNBT(data);
+        data.removeTag("filterMode");
+        PartStorageBus legacyStorageBus = new PartStorageBus(storageBus.getItemStack(PartItemStack.Network));
+        legacyStorageBus.readFromNBT(data);
+
+        helper.assertEquals(
+                OreFilterMode.MIXED,
+                legacyStorageBus.getFilterMode(),
+                "A filter saved without a mode should load in Mixed mode");
         helper.succeed();
     }
 

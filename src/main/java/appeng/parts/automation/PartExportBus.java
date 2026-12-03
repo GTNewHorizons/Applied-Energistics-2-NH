@@ -106,7 +106,7 @@ public class PartExportBus extends PartBaseExportBus<IAEItemStack> implements IC
     @Override
     protected void doOreDict(IEnergyGrid energy, IMEMonitor<IAEItemStack> gridInv) {
         if (!oreFilterString.isEmpty()) {
-            if (filterPredicate == null) filterPredicate = OreFilteredList.makeFilter(oreFilterString);
+            if (filterPredicate == null) filterPredicate = OreFilteredList.makeFilter(oreFilterString, oreFilterMode);
 
             for (IAEItemStack stack : gridInv.getStorageList()) {
                 if (stack == null || filterPredicate == null || !this.filterPredicate.test(stack)) continue;

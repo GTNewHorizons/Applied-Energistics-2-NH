@@ -4,6 +4,7 @@ import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
 import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEItemStack;
@@ -21,8 +22,8 @@ public class ItemCellInventoryHandler extends CellInventoryHandler<IAEItemStack>
     }
 
     @Override
-    protected void setOreFilteredList(String filter) {
-        this.setPartitionList(new OreFilteredList(filter));
+    protected void setOreFilteredList(String filter, OreFilterMode mode) {
+        this.setPartitionList(new OreFilteredList(filter, mode));
     }
 
     @Override

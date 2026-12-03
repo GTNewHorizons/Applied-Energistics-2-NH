@@ -1,7 +1,10 @@
 package appeng.client.gui.implementations;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
 
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.oredict.OreDictionary;
@@ -9,7 +12,10 @@ import net.minecraftforge.oredict.OreDictionary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import appeng.api.config.OreFilterMode;
+import appeng.api.config.Settings;
 import appeng.client.gui.GuiSub;
+import appeng.client.gui.widgets.GuiImgButton;
 import appeng.client.gui.widgets.IDropToFillTextField;
 import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.container.implementations.ContainerOreFilter;
@@ -21,11 +27,18 @@ import appeng.core.sync.packets.PacketSwitchGuis;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.IOreFilterable;
 import appeng.integration.modules.NEI;
+import appeng.util.Platform;
+import appeng.util.prioitylist.OreFilteredList;
 import appeng.util.prioitylist.OreFilteredList.OreFilterTextFormatter;
 
 public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     private MEGuiTextField textField;
+    private GuiImgButton modeButton;
+
+    private String checkedText;
+    private OreFilterMode checkedMode;
+    private List<String> errorLines = Collections.emptyList();
 
     private boolean useNEIFilter = false;
     private long lastclicktime;
@@ -50,7 +63,32 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         };
 
         if (NEI.searchField.existsSearchField()) {
-            this.textField.setFormatter(new OreFilterTextFormatter());
+            this.textField.setFormatter(new OreFilterTextFormatter(this::getFilterMode));
+        }
+    }
+
+    public OreFilterMode getFilterMode() {
+        return ((ContainerOreFilter) this.inventorySlots).filterMode;
+    }
+
+    @Override
+    protected void actionPerformed(final GuiButton btn) {
+        super.actionPerformed(btn);
+
+        if (btn == this.modeButton) {
+            final OreFilterMode mode = Platform
+                    .rotateEnum(getFilterMode(), Mouse.isButtonDown(1), Settings.ORE_FILTER_MODE.getPossibleValues());
+            ((ContainerOreFilter) this.inventorySlots).setFilterMode(mode);
+
+            try {
+                NetworkHandler.instance.sendToServer(new PacketValueConfig("OreFilterMode", mode.name()));
+            } catch (IOException e) {
+                AELog.debug(e);
+            }
+
+            if (this.useNEIFilter) {
+                NEI.searchField.updateFilter();
+            }
         }
     }
 
@@ -61,6 +99,13 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         this.textField.x = this.guiLeft + 12;
         this.textField.y = this.guiTop + 35;
         this.textField.setFocused(true);
+
+        this.modeButton = new GuiImgButton(
+                this.guiLeft - 18,
+                this.guiTop + 8,
+                Settings.ORE_FILTER_MODE,
+                getFilterMode());
+        this.buttonList.add(this.modeButton);
 
         ((ContainerOreFilter) this.inventorySlots).setTextField(this.textField);
     }
@@ -85,6 +130,8 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     @Override
     public void drawFG(int offsetX, int offsetY, int mouseX, int mouseY) {
+        this.modeButton.set(getFilterMode());
+
         this.fontRendererObj
                 .drawString(GuiText.OreFilterLabel.getLocal(), 12, 8, ColorUtils.guiTextColorGray.getColor());
 
@@ -95,12 +142,40 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
                 : ColorUtils.guiTextColorGray.getColor();
         this.fontRendererObj
                 .drawString(counterText, xSize - fontRendererObj.getStringWidth(counterText) - 13, 25, counterColor);
+
+        int errorY = 49;
+        for (String line : getErrorLines()) {
+            this.fontRendererObj.drawString(line, 12, errorY, ColorUtils.oreFilterTextLengthFull.getColor());
+            errorY += 10;
+        }
+    }
+
+    /** The syntax error wrapped to the width of the text box. Checked again only when the text or the mode changed. */
+    @SuppressWarnings("unchecked")
+    private List<String> getErrorLines() {
+        final String text = this.textField.getText();
+        final OreFilterMode mode = getFilterMode();
+        if (!text.equals(this.checkedText) || mode != this.checkedMode) {
+            this.checkedText = text;
+            this.checkedMode = mode;
+            final String error = OreFilteredList.getSyntaxError(text, mode);
+            this.errorLines = error == null ? Collections.emptyList()
+                    : this.fontRendererObj.listFormattedStringToWidth(error, this.textField.w);
+        }
+        return this.errorLines;
     }
 
     @Override
     public void drawBG(int offsetX, int offsetY, int mouseX, int mouseY) {
         this.bindTexture("guis/renamer.png");
-        this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, this.ySize);
+        // The panel is 61 rows: 57 down to below the error line, then a 4 row bottom edge. Each further error line
+        // repeats the 10 plain rows above that edge.
+        final int extraHeight = 10 * Math.max(0, getErrorLines().size() - 1);
+        this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, 57);
+        for (int y = 0; y < extraHeight; y += 10) {
+            this.drawTexturedModalRect(offsetX, offsetY + 57 + y, 0, 47, this.xSize, 10);
+        }
+        this.drawTexturedModalRect(offsetX, offsetY + 57 + extraHeight, 0, 57, this.xSize, 4);
         this.textField.drawTextBox();
 
         if (this.useNEIFilter) {

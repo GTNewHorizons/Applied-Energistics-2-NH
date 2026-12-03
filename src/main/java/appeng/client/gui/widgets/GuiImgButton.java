@@ -43,6 +43,7 @@ import appeng.api.config.ItemSubstitution;
 import appeng.api.config.LevelType;
 import appeng.api.config.LockCraftingMode;
 import appeng.api.config.OperationMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.PatternBeSubstitution;
 import appeng.api.config.PatternSlotConfig;
 import appeng.api.config.PowerUnits;
@@ -663,6 +664,24 @@ public class GuiImgButton extends GuiButton implements ITooltip {
                     ActionItems.ORE_FILTER,
                     ButtonToolTips.OreFilter,
                     ButtonToolTips.OreFilterHint);
+            this.registerApp(
+                    16 * 12 + 9,
+                    Settings.ORE_FILTER_MODE,
+                    OreFilterMode.SIMPLE,
+                    ButtonToolTips.OreFilterMode,
+                    ButtonToolTips.OreFilterModeSimple);
+            this.registerApp(
+                    16 * 12 + 10,
+                    Settings.ORE_FILTER_MODE,
+                    OreFilterMode.REGEX,
+                    ButtonToolTips.OreFilterMode,
+                    ButtonToolTips.OreFilterModeRegex);
+            this.registerApp(
+                    16 * 12 + 11,
+                    Settings.ORE_FILTER_MODE,
+                    OreFilterMode.MIXED,
+                    ButtonToolTips.OreFilterMode,
+                    ButtonToolTips.OreFilterModeMixed);
             this.registerApp(
                     71,
                     Settings.ACTIONS,

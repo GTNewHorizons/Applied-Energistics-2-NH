@@ -7,6 +7,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import org.jspecify.annotations.Nullable;
 
 import appeng.api.config.CopyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Settings;
 import appeng.api.config.Upgrades;
 import appeng.api.implementations.items.IStorageCell;
@@ -202,7 +203,24 @@ public class CellWorkbenchState {
     public void setFilter(String filter) {
         ItemStack stack = this.cell.getStackInSlot(0);
         if (stack != null && stack.getItem() instanceof ICellWorkbenchItem cellWorkbenchItem) {
+            // A cell without a saved mode derives it from having filter text, so pin it down before the text changes.
+            final OreFilterMode mode = cellWorkbenchItem.getOreFilterMode(stack);
             cellWorkbenchItem.setOreFilter(stack, filter);
+            cellWorkbenchItem.setOreFilterMode(stack, mode);
+        }
+    }
+
+    public OreFilterMode getFilterMode() {
+        ItemStack stack = this.cell.getStackInSlot(0);
+        return stack != null && stack.getItem() instanceof ICellWorkbenchItem cellWorkbenchItem
+                ? cellWorkbenchItem.getOreFilterMode(stack)
+                : OreFilterMode.SIMPLE;
+    }
+
+    public void setFilterMode(OreFilterMode mode) {
+        ItemStack stack = this.cell.getStackInSlot(0);
+        if (stack != null && stack.getItem() instanceof ICellWorkbenchItem cellWorkbenchItem) {
+            cellWorkbenchItem.setOreFilterMode(stack, mode);
         }
     }
 

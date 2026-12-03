@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 import org.jspecify.annotations.Nullable;
 
 import appeng.api.AEApi;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Upgrades;
 import appeng.api.implementations.tiles.ICellWorkbench;
 import appeng.api.storage.ICellWorkbenchItem;
@@ -100,6 +101,17 @@ public class TileCellWorkbench extends AEBaseTile implements ICellWorkbench, IPr
     @Override
     public void setFilter(String filter) {
         this.state.setFilter(filter);
+        this.saveChanges();
+    }
+
+    @Override
+    public OreFilterMode getFilterMode() {
+        return this.state.getFilterMode();
+    }
+
+    @Override
+    public void setFilterMode(OreFilterMode mode) {
+        this.state.setFilterMode(mode);
         this.saveChanges();
     }
 

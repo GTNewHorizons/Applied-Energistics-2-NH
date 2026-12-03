@@ -10,6 +10,7 @@ import org.jspecify.annotations.NonNull;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.FuzzyMode;
+import appeng.api.config.OreFilterMode;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.storage.ICellInventory;
 import appeng.api.storage.IMEInventoryHandler;
@@ -177,5 +178,10 @@ public class VoidCellInventory<StackType extends IAEStack<StackType>> implements
     @Override
     public String getOreFilter() {
         return this.cellType.getOreFilter(this.cellItem);
+    }
+
+    @Override
+    public OreFilterMode getOreFilterMode() {
+        return this.cellType.getOreFilterMode(this.cellItem);
     }
 }

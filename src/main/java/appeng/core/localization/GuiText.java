@@ -265,6 +265,12 @@ public enum GuiText implements Localization {
 
     // oredictionary filter GUI label
     OreFilterLabel,
+    OreFilterMissingBracket,
+    OreFilterUnexpectedBracket,
+    OreFilterMissingOperator,
+    OreFilterMissingName,
+    OreFilterInvalidRegex,
+    OreFilterInvalidRegexAt,
 
     PriorityCard,
     PriorityCardTooltip,

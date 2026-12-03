@@ -40,6 +40,7 @@ import appeng.api.config.AccessRestriction;
 import appeng.api.config.ExtractionMode;
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.IncludeExclude;
+import appeng.api.config.OreFilterMode;
 import appeng.api.config.Settings;
 import appeng.api.config.StorageFilter;
 import appeng.api.config.Upgrades;
@@ -102,6 +103,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 public class PartStorageBus extends PartUpgradeable implements IStorageBus {
 
     private static final String NBT_FILTER = "filter";
+    private static final String NBT_FILTER_MODE = "filterMode";
 
     private final BaseActionSource mySrc;
     private final IAEStackInventory config = new IAEStackInventory(this, 63) {
@@ -131,6 +133,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
     private byte resetCacheLogic = 0;
     private boolean pendingDelayedCacheReset = false;
     private String oreFilterString = "";
+    private OreFilterMode oreFilterMode = OreFilterMode.SIMPLE;
     private String previousOreFilterString = "";
 
     /**
@@ -158,6 +161,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
             }
             if (tag.hasKey(NBT_FILTER)) {
                 previousOreFilterString = tag.getString(NBT_FILTER);
+                oreFilterMode = OreFilterMode.resolve(tag.getString(NBT_FILTER_MODE), previousOreFilterString);
             }
             if (tag.hasKey("filterCache")) {
                 NBTTagCompound tagCompound = tag.getCompoundTag("filterCache");
@@ -184,7 +188,10 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
 
             if (!this.config.isEmpty()) this.config.writeToNBT(tag, "config");
             if (this.priority != 0) tag.setInteger("priority", this.priority);
-            if (!this.oreFilterString.isEmpty()) tag.setString(NBT_FILTER, this.oreFilterString);
+            if (!this.oreFilterString.isEmpty()) {
+                tag.setString(NBT_FILTER, this.oreFilterString);
+                tag.setString(NBT_FILTER_MODE, this.oreFilterMode.name());
+            }
 
             final NBTTagCompound tagCompound = new NBTTagCompound();
             writeFilterCache(tagCompound);
@@ -303,6 +310,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
         this.config.readFromNBT(data, "config");
         this.priority = data.getInteger("priority");
         this.oreFilterString = data.getString(NBT_FILTER);
+        this.oreFilterMode = OreFilterMode.resolve(data.getString(NBT_FILTER_MODE), this.oreFilterString);
         final NBTTagCompound filterCacheTag = data.getCompoundTag("filterCache");
         if (data.hasKey("customName")) this.setCustomName(data.getString("customName"));
         readFilterCache(filterCacheTag);
@@ -314,6 +322,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
         this.config.writeToNBT(data, "config");
         data.setInteger("priority", this.priority);
         data.setString(NBT_FILTER, this.oreFilterString);
+        data.setString(NBT_FILTER_MODE, this.oreFilterMode.name());
         final NBTTagCompound tagCompound = new NBTTagCompound();
         if (this.hasCustomName()) data.setString("customName", this.getCustomName());
         writeFilterCache(tagCompound);
@@ -763,7 +772,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
                             this.handler.setExtractPartitionList(partitionList);
                         }
                     } else {
-                        OreFilteredList partitionList = new OreFilteredList(oreFilterString);
+                        OreFilteredList partitionList = new OreFilteredList(oreFilterString, oreFilterMode);
                         this.handler.setPartitionList(partitionList);
                         this.handler.setExtractPartitionList(partitionList);
                     }
@@ -862,6 +871,17 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
     public void setFilter(String filter) {
         oreFilterString = filter;
         previousOreFilterString = filter;
+        resetCache(true);
+    }
+
+    @Override
+    public OreFilterMode getFilterMode() {
+        return oreFilterMode;
+    }
+
+    @Override
+    public void setFilterMode(OreFilterMode mode) {
+        oreFilterMode = mode;
         resetCache(true);
     }
 

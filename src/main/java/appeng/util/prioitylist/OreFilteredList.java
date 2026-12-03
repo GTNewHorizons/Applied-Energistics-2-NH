@@ -5,9 +5,12 @@ import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -16,8 +19,10 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import org.apache.commons.lang3.StringUtils;
 
+import appeng.api.config.OreFilterMode;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.core.AELog;
+import appeng.core.localization.GuiText;
 import codechicken.nei.FormattedTextField.TextFormatter;
 import cpw.mods.fml.common.Optional;
 
@@ -28,9 +33,38 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
     @Optional.Interface(modid = "NotEnoughItems", iface = "codechicken.nei.FormattedTextField.TextFormatter")
     public static class OreFilterTextFormatter implements TextFormatter {
 
-        public String format(String text) {
+        private final Supplier<OreFilterMode> mode;
 
-            if (notAWildcard(text)) {
+        /**
+         * Mixed mode colouring, for callers that have no mode setting.
+         */
+        public OreFilterTextFormatter() {
+            this(() -> OreFilterMode.MIXED);
+        }
+
+        public OreFilterTextFormatter(Supplier<OreFilterMode> mode) {
+            this.mode = mode;
+        }
+
+        public String format(String text) {
+            final OreFilterMode mode = this.mode.get();
+
+            if (mode == OreFilterMode.SIMPLE) {
+                final StringBuilder formattedText = new StringBuilder();
+                for (int i = 0; i < text.length(); i++) {
+                    final char c = text.charAt(i);
+                    final EnumChatFormatting color = switch (c) {
+                        case '!' -> EnumChatFormatting.RED;
+                        case '*' -> EnumChatFormatting.AQUA;
+                        case '&', '|' -> EnumChatFormatting.GRAY;
+                        case '(', ')' -> EnumChatFormatting.GOLD;
+                        default -> null;
+                    };
+                    if (color == null) formattedText.append(c);
+                    else formattedText.append(color).append(c).append(EnumChatFormatting.RESET);
+                }
+                return formattedText.toString();
+            } else if (mode == OreFilterMode.REGEX || notAWildcard(text)) {
                 return text.replaceAll(
                         "([" + Pattern.quote("^$+()[].*?|:{}\\") + "])",
                         EnumChatFormatting.AQUA + "$1" + EnumChatFormatting.RESET);
@@ -89,8 +123,15 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
 
     private final Predicate<IAEItemStack> filterPredicate;
 
+    /**
+     * Mixed mode filter, for callers that have no mode setting.
+     */
     public OreFilteredList(String filter) {
-        filterPredicate = makeFilter(filter.trim());
+        this(filter, OreFilterMode.MIXED);
+    }
+
+    public OreFilteredList(String filter, OreFilterMode mode) {
+        filterPredicate = makeFilter(filter.trim(), mode);
     }
 
     @Override
@@ -108,27 +149,169 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         return null;
     }
 
+    /**
+     * Mixed mode filter, for callers that have no mode setting.
+     */
     public static Predicate<IAEItemStack> makeFilter(String f) {
+        return makeFilter(f, OreFilterMode.MIXED);
+    }
+
+    public static Predicate<IAEItemStack> makeFilter(String f, OreFilterMode mode) {
         try {
-            Predicate<ItemStack> matcher = makeMatcher(f);
+            final Predicate<String[]> matcher = makeNameMatcher(f, mode);
             if (matcher == null) return null;
-            return new OreListMatcher(matcher);
+            return new OreListMatcher((is) -> is != null && matcher.test(oreNames(is)));
         } catch (Exception ex) {
             AELog.debug(ex);
             return null;
         }
     }
 
-    private static Predicate<ItemStack> makeMatcher(String f) {
-        Predicate<ItemStack> matcher = null;
-        if (notAWildcard(f)) {
+    /**
+     * @return null if the filter is valid or empty, otherwise the reason it is not, for showing to the player
+     */
+    public static String getSyntaxError(String f, OreFilterMode mode) {
+        try {
+            makeNameMatcher(f, mode);
+            return null;
+        } catch (SimpleSyntaxException e) {
+            return e.reason.getLocal(e.position);
+        } catch (PatternSyntaxException e) {
+            // The index only means something to the player if the text they typed is the regex itself.
+            final boolean textIsRegex = mode == OreFilterMode.REGEX || mode == OreFilterMode.MIXED && notAWildcard(f);
+            return textIsRegex && e.getIndex() >= 0
+                    ? GuiText.OreFilterInvalidRegexAt.getLocal(e.getIndex() + 1, e.getDescription())
+                    : GuiText.OreFilterInvalidRegex.getLocal(e.getDescription());
+        } catch (RuntimeException e) {
+            return GuiText.OreFilterInvalidRegex.getLocal(String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** Why a Simple mode filter does not parse. */
+    static class SimpleSyntaxException extends IllegalArgumentException {
+
+        final GuiText reason;
+        /** Counted from 1. */
+        final int position;
+
+        SimpleSyntaxException(GuiText reason, int index) {
+            super(reason + " at position " + (index + 1));
+            this.reason = reason;
+            this.position = index + 1;
+        }
+    }
+
+    private static String[] oreNames(ItemStack is) {
+        return IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).toArray(String[]::new);
+    }
+
+    /**
+     * @return a test over all ore names of one item, or null if the filter is empty
+     * @throws RuntimeException if the filter is not valid in the given mode
+     */
+    static Predicate<String[]> makeNameMatcher(String f, OreFilterMode mode) {
+        if (f.isEmpty()) return null;
+        if (mode == OreFilterMode.REGEX || mode == OreFilterMode.MIXED && notAWildcard(f)) {
             final Predicate<String> test = Pattern.compile(f).asPredicate();
-            matcher = (is) -> is != null
-                    && IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).anyMatch(test);
-        } else if (!f.isEmpty()) {
-            matcher = makeBooleanMatcher(f, OreFilteredList::filterToItemStackPredicate);
+            return (names) -> Stream.of(names).anyMatch(test);
+        }
+        if (mode == OreFilterMode.MIXED) {
+            return makeBooleanMatcher(f, OreFilteredList::filterToNamesPredicate);
+        }
+        return makeSimpleMatcher(f);
+    }
+
+    /**
+     * Simple mode: {@code or := and ('|' and)*}, {@code and := unary ('&' unary)*},
+     * {@code unary := '!' unary | '(' or ')' | name}. A name is any other text, with {@code *} as wildcard.
+     *
+     * @return null if the text is blank
+     */
+    private static Predicate<String[]> makeSimpleMatcher(String f) {
+        if (f.trim().isEmpty()) return null;
+        final int[] pos = { 0 };
+        final Predicate<String[]> matcher = simpleOr(f, pos);
+        if (pos[0] < f.length()) {
+            // simpleOr only stops early at something that cannot continue an expression
+            throw new SimpleSyntaxException(
+                    f.charAt(pos[0]) == ')' ? GuiText.OreFilterUnexpectedBracket : GuiText.OreFilterMissingOperator,
+                    pos[0]);
         }
         return matcher;
+    }
+
+    private static Predicate<String[]> simpleOr(String f, int[] pos) {
+        Predicate<String[]> matcher = simpleAnd(f, pos);
+        while (pos[0] < f.length() && f.charAt(pos[0]) == '|') {
+            pos[0]++;
+            matcher = matcher.or(simpleAnd(f, pos));
+        }
+        return matcher;
+    }
+
+    private static Predicate<String[]> simpleAnd(String f, int[] pos) {
+        Predicate<String[]> matcher = simpleUnary(f, pos);
+        while (pos[0] < f.length() && f.charAt(pos[0]) == '&') {
+            pos[0]++;
+            matcher = matcher.and(simpleUnary(f, pos));
+        }
+        return matcher;
+    }
+
+    private static Predicate<String[]> simpleUnary(String f, int[] pos) {
+        skipSpaces(f, pos);
+        final char c = pos[0] < f.length() ? f.charAt(pos[0]) : 0;
+        if (c == '!') {
+            pos[0]++;
+            return simpleUnary(f, pos).negate();
+        }
+        if (c == '(') {
+            final int open = pos[0]++;
+            final Predicate<String[]> matcher = simpleOr(f, pos);
+            if (pos[0] >= f.length()) {
+                throw new SimpleSyntaxException(GuiText.OreFilterMissingBracket, open);
+            }
+            if (f.charAt(pos[0]) != ')') {
+                throw new SimpleSyntaxException(GuiText.OreFilterMissingOperator, pos[0]);
+            }
+            pos[0]++;
+            skipSpaces(f, pos);
+            return matcher;
+        }
+        final int start = pos[0];
+        while (pos[0] < f.length() && "!&|()".indexOf(f.charAt(pos[0])) < 0) pos[0]++;
+        final String name = f.substring(start, pos[0]).trim();
+        if (name.isEmpty()) {
+            throw new SimpleSyntaxException(GuiText.OreFilterMissingName, start);
+        }
+        final Predicate<String> test = simpleNameToPredicate(name);
+        return (names) -> Stream.of(names).anyMatch(test);
+    }
+
+    /**
+     * Uses the same plain string tests as Mixed mode for a name without stars, with one star at the start or end, or
+     * with one at each end. Any other placement of stars needs a regex, but unlike in Mixed mode the text between the
+     * stars is quoted, so it stays literal.
+     */
+    private static Predicate<String> simpleNameToPredicate(String name) {
+        final int numStars = StringUtils.countMatches(name, "*");
+        final boolean plain = numStars == name.length() || numStars == 0
+                || numStars == 1 && (name.startsWith("*") || name.endsWith("*"))
+                || numStars == 2 && name.startsWith("*") && name.endsWith("*");
+        if (plain) return filterToPredicate(name);
+
+        final StringBuilder regex = new StringBuilder();
+        for (String literal : StringUtils.splitPreserveAllTokens(name, '*')) {
+            if (!literal.isEmpty()) regex.append(Pattern.quote(literal));
+            regex.append(".*");
+        }
+        regex.setLength(regex.length() - 2);
+        final Pattern pattern = Pattern.compile(regex.toString());
+        return (str) -> pattern.matcher(str).matches();
+    }
+
+    private static void skipSpaces(String f, int[] pos) {
+        while (pos[0] < f.length() && Character.isWhitespace(f.charAt(pos[0]))) pos[0]++;
     }
 
     static <T> Predicate<T> makeBooleanMatcher(String f, Function<String, Predicate<T>> predicateFactory) {
@@ -214,10 +397,9 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         }
     }
 
-    private static Predicate<ItemStack> filterToItemStackPredicate(String filter) {
+    private static Predicate<String[]> filterToNamesPredicate(String filter) {
         final Predicate<String> test = filterToPredicate(filter);
-        return (is) -> is != null
-                && IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).anyMatch(test);
+        return (names) -> Stream.of(names).anyMatch(test);
     }
 
     private static Predicate<String> filterToPredicate(String filter) {
