@@ -155,16 +155,18 @@ public class GuiScrollbar implements IScrollSource {
     }
 
     public void click(final int x, final int y) {
-        isLatestClickOnScrollbar = this.getRange() > 0 && this.height > THUMB_HEIGHT && this.contains(x, y);
-        if (!isLatestClickOnScrollbar) {
+        isLatestClickOnScrollbar = false;
+        if (this.getRange() <= 0 || this.height <= 0 || !this.contains(x, y)) {
             return;
         }
         final int thumbTop = getThumbTop();
-        if (y < thumbTop || y >= thumbTop + THUMB_HEIGHT) {
+        if (this.height > THUMB_HEIGHT && y >= thumbTop && y < thumbTop + THUMB_HEIGHT) {
+            grabOffset = y - thumbTop;
+            isLatestClickOnScrollbar = true;
+        } else {
             setCurrentScroll(
                     this.minScroll + (int) Math.round((y - this.displayY) * (double) getRange() / this.height));
         }
-        grabOffset = y - getThumbTop();
     }
 
     public void clickMove(final int y) {

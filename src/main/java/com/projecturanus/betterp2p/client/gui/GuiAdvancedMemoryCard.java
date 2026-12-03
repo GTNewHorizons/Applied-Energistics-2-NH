@@ -339,7 +339,7 @@ public class GuiAdvancedMemoryCard extends GuiScreen {
     }
 
     public void bindTexture(String modid, String location) {
-        bindTexture(new ResourceLocation(modid, location));
+        bindTexture(new ResourceLocation(modid, "textures/" + location));
     }
 
     public void bindTexture(ResourceLocation loc) {
