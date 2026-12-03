@@ -659,9 +659,7 @@ public class GuiPatternTargetPanel {
         for (int i = 0; i < Math.min(CONFLICT_ROWS, count); i++) {
             final PatternTargetList.Conflict conflict = this.list.conflicts.get(i);
             final int cardY = this.conflictCardY(i);
-            GL11.glColor4f(1.0F, 0.85F, 0.75F, 1.0F);
-            this.drawNineSlice(LIST_TEXTURE, cardX, cardY, cardWidth, CONFLICT_CARD_HEIGHT, 100, 0, 67, 23, 1);
-            ScreenColor.resetGuiColor();
+            this.drawSlotCard(cardX, cardY, cardWidth, CONFLICT_CARD_HEIGHT, GuiCraftingCPUTable.SLOT_ROW_CONFLICT);
             Gui.drawRect(
                     cardX + 1,
                     cardY + 1,
@@ -713,14 +711,34 @@ public class GuiPatternTargetPanel {
         return this.textWidth(font, GuiText.PatternTargetsExtract.getLocal()) + 8;
     }
 
-    // Raised card from the CPU table texture; hovered cards get AE2's light blue tint.
+    // Raised card from the CPU table texture; hovered cards use the CPU table's hover row.
     private void drawCard(int cardX, int cardY, int cardWidth, int cardHeight, boolean hover) {
-        if (hover) {
-            GL11.glColor4f(0.65F, 0.9F, 1.0F, 1.0F);
-        } else {
+        this.drawSlotCard(
+                cardX,
+                cardY,
+                cardWidth,
+                cardHeight,
+                hover ? GuiCraftingCPUTable.SLOT_ROW_HOVER : GuiCraftingCPUTable.SLOT_ROW_NORMAL);
+    }
+
+    // Stretches one row of the CPU slot texture to the card size.
+    private void drawSlotCard(int cardX, int cardY, int cardWidth, int cardHeight, int slotRow) {
+        if (slotRow == GuiCraftingCPUTable.SLOT_ROW_NORMAL) {
             ScreenColor.setGuiColor();
+        } else {
+            ScreenColor.resetGuiColor();
         }
-        this.drawNineSlice(LIST_TEXTURE, cardX, cardY, cardWidth, cardHeight, 100, 0, 67, 23, 1);
+        this.drawNineSlice(
+                LIST_TEXTURE,
+                cardX,
+                cardY,
+                cardWidth,
+                cardHeight,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_XOFF,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_YOFF + slotRow * GuiCraftingCPUTable.CPU_TABLE_SLOT_HEIGHT,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_WIDTH,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_HEIGHT,
+                1);
         ScreenColor.resetGuiColor();
     }
 
