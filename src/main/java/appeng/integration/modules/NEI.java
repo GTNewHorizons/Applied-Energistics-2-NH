@@ -27,6 +27,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.input.Keyboard;
 
+import com.glodblock.github.loader.ItemAndBlockHolder;
+
 import appeng.client.gui.IGuiTooltipHandler;
 import appeng.client.gui.implementations.GuiCraftConfirm;
 import appeng.client.gui.implementations.GuiCraftingCPU;
@@ -203,7 +205,9 @@ public class NEI implements INEI, IContainerTooltipHandler, IIntegrationModule, 
     }
 
     @Override
-    public void postInit() {}
+    public void postInit() {
+        API.setAliases(ItemAndBlockHolder.SUPER_STOCK_RERPLENISHER.stack(), "ae2fc.alias.ssr");
+    }
 
     @Override
     public void drawSlot(final Slot s) {
