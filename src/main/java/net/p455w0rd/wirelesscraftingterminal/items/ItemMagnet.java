@@ -33,6 +33,7 @@ import org.lwjgl.input.Keyboard;
 import com.google.common.base.Splitter;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 
+import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.implementations.guiobjects.IPortableCell;
 import appeng.api.networking.IGrid;
@@ -40,10 +41,9 @@ import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.ISecurityGrid;
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEItemStack;
-import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -59,8 +59,7 @@ public class ItemMagnet extends Item {
     public WTCGuiObject obj;
     public IPortableCell civ;
     public IEnergySource powerSrc;
-    public IMEMonitor<IAEItemStack> monitor;
-    public IMEInventoryHandler<IAEItemStack> cellInv;
+    public MEStorage storage;
     public BaseActionSource mySrc;
     private ItemStack thisItemStack;
     private int pickupTimer = 0;
@@ -456,8 +455,9 @@ public class ItemMagnet extends Item {
 
     public boolean doInject(IAEItemStack ais, int stackSize, EntityPlayer player, EntityItem itemToGet,
             ItemStack itemStackToGet, World world) {
-        ais = Platform.poweredInsert(powerSrc, cellInv, ais, mySrc);
-        if (ais != null) {
+        final long inserted = StorageHelper
+                .poweredInsert(powerSrc, storage, ais.getKey(), ais.getStackSize(), mySrc, Actionable.MODULATE);
+        if (inserted <= 0 || inserted < ais.getStackSize()) {
             player.onItemPickup(itemToGet, stackSize);
             player.inventory.addItemStackToInventory(itemStackToGet);
             world.playSoundAtEntity(

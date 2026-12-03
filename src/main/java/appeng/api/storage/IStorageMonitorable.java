@@ -23,6 +23,7 @@ import appeng.api.implementations.tiles.ITileStorageMonitorable;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStackType;
+import appeng.me.storage.LegacyInventoryStorage;
 
 /**
  * represents the internal behavior of a {@link ITileStorageMonitorable} use it to get this value for a tile, or part.
@@ -30,6 +31,10 @@ import appeng.api.storage.data.IAEStackType;
  * never check a tile for this, always go though ITileStorageMonitorable if you wish to use this interface.
  */
 public interface IStorageMonitorable {
+
+    default MEStorage getInventory() {
+        return new LegacyInventoryStorage(this::getMEMonitor);
+    }
 
     /**
      * Access the item inventory for the monitorable storage.

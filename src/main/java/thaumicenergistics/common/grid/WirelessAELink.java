@@ -1,7 +1,5 @@
 package thaumicenergistics.common.grid;
 
-import static thaumicenergistics.common.storage.AEEssentiaStackType.ESSENTIA_STACK_TYPE;
-
 import java.util.ArrayList;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -23,13 +21,13 @@ import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IStorageMonitorable;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.util.DimensionalCoord;
 import appeng.me.GridException;
 import appeng.tile.misc.TileSecurity;
 import appeng.tile.networking.TileWireless;
-import thaumicenergistics.common.storage.AEEssentiaStack;
 
 /**
  * Provides wireless access to a ME network.
@@ -363,15 +361,15 @@ public abstract class WirelessAELink implements IStorageMonitorable {
         return null;
     }
 
-    public IMEMonitor<AEEssentiaStack> getEssentiaMonitor() {
+    @Override
+    public @Nullable MEStorage getInventory() {
         if ((this.accessPoint == null) || !this.isConnected()) {
             return null;
         }
 
         try {
-            // Get the network essentia monitor
             IStorageGrid storageGrid = this.accessPoint.getGrid().getCache(IStorageGrid.class);
-            return (IMEMonitor<AEEssentiaStack>) storageGrid.getMEMonitor(ESSENTIA_STACK_TYPE);
+            return storageGrid.getInventory();
         } catch (Exception e) {
             return null;
         }

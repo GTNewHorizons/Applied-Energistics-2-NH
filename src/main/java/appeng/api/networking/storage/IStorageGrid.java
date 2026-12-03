@@ -16,9 +16,11 @@ package appeng.api.networking.storage;
 import appeng.api.networking.IGridCache;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.security.BaseActionSource;
+import appeng.api.storage.AmountVisitor;
 import appeng.api.storage.ICellContainer;
 import appeng.api.storage.ICellProvider;
 import appeng.api.storage.IStorageMonitorable;
+import appeng.api.storage.StorageCandidateQuery;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 
@@ -53,5 +55,11 @@ public interface IStorageGrid extends IGridCache, IStorageMonitorable {
      * remove a provider added with addCellContainer
      */
     void unregisterCellProvider(ICellProvider cc);
+
+    /**
+     * The visitor may insert into or extract from the storage while visiting. The amounts are a snapshot taken when
+     * this method is called.
+     */
+    void forEachStoredCandidate(StorageCandidateQuery query, AmountVisitor visitor);
 
 }

@@ -89,14 +89,19 @@ import appeng.api.networking.events.MENetworkCraftingPushedPattern;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
+import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.networking.storage.IStorageInterceptor;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
-import appeng.api.storage.IMEInventory;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IStorageMonitorable;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageCandidateQuery;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
@@ -126,7 +131,6 @@ import appeng.tile.misc.TileInterface;
 import appeng.util.ConfigManager;
 import appeng.util.IConfigManagerHost;
 import appeng.util.InventoryAdaptor;
-import appeng.util.IterationCounter;
 import appeng.util.Platform;
 import appeng.util.ScheduledReason;
 import appeng.util.inv.AdaptorConduitBandle;
@@ -171,7 +175,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
     public List<ICraftingPatternDetails> craftingList = null;
     public boolean sharedInventory = false;
     private List<IAEStack<?>> waitingToSend = null;
-    private IMEInventory<IAEItemStack> destination;
+    private MEStorage destination;
     private boolean isWorking = false;
     protected static final boolean EIO = Loader.isModLoaded("EnderIO");
 
@@ -553,12 +557,8 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     @Override
     public boolean canInsert(final ItemStack stack) {
-        final IAEItemStack out = this.destination
-                .injectItems(AEApi.instance().storage().createItemStack(stack), Actionable.SIMULATE, null);
-        if (out == null) {
-            return true;
-        }
-        return out.getStackSize() != stack.stackSize;
+        return this.destination
+                .insert(AEItemKey.of(stack), stack.stackSize, Actionable.SIMULATE, this.interfaceRequestSource) > 0;
     }
 
     public AppEngInternalAEInventory getConfig() {
@@ -659,29 +659,23 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         return this.sides;
     }
 
-    public IAEItemStack fuzzyPoweredExtraction(final IEnergySource energy, final IMEInventory<IAEItemStack> cell,
-            final IAEItemStack config, final BaseActionSource src, int iteration) {
-        Collection<IAEItemStack> fzlist;
-        /*
-         * This returns a NetworkInventoryHandler object. getSortedFuzzyItems has an Override definition in there.
-         */
-        if (cell instanceof NetworkMonitor<?>) {
-            fzlist = ((NetworkMonitor<IAEItemStack>) cell).getHandler().getSortedFuzzyItems(
-                    new ArrayList<>(),
-                    config,
-                    ((FuzzyMode) cm.getSetting(Settings.FUZZY_MODE)),
-                    iteration);
-
-        } else return null;
-
-        final Iterator<IAEItemStack> fzIterator = fzlist.iterator();
-        if (fzIterator.hasNext()) {
-            final IAEItemStack fuzzyMatch = fzIterator.next();
-            fuzzyMatch.setStackSize(config.getStackSize());
-            return Platform.poweredExtraction(energy, cell, fuzzyMatch, src);
+    @Nullable
+    private IAEItemStack fuzzyPoweredExtraction(final IEnergySource energy, final IStorageGrid grid,
+            final IAEItemStack config, final BaseActionSource src) {
+        final AEKey[] match = new AEKey[1];
+        grid.forEachStoredCandidate(
+                StorageCandidateQuery.fuzzy(config.getKey(), (FuzzyMode) cm.getSetting(Settings.FUZZY_MODE)),
+                (key, amount) -> {
+                    match[0] = key;
+                    return false;
+                });
+        if (match[0] == null) {
+            return null;
         }
 
-        return null;
+        final long extracted = StorageHelper
+                .poweredExtract(energy, grid.getInventory(), match[0], config.getStackSize(), src, Actionable.MODULATE);
+        return extracted > 0 ? (IAEItemStack) match[0].toAEStack(extracted) : null;
     }
 
     @Override
@@ -812,7 +806,8 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
         boolean changed = false;
         try {
-            this.destination = this.gridProxy.getStorage().getItemInventory();
+            final IStorageGrid grid = this.gridProxy.getStorage();
+            this.destination = grid.getInventory();
             final IEnergySource src = this.gridProxy.getEnergy();
 
             if (itemStack.getStackSize() < 0) {
@@ -828,11 +823,13 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                     throw new GridAccessException();
                 }
 
-                toStore = Platform.poweredInsert(src, this.destination, toStore, this.interfaceRequestSource);
-
-                if (toStore != null) {
-                    diff -= toStore.getStackSize();
-                }
+                diff = StorageHelper.poweredInsert(
+                        src,
+                        this.destination,
+                        toStore.getKey(),
+                        diff,
+                        this.interfaceRequestSource,
+                        Actionable.MODULATE);
 
                 if (diff != 0) {
                     // extract items!
@@ -855,16 +852,16 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
                 if (this.storage.getStackInSlot(x) == null
                         && (((fuzzycards == 1) && (x > 5)) || ((fuzzycards == 2) && (x > 2)) || (fuzzycards == 3))) {
-                    int iteration = IterationCounter.fetchNewId();
-                    acquired = fuzzyPoweredExtraction(
+                    acquired = fuzzyPoweredExtraction(src, grid, itemStack, this.interfaceRequestSource);
+                } else {
+                    final long extracted = StorageHelper.poweredExtract(
                             src,
                             this.destination,
-                            itemStack,
+                            itemStack.getKey(),
+                            itemStack.getStackSize(),
                             this.interfaceRequestSource,
-                            iteration);
-                } else {
-                    acquired = Platform
-                            .poweredExtraction(src, this.destination, itemStack, this.interfaceRequestSource);
+                            Actionable.MODULATE);
+                    acquired = extracted > 0 ? itemStack.copy().setStackSize(extracted) : null;
                 }
                 if (acquired != null) {
                     changed = true;

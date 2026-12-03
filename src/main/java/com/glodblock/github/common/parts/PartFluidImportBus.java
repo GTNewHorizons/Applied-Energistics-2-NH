@@ -20,14 +20,12 @@ import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.KeyConfigInventory;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStackType;
-import appeng.me.GridAccessException;
 import appeng.parts.automation.PartBaseImportBus;
 import appeng.util.InventoryAdaptor;
-import appeng.util.item.AEFluidStack;
 
 public class PartFluidImportBus extends PartBaseImportBus<IAEFluidStack> {
 
@@ -79,22 +77,13 @@ public class PartFluidImportBus extends PartBaseImportBus<IAEFluidStack> {
     }
 
     @Override
-    protected IMEMonitor<IAEFluidStack> getMonitor() {
-        try {
-            return this.getProxy().getStorage().getFluidInventory();
-        } catch (final GridAccessException e) {
-            return null;
-        }
-    }
-
-    @Override
     protected int getAdaptorFlags() {
         return InventoryAdaptor.ALLOW_FLUIDS | InventoryAdaptor.FOR_EXTRACTS;
     }
 
     @Override
-    protected boolean importStuff(final Object myTarget, final IAEFluidStack whatToImport,
-            final IMEMonitor<IAEFluidStack> inv, final IEnergySource energy, final FuzzyMode fzMode) {
+    protected boolean importStuff(final Object myTarget, final IAEFluidStack whatToImport, final MEStorage inv,
+            final IEnergySource energy, final FuzzyMode fzMode) {
         if (myTarget instanceof IFluidHandler fh) {
             FluidTankInfo[] tanksInfo = fh.getTankInfo(this.getSide().getOpposite());
             if (tanksInfo == null) return true;
@@ -108,17 +97,13 @@ public class PartFluidImportBus extends PartBaseImportBus<IAEFluidStack> {
                 fluidStack = fh.drain(this.getSide().getOpposite(), fluidStack, false);
                 if (this.filterEnabled() && !this.isInFilter(fluidStack)) continue;
 
-                final AEFluidStack aeFluidStack = AEFluidStack.create(fluidStack);
-                if (aeFluidStack != null) {
-                    final IAEFluidStack notInserted = inv.injectItems(aeFluidStack, Actionable.MODULATE, this.mySrc);
+                final AEFluidKey key = AEFluidKey.of(fluidStack);
+                if (key != null && fluidStack.amount > 0) {
+                    final int inserted = (int) inv.insert(key, fluidStack.amount, Actionable.MODULATE, this.mySrc);
+                    if (inserted <= 0) continue;
 
-                    if (notInserted != null && notInserted.getStackSize() > 0) {
-                        if (notInserted.getFluidStack().amount == aeFluidStack.getFluidStack().amount) continue;
-                        aeFluidStack.decStackSize(notInserted.getStackSize());
-                    }
-
-                    fh.drain(this.getSide().getOpposite(), aeFluidStack.getFluidStack(), true);
-                    this.itemToSend -= aeFluidStack.getFluidStack().amount;
+                    fh.drain(this.getSide().getOpposite(), key.toStack(inserted), true);
+                    this.itemToSend -= inserted;
                     this.worked = true;
                 }
             }
@@ -127,8 +112,7 @@ public class PartFluidImportBus extends PartBaseImportBus<IAEFluidStack> {
     }
 
     @Override
-    protected boolean doOreDict(final Object myTarget, IMEMonitor<IAEFluidStack> inv, IEnergyGrid energy,
-            FuzzyMode fzMode) {
+    protected boolean doOreDict(final Object myTarget, MEStorage inv, IEnergyGrid energy, FuzzyMode fzMode) {
         return false;
     }
 

@@ -22,13 +22,12 @@ import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.stacks.AEFluidKey;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEFluidStack;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.DimensionalCoord;
 import appeng.me.GridAccessException;
 import appeng.parts.automation.PartBaseFormationPlane;
-import appeng.util.Platform;
 
 public class PartFluidFormationPlane extends PartBaseFormationPlane implements IGridTickable {
 
@@ -87,17 +86,17 @@ public class PartFluidFormationPlane extends PartBaseFormationPlane implements I
         final Block worldBlock = world.getBlock(x, y, z);
         if (worldBlock != null && worldBlock != Blocks.air) return this.blocked = true;
 
-        final IMEMonitor<IAEFluidStack> monitor;
+        final MEStorage storage;
         final IEnergyGrid power;
 
         try {
-            monitor = this.getProxy().getStorage().getFluidInventory();
+            storage = this.getProxy().getStorage().getInventory();
             power = this.getProxy().getEnergy();
         } catch (GridAccessException ignored) {
             return true;
         }
 
-        if (monitor == null || power == null) return true;
+        if (power == null) return true;
 
         final BaseActionSource src = new MachineSource(this);
 
@@ -105,14 +104,25 @@ public class PartFluidFormationPlane extends PartBaseFormationPlane implements I
 
         for (int i = 0; i < this.Config.getSizeInventory(); i++) {
             if (!(this.Config.getKey(i) instanceof AEFluidKey fluidKey)) continue;
-            final IAEFluidStack fluid = fluidKey.toAEStack(FluidContainerRegistry.BUCKET_VOLUME);
-            final IAEFluidStack canDrain = Platform.poweredExtraction(power, monitor, fluid, src, Actionable.SIMULATE);
-            if (canDrain == null || canDrain.getStackSize() < FluidContainerRegistry.BUCKET_VOLUME) {
+            final long canDrain = StorageHelper.poweredExtract(
+                    power,
+                    storage,
+                    fluidKey,
+                    FluidContainerRegistry.BUCKET_VOLUME,
+                    src,
+                    Actionable.SIMULATE);
+            if (canDrain < FluidContainerRegistry.BUCKET_VOLUME) {
                 stockOut = true;
                 continue;
             }
-            Platform.poweredExtraction(power, monitor, fluid, src, Actionable.MODULATE);
-            final Block fluidWorldBlock = fluid.getFluid().getBlock();
+            StorageHelper.poweredExtract(
+                    power,
+                    storage,
+                    fluidKey,
+                    FluidContainerRegistry.BUCKET_VOLUME,
+                    src,
+                    Actionable.MODULATE);
+            final Block fluidWorldBlock = fluidKey.getFluid().getBlock();
             world.setBlock(x, y, z, fluidWorldBlock);
             world.markBlockForUpdate(x, y, z);
             return true;

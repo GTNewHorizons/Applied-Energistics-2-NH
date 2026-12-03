@@ -19,7 +19,9 @@ import com.github.bsideup.jabel.Desugar;
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.PlayerSource;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
 import appeng.container.ContainerNull;
@@ -33,7 +35,6 @@ import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.inv.AdaptorPlayerHand;
-import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
@@ -529,15 +530,15 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
     }
 
     public void clearCraftingGrid() {
-        IMEMonitor<IAEItemStack> monitor = this.terminal.getItemInventory();
+        MEStorage storage = this.terminal.getInventory();
         for (int i = 0; i < this.terminal.craftingGridInventory.getSizeInventory(); i++) {
             ItemStack slotStack = this.terminal.craftingGridInventory.getStackInSlot(i);
             if (slotStack == null) continue;
 
-            IAEItemStack leftOver = monitor
-                    .injectItems(AEItemStack.create(slotStack), Actionable.MODULATE, this.playerSource);
-            if (leftOver != null) {
-                slotStack.stackSize = (int) leftOver.getStackSize();
+            final long inserted = storage
+                    .insert(AEItemKey.of(slotStack), slotStack.stackSize, Actionable.MODULATE, this.playerSource);
+            if (inserted < slotStack.stackSize) {
+                slotStack.stackSize -= (int) inserted;
             } else {
                 this.terminal.craftingGridInventory.setInventorySlotContents(i, null);
             }

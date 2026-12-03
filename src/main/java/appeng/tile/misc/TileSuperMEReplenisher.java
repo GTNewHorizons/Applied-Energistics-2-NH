@@ -265,8 +265,6 @@ public class TileSuperMEReplenisher extends AENetworkTile
     }
 
     private void toRequest(final IAEStack<?> aes, final IStorageGrid storage) {
-        final IMEMonitor monitor = storage.getMEMonitor(aes.getStackType());
-        if (monitor == null) return;
         final IAEStack<?> notAllowed = this.injectItems(aes, Actionable.SIMULATE, this.storage, this.src);
 
         if (notAllowed != null) {
@@ -275,33 +273,40 @@ public class TileSuperMEReplenisher extends AENetworkTile
             aes.setStackSize(requestSize - notAllowedSize);
         }
 
-        final IAEStack<?> extracted = monitor.extractItems(aes, Actionable.MODULATE, this.src);
-        this.injectItems(extracted, Actionable.MODULATE, this.storage, this.src);
+        final long extracted = storage.getInventory()
+                .extract(aes.getKey(), aes.getStackSize(), Actionable.MODULATE, this.src);
+        if (extracted > 0) {
+            this.injectItems(aes.copy().setStackSize(extracted), Actionable.MODULATE, this.storage, this.src);
+        }
     }
 
     private void toReturn(final IAEStack<?> aes, final IStorageGrid storage, final IAEStackList target) {
-        final IMEMonitor monitor = storage.getMEMonitor(aes.getStackType());
-        if (monitor == null) return;
         final IAEStack<?> allowed = this.extractItems(aes, Actionable.MODULATE, target, this.src);
-        if (allowed == null) return;
-        final IAEStack<?> notInjected = monitor.injectItems(allowed, Actionable.MODULATE, this.src);
-        this.injectItems(notInjected, Actionable.MODULATE, target, this.src);
+        this.returnToNetwork(allowed, storage, target);
     }
 
     private void refund(final IAEStackList fList) {
         try {
             final IStorageGrid storage = this.getProxy().getStorage();
-            fList.forEach(listItem -> {
-                final IMEMonitor monitor = storage.getMEMonitor(listItem.getStackType());
-                if (monitor != null) {
-                    final IAEStack<?> leftOver = monitor.injectItems(
+            fList.forEach(
+                    listItem -> this.returnToNetwork(
                             this.extractItems(listItem, Actionable.MODULATE, fList, this.src),
-                            Actionable.MODULATE,
-                            this.src);
-                    if (leftOver != null) this.injectItems(leftOver, Actionable.MODULATE, fList, this.src);
-                }
-            });
+                            storage,
+                            fList));
         } catch (final GridAccessException ignored) {}
+    }
+
+    private void returnToNetwork(final IAEStack<?> stack, final IStorageGrid storage, final IAEStackList source) {
+        if (stack == null) return;
+        final long inserted = storage.getInventory()
+                .insert(stack.getKey(), stack.getStackSize(), Actionable.MODULATE, this.src);
+        if (inserted < stack.getStackSize()) {
+            this.injectItems(
+                    stack.copy().setStackSize(stack.getStackSize() - inserted),
+                    Actionable.MODULATE,
+                    source,
+                    this.src);
+        }
     }
 
     public void fullRefund() {
