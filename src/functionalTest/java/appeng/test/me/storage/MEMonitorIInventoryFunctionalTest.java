@@ -23,6 +23,7 @@ import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.me.storage.MEMonitorIInventory;
+import appeng.util.InventoryAdaptor;
 import appeng.util.inv.AdaptorIInventory;
 import appeng.util.inv.AdaptorList;
 import appeng.util.inv.ItemSlot;
@@ -65,19 +66,31 @@ public class MEMonitorIInventoryFunctionalTest {
     private static final Item ITEM_B = new Item();
 
     @Test
-    public void failedInsertDoesNotRescan() {
+    public void rejectedInsertRescansOncePerTick() {
         final IInventory inv = new InventoryBasic("test", false, 1);
         inv.setInventorySlotContents(0, new ItemStack(ITEM_A, 64));
         final CountingAdaptor adaptor = new CountingAdaptor(inv);
-        final MEMonitorIInventory monitor = new MEMonitorIInventory(adaptor);
+        final TickedMonitor monitor = new TickedMonitor(adaptor);
+        monitor.tick = 1;
         monitor.onTick();
         final int scans = adaptor.scans;
 
         final IAEItemStack left = monitor
                 .injectItems(AEItemStack.create(new ItemStack(ITEM_B, 10)), Actionable.MODULATE, null);
-
         assertEquals(10, left.getStackSize());
         assertEquals(scans, adaptor.scans);
+
+        monitor.tick = 2;
+        rejectB(monitor);
+        assertEquals(scans + 1, adaptor.scans);
+        rejectB(monitor);
+        assertEquals(scans + 1, adaptor.scans);
+
+        // without a server tick, every rejection rescans
+        monitor.tick = Integer.MIN_VALUE;
+        rejectB(monitor);
+        rejectB(monitor);
+        assertEquals(scans + 3, adaptor.scans);
     }
 
     @Test
@@ -104,21 +117,51 @@ public class MEMonitorIInventoryFunctionalTest {
     }
 
     @Test
-    public void outsideChangeIsReportedByTheNextTick() {
+    public void rejectedInsertPicksUpOutsideChangeOncePerTick() {
         final IInventory inv = new InventoryBasic("test", false, 1);
         inv.setInventorySlotContents(0, new ItemStack(ITEM_A, 64));
-        final MEMonitorIInventory monitor = new MEMonitorIInventory(new AdaptorIInventory(inv));
+        final TickedMonitor monitor = new TickedMonitor(new AdaptorIInventory(inv));
         monitor.setMode(StorageFilter.NONE);
+        monitor.tick = 1;
         monitor.onTick();
         final RecordingReceiver receiver = new RecordingReceiver();
         monitor.addListener(receiver, null);
+        final IAEItemStack a = AEItemStack.create(new ItemStack(ITEM_A, 1));
 
+        monitor.tick = 2;
         inv.getStackInSlot(0).stackSize = 32;
-        monitor.injectItems(AEItemStack.create(new ItemStack(ITEM_B, 10)), Actionable.MODULATE, null);
-        assertEquals(0, receiver.total);
+        rejectB(monitor);
+        assertEquals(-32, receiver.total);
+        assertEquals(32, monitor.getAvailableItem(a, 0).getStackSize());
+
+        // a second rejection in the same tick does not rescan
+        inv.getStackInSlot(0).stackSize = 16;
+        rejectB(monitor);
+        assertEquals(-32, receiver.total);
 
         monitor.onTick();
-        assertEquals(-32, receiver.total);
+        assertEquals(-48, receiver.total);
+        assertEquals(16, monitor.getAvailableItem(a, 0).getStackSize());
+    }
+
+    private static void rejectB(MEMonitorIInventory monitor) {
+        final IAEItemStack left = monitor
+                .injectItems(AEItemStack.create(new ItemStack(ITEM_B, 10)), Actionable.MODULATE, null);
+        assertEquals(10, left.getStackSize());
+    }
+
+    private static final class TickedMonitor extends MEMonitorIInventory {
+
+        int tick;
+
+        TickedMonitor(InventoryAdaptor adaptor) {
+            super(adaptor);
+        }
+
+        @Override
+        protected int getCurrentTick() {
+            return this.tick;
+        }
     }
 
     private static final class CountingAdaptor extends AdaptorIInventory {

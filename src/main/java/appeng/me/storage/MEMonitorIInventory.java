@@ -18,6 +18,7 @@ import java.util.NavigableMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.MinecraftServer;
 
 import org.jspecify.annotations.NonNull;
 
@@ -41,6 +42,7 @@ import appeng.util.item.ItemFilterList;
 public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
 
     private static final int CACHE_REFRESH_INTERVAL = 256;
+    private static final int NO_TICK = Integer.MIN_VALUE;
 
     private final InventoryAdaptor adaptor;
     private final IItemList<IAEItemStack> list = AEApi.instance().storage().createItemList();
@@ -50,6 +52,7 @@ public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
     private StorageFilter mode = StorageFilter.EXTRACTABLE_ONLY;
     private boolean init = false;
     private int ticksSinceCacheRefresh = 0;
+    private int lastScanTick = NO_TICK;
 
     public MEMonitorIInventory(final InventoryAdaptor adaptor) {
         this.adaptor = adaptor;
@@ -78,8 +81,8 @@ public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
             out = this.adaptor.addItems(in);
         }
 
-        // Rescan only if the inventory took something; other changes are picked up by the regular tick.
-        if (type == Actionable.MODULATE && (out == null || out.stackSize != inSize)) {
+        // A rejected insert left the inventory as it was, so one rescan per tick is enough to keep counts fresh.
+        if (type == Actionable.MODULATE && (out == null || out.stackSize != inSize || !this.scannedThisTick())) {
             this.onTick();
         }
 
@@ -126,6 +129,7 @@ public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
 
     @Override
     public TickRateModulation onTick() {
+        this.lastScanTick = this.getCurrentTick();
 
         final LinkedList<IAEStack<?>> changes = new LinkedList<>();
 
@@ -203,6 +207,16 @@ public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
         }
 
         return changed ? TickRateModulation.URGENT : TickRateModulation.SLOWER;
+    }
+
+    private boolean scannedThisTick() {
+        final int tick = this.getCurrentTick();
+        return tick != NO_TICK && tick == this.lastScanTick;
+    }
+
+    protected int getCurrentTick() {
+        final MinecraftServer server = MinecraftServer.getServer();
+        return server == null ? NO_TICK : server.getTickCounter();
     }
 
     private boolean isDifferent(final ItemStack a, final ItemStack b) {
