@@ -68,15 +68,18 @@ public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
 
     @Override
     public IAEItemStack injectItems(final IAEItemStack input, final Actionable type, final BaseActionSource src) {
+        final ItemStack in = input.getItemStack();
+        final int inSize = in.stackSize;
         ItemStack out = null;
 
         if (type == Actionable.SIMULATE) {
-            out = this.adaptor.simulateAdd(input.getItemStack());
+            out = this.adaptor.simulateAdd(in);
         } else {
-            out = this.adaptor.addItems(input.getItemStack());
+            out = this.adaptor.addItems(in);
         }
 
-        if (type == Actionable.MODULATE) {
+        // Rescan only if the inventory took something; other changes are picked up by the regular tick.
+        if (type == Actionable.MODULATE && (out == null || out.stackSize != inSize)) {
             this.onTick();
         }
 
