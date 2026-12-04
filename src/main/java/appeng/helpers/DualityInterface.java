@@ -110,6 +110,9 @@ import appeng.api.util.IConfigManager;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
+import appeng.integration.IntegrationRegistry;
+import appeng.integration.IntegrationType;
+import appeng.integration.abstraction.IGT;
 import appeng.me.GridAccessException;
 import appeng.me.cache.NetworkMonitor;
 import appeng.me.helpers.AENetworkProxy;
@@ -1683,6 +1686,14 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     /** Returns the target keys for the faces this interface can push to. */
     public List<IPatternTargetKey> getPatternTargetKeys() {
+        if (this.iHost instanceof ICustomNameObject named && named.hasCustomName()) {
+            final IGT gt = IntegrationRegistry.INSTANCE.getInstanceIfEnabled(IntegrationType.GT);
+            if (gt != null) {
+                final IPatternTargetKey key = gt.getTaggedPatternTarget(named.getCustomName());
+                if (key != null) return Collections.singletonList(key);
+            }
+        }
+
         final TileEntity hostTile = this.iHost.getTileEntity();
         final World hostWorld = hostTile.getWorldObj();
         final List<IPatternTargetKey> keys = new ArrayList<>();
