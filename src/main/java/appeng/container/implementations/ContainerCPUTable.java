@@ -276,7 +276,6 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
         cpu.setPriority(CraftingCPUCluster.clampPriority((long) cpu.getPriority() + delta));
 
         // Rebuild and resend on the next tick
-        updateCpuList();
         this.lastUpdate = REFRESH_NOW;
     }
 

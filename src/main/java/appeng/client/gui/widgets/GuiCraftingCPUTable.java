@@ -64,7 +64,7 @@ public class GuiCraftingCPUTable {
     private static final float PRIORITY_BADGE_SCALE = 0.7f;
     private static final int PRIORITY_BADGE_X = CPU_NAME_X;
     private static final int PRIORITY_BADGE_Y = 2;
-    private static final int PRIORITY_BADGE_HEIGHT = 9;
+    private static final int PRIORITY_BADGE_HEIGHT = 8;
     private static final int PRIORITY_BADGE_PAD_X = 2;
     private static final int PRIORITY_BADGE_GAP = 2;
     private static final float PRIORITY_COMPACT_SCALE = 0.5f;
@@ -507,7 +507,7 @@ public class GuiCraftingCPUTable {
 
         // inset fill
         GL11.glPushMatrix();
-        GL11.glTranslatef(left + padX, top + (height - font.FONT_HEIGHT * scale) / 2.0f + 0.5f, 0);
+        GL11.glTranslatef(left + padX, top + (height - (font.FONT_HEIGHT - 2) * scale) / 2.0f, 0);
         GL11.glScalef(scale, scale, 1.0f);
         font.drawString(label, 0, 0, ColorUtils.craftingStatusCPUPriorityText.getColor());
         GL11.glPopMatrix();
@@ -534,24 +534,13 @@ public class GuiCraftingCPUTable {
         }
 
         final String ellipsis = "..";
-        final float budget = maxPixels - font.getStringWidth(ellipsis) * scale;
+        final int budget = (int)((maxPixels - font.getStringWidth(ellipsis) * scale) / scale);
 
         if (budget <= 0) {
             return ellipsis;
         }
 
-        int end = 0;
-        float width = 0;
-        while (end < text.length()) {
-            final float next = width + font.getCharWidth(text.charAt(end)) * scale;
-            if (next > budget) {
-                break;
-            }
-            width = next;
-            end++;
-        }
-
-        return text.substring(0, end) + ellipsis;
+        return font.trimStringToWidth(text, budget) + ellipsis;
     }
 
     /**
