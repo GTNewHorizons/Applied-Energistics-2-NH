@@ -82,7 +82,7 @@ public class GuiCraftingCPUTable {
     public static final int SLOT_ROW_MERGEABLE = 5;
     public static final int SLOT_ROW_SELECTED_MERGEABLE = 6;
     public static final int SLOT_ROW_CONFLICT = 7;
-  
+
     private static final int CPU_SORT_BUTTON_X = -85;
     private static final int CPU_SORT_BUTTON_Y = 2;
     private static final int CPU_SORT_DIRECTION_BUTTON_X = CPU_SORT_BUTTON_X + 16;
@@ -552,7 +552,7 @@ public class GuiCraftingCPUTable {
         }
 
         final String ellipsis = "..";
-        final int budget = (int)((maxPixels - font.getStringWidth(ellipsis) * scale) / scale);
+        final int budget = (int) ((maxPixels - font.getStringWidth(ellipsis) * scale) / scale);
 
         if (budget <= 0) {
             return ellipsis;
