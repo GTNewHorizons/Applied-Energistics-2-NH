@@ -182,6 +182,25 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
     protected long elapsedTime;
     protected long startItemCount;
     protected long remainingItemCount;
+    private int graphTicksAfterCompletion;
+    private CraftingDependencyGraph dependencyGraph = new CraftingDependencyGraph();
+
+    public CraftingDependencyGraph getDependencyGraph() {
+        return dependencyGraph;
+    }
+
+    public NBTTagCompound snapshotDependencyGraph(long since) {
+        NBTTagCompound tag = dependencyGraph.snapshot(since);
+        IAEStack<?> goal = finalOutput.getOriginalOutput();
+        int goalIndex = dependencyGraph.nodeIndex(goal);
+        if (tag.getBoolean("full")) tag.setInteger("goal", goalIndex);
+        long total = goalIndex < 0 ? 0 : finalOutput.getOriginalCount();
+        tag.setLong("goalTotal", total);
+        long remaining = finalOutput.creditedGoal < 0 ? -1 : Math.max(0, total - finalOutput.creditedGoal);
+        tag.setLong("goalRemaining", total == 0 ? 0 : remaining);
+        return tag;
+    }
+
     protected final CraftingCpuDiagnostics diagnostics = new CraftingCpuDiagnostics();
     protected int countToTryExtractItems;
     protected boolean isMissingMode;
@@ -452,6 +471,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
 
                         if (outputToSend != null) {
                             finalOutput.decStackSize(outputToSend.getStackSize());
+                            this.finalOutput.creditGoal(outputToSend);
                         }
 
                         if (outputToSend != null && this.myLastLink != null) {
@@ -490,6 +510,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
 
                     if (outputToSend != null) {
                         finalOutput.decStackSize(outputToSend.getStackSize());
+                        this.finalOutput.creditGoal(outputToSend);
                     }
 
                     if (outputToSend != null) {
@@ -593,6 +614,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         this.elapsedTime = 0;
         this.diagnostics.clear();
         this.isComplete = true;
+        graphTicksAfterCompletion = 20;
         this.playersFollowingCurrentCraft.clear();
         this.craftCompleteListeners = initializeDefaultOnCompleteListener();
         this.craftCancelListeners.clear(); // complete listener will clean external state
@@ -724,6 +746,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
     }
 
     public void cancel() {
+        graphTicksAfterCompletion = 0;
+        dependencyGraph = new CraftingDependencyGraph();
         if (this.myLastLink != null) {
             this.myLastLink.cancel();
         }
@@ -778,6 +802,10 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
 
         if (this.isComplete) {
+            // Give open monitors time to display the final return
+            if (graphTicksAfterCompletion > 0 && --graphTicksAfterCompletion == 0) {
+                dependencyGraph = new CraftingDependencyGraph();
+            }
             if (this.inventory.isEmpty()) {
                 return;
             }
@@ -962,7 +990,18 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         }
                     }
 
+                    // An accepting medium can consume the table in place. Preserve the chosen substitutes before
+                    // handoff
+                    IAEStack<?>[] actualInputs = null;
+                    if (details.canSubstitute()) {
+                        actualInputs = new IAEStack<?>[craftingInventory.getSizeInventory()];
+                        for (int slot = 0; slot < actualInputs.length; slot++) {
+                            IAEStack<?> input = craftingInventory.getAEStackInSlot(slot);
+                            if (input != null) actualInputs[slot] = input.copy();
+                        }
+                    }
                     if (medium.pushPattern(details, craftingInventory)) {
+                        dependencyGraph.pushed(details, condensedInputs, actualInputs);
                         eg.extractAEPower(sum, Actionable.MODULATE, PowerMultiplier.CONFIG);
                         this.somethingChanged = true;
                         this.remainingOperations--;
@@ -1037,6 +1076,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                                 final ItemStack output = Platform.getContainerItem(craftingInventory.getStackInSlot(x));
                                 if (output != null) {
                                     final IAEItemStack cItem = AEItemStack.create(output);
+                                    dependencyGraph.returnedContainer(details, cItem);
                                     this.postChange(cItem, this.machineSrc);
                                     this.waitingFor.add(cItem);
                                     this.postCraftingStatusChange(cItem);
@@ -1212,6 +1252,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                             this.generateLinkData(craftID, requestingMachine == null, false),
                             this);
 
+                    graphTicksAfterCompletion = 0;
+                    dependencyGraph = new CraftingDependencyGraph();
                     this.prepareElapsedTime();
                     this.prepareStepCount();
 
@@ -1684,6 +1726,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
         data.setTag("tasks", list);
 
+        if (!isComplete) data.setTag("dependencyGraph", dependencyGraph.save());
         data.setTag("waitingFor", writeAEStackListNBT(this.waitingFor));
         data.setTag("waitingForMissing", writeAEStackListNBT(this.waitingForMissing));
 
@@ -1762,6 +1805,14 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             this.postCraftingStatusChange(is.copy());
         }
         this.waitingForMissing = readAEStackListNBT((NBTTagList) data.getTag("waitingForMissing"), true);
+        NBTTagCompound savedGraph = data.getCompoundTag("dependencyGraph");
+        dependencyGraph = CraftingDependencyGraph.restore(savedGraph);
+        if (dependencyGraph != null) {
+            tasks.keySet().forEach(dependencyGraph::register);
+        } else {
+            dependencyGraph = new CraftingDependencyGraph();
+            includeGraphPatterns();
+        }
 
         this.lastTime = System.nanoTime();
         this.elapsedTime = data.getLong("elapsedTime");
@@ -1845,7 +1896,22 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         this.elapsedTime = 0;
     }
 
+    private void includeGraphPatterns() {
+        dependencyGraph.resetDemand();
+        IGrid grid = getGrid();
+        CraftingGridCache cache = grid == null ? null : grid.getCache(ICraftingGrid.class);
+        for (IAEStack<?> missing : waitingForMissing) dependencyGraph.expectExternal(missing);
+        for (Entry<ICraftingPatternDetails, TaskProgress> task : tasks.entrySet()) {
+            if (task.getValue().value > 0) dependencyGraph.register(task.getKey());
+        }
+        for (Entry<ICraftingPatternDetails, TaskProgress> task : tasks.entrySet()) {
+            ICraftingPatternDetails pattern = task.getKey();
+            dependencyGraph.include(pattern, getExpandedCondensedInputs(pattern, cache), task.getValue().value);
+        }
+    }
+
     protected void prepareStepCount() {
+        includeGraphPatterns();
         final IItemList<IAEStack<?>> list = AEApi.instance().storage().createAEStackList();
 
         this.getModernListOfItem(list, CraftingItemList.ACTIVE);
@@ -1875,6 +1941,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
     }
 
     protected void recordReturnedOutputs(final IAEStack<?> returnedStack) {
+        dependencyGraph.received(returnedStack);
         if (!this.isCraftingDiagnosticsEnabled()) {
             this.diagnostics.clear();
             return;
@@ -2374,6 +2441,14 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
 
     public class finalOutput {
 
+        private long creditedGoal;
+
+        private void creditGoal(IAEStack<?> output) {
+            if (creditedGoal >= 0 && output.equals(originalOutput)) {
+                creditedGoal += Math.min(output.getStackSize(), getOriginalCount() - creditedGoal);
+            }
+        }
+
         boolean fakeCrafting;
         IAEStack originalOutput;
         IAEStack<?>[] patternOutputs = null;
@@ -2442,7 +2517,10 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         public void performFakeCrafting(ICraftingPatternDetails details) {
             for (IAEStack<?> aes : details.getCondensedAEOutputs()) {
                 final IAEStack<?> tempAes = this.outputs.findPrecise(aes);
-                if (tempAes != null) tempAes.decStackSize(aes.getStackSize());
+                if (tempAes != null) {
+                    tempAes.decStackSize(aes.getStackSize());
+                    creditGoal(aes);
+                }
             }
 
             if (this.outputs.isEmpty()) {
@@ -2472,6 +2550,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
 
         public void reset() {
+            this.creditedGoal = 0;
             this.fakeCrafting = false;
             this.originalOutput = null;
             this.patternOutputs = null;
@@ -2544,6 +2623,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             final NBTTagCompound tag = new NBTTagCompound();
 
             tag.setBoolean("fakeCrafting", this.fakeCrafting);
+            tag.setLong("creditedGoal", this.creditedGoal);
             tag.setTag("originalOutput", writeStackNBT(this.originalOutput, new NBTTagCompound(), true));
 
             NBTTagList patternOutputs = new NBTTagList();
@@ -2566,10 +2646,13 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             final IAEStack<?> legacy = readStackNBT(tag, true);
             if (legacy != null) {
                 this.init(legacy);
+                this.creditedGoal = -1;
                 return;
             }
 
             this.fakeCrafting = tag.getBoolean("fakeCrafting");
+            // Older active jobs did not record how much of the requested quantity the CPU had credited
+            this.creditedGoal = tag.hasKey("creditedGoal") ? tag.getLong("creditedGoal") : -1;
             this.originalOutput = Platform.readStackNBT(tag.getCompoundTag("originalOutput"));
 
             NBTTagList patternOutputs = tag.getTagList("patternOutputs", NBT.TAG_COMPOUND);
