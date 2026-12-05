@@ -1,10 +1,18 @@
 package appeng.integration.modules;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.AEApi;
+import appeng.api.crafting.IPatternTargetKey;
 import appeng.api.exceptions.ModNotInstalled;
 import appeng.helpers.Reflected;
 import appeng.integration.IIntegrationModule;
@@ -14,10 +22,19 @@ import appeng.integration.IntegrationType;
 import appeng.integration.abstraction.IGT;
 import appeng.spatial.NBTSpatialHandler;
 import cpw.mods.fml.common.Loader;
+import gregtech.api.enums.GTValues;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.recipe.RecipeMap;
+import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.ColoredBlockContainer;
+import gregtech.api.util.GTUtility;
+import gregtech.common.items.ItemIntegratedCircuit;
+import gregtech.crossmod.ae2.PatternTargetKey;
 
 public class GT implements IIntegrationModule, IGT {
+
+    private static final Pattern MACHINE_TAG = Pattern
+            .compile("^\\[(LCR|EBF)(?: ([A-Z][A-Z0-9+]*))?(?: ([0-9]{1,2}))?\\]");
 
     @Reflected
     public static GT instance;
@@ -58,5 +75,45 @@ public class GT implements IIntegrationModule, IGT {
     @Override
     public boolean removeColor(EntityPlayer player, int x, int y, int z, ForgeDirection side) {
         return ColoredBlockContainer.getInstance(player, x, y, z, side).removeColor();
+    }
+
+    @Override
+    public IPatternTargetKey getTaggedPatternTarget(String name) {
+        final Matcher tag = MACHINE_TAG.matcher(name.toUpperCase(Locale.ROOT));
+        if (!tag.find()) return null;
+
+        final String tier = tag.group(2);
+        long maxRecipeEUt = Long.MAX_VALUE;
+        if (tier != null) {
+            int index = 0;
+            while (index < GTValues.VN.length && !tier.equalsIgnoreCase(GTValues.VN[index])) {
+                index++;
+            }
+            if (index >= GTValues.VN.length || index >= GTValues.V.length) return null;
+            maxRecipeEUt = GTValues.V[index];
+        }
+
+        final String circuitNumber = tag.group(3);
+        final List<ItemStack> extraInputs;
+        if (circuitNumber == null) {
+            extraInputs = Collections.emptyList();
+        } else {
+            final int circuit = Integer.parseInt(circuitNumber);
+            if (circuit > ItemIntegratedCircuit.MAX_CIRCUIT_NUMBER) return null;
+            extraInputs = Collections.singletonList(GTUtility.getIntegratedCircuit(circuit));
+        }
+
+        final RecipeMap<?> map = tag.group(1).equals("LCR") ? RecipeMaps.multiblockChemicalReactorRecipes
+                : RecipeMaps.blastFurnaceRecipes;
+        try {
+            return PatternTargetKey.ofSets(
+                    Collections.singletonList(map),
+                    maxRecipeEUt,
+                    Collections.singletonList(extraInputs),
+                    null,
+                    null);
+        } catch (NoClassDefFoundError ignored) {
+            return null;
+        }
     }
 }
