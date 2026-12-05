@@ -37,6 +37,7 @@ import appeng.crafting.v2.CraftingRequest.SubstitutionMode;
 import appeng.crafting.v2.CraftingTreeSerializer;
 import appeng.crafting.v2.ITreeSerializable;
 import appeng.crafting.v2.resolvers.CraftingTask.State;
+import appeng.helpers.PatternHelper;
 import appeng.me.cache.CraftingGridCache;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.util.Platform;
@@ -83,6 +84,7 @@ public class CraftableItemResolver implements CraftingRequestResolver {
     public static class CraftFromPatternTask extends CraftingTask {
 
         public final ICraftingPatternDetails pattern;
+        public final IAEStack<?>[] recipeInputs, recipeOutputs;
         public final boolean allowSimulation;
         public final boolean isComplex;
         // Inputs needed to kickstart recursive crafting
@@ -113,8 +115,8 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             this.allowSimulation = allowSimulation;
             this.isComplex = isComplex;
 
-            IAEStack<?>[] patternInputs = pattern.getCondensedAEInputs();
-            IAEStack<?>[] patternOutputs = pattern.getCondensedAEOutputs();
+            IAEStack<?>[] patternInputs = recipeInputs = pattern.getCondensedAEInputs();
+            IAEStack<?>[] patternOutputs = recipeOutputs = pattern.getCondensedAEOutputs();
 
             if (!hasRecursiveInputs(patternInputs, patternOutputs)) {
                 this.patternInputs = patternInputs;
@@ -169,8 +171,13 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             this.craftingMachine = serializer.readItemStack();
             this.totalCraftsDone = buffer.readLong();
 
-            IAEStack<?>[] patternInputs = pattern.getCondensedAEInputs();
-            IAEStack<?>[] patternOutputs = pattern.getCondensedAEOutputs();
+            boolean hasVariant = buffer.readBoolean();
+            IAEStack<?>[] patternInputs = recipeInputs = hasVariant
+                    ? serializer.readArray(new IAEStack<?>[0], serializer::readStackWithSize)
+                    : pattern.getCondensedAEInputs();
+            IAEStack<?>[] patternOutputs = recipeOutputs = hasVariant
+                    ? serializer.readArray(new IAEStack<?>[0], serializer::readStackWithSize)
+                    : pattern.getCondensedAEOutputs();
 
             if (!hasRecursiveInputs(patternInputs, patternOutputs)) {
                 this.patternInputs = patternInputs;
@@ -271,7 +278,19 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             serializer.writeStackWithSize(matchingOutput);
             serializer.writeStack(craftingMachine);
             buffer.writeLong(totalCraftsDone);
-            return this.childRequests;
+            // Native patterns reconstruct their exact slots from the encoded item
+            boolean hasVariant = pattern.getClass() != PatternHelper.class;
+            buffer.writeBoolean(hasVariant);
+            if (hasVariant) {
+                serializer.writeArray(recipeInputs, serializer::writeStackWithSize);
+                serializer.writeArray(recipeOutputs, serializer::writeStackWithSize);
+            }
+            if (childRecursionRequests.isEmpty()) return childRequests;
+            List<RequestAndPerCraftAmount> children = new ArrayList<>(childRequests);
+            for (CraftingRequest starter : childRecursionRequests.values()) {
+                children.add(new RequestAndPerCraftAmount(starter, 0));
+            }
+            return children;
         }
 
         @Override
@@ -286,7 +305,9 @@ public class CraftableItemResolver implements CraftingRequestResolver {
         }
 
         public List<CraftingRequest> getChildRequests() {
-            return childRequests.stream().map(r -> r.request).collect(Collectors.toList());
+            List<CraftingRequest> children = childRequests.stream().map(r -> r.request).collect(Collectors.toList());
+            children.addAll(childRecursionRequests.values());
+            return children;
         }
 
         public long getTotalCraftsDone() {
