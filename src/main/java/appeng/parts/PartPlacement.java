@@ -257,26 +257,23 @@ public class PartPlacement {
             return false;
         }
 
-        BlockEvent.PlaceEvent event = new BlockEvent.PlaceEvent(
-                BlockSnapshot.getBlockSnapshot(world, x, y, z),
-                world.getBlock(x, y, z),
-                player);
+        final BlockSnapshot replaced = BlockSnapshot.getBlockSnapshot(world, x, y, z);
+        BlockEvent.PlaceEvent event = new BlockEvent.PlaceEvent(replaced, world.getBlock(x, y, z), player);
         MinecraftForge.EVENT_BUS.post(event);
         if (event.isCanceled()) {
             return false;
         }
 
-        if (host == null) {
+        final boolean placingHost = host == null;
+        final ILiquidLogged liquidLogged = placingHost
+                ? IntegrationRegistry.INSTANCE.getInstanceIfEnabled(IntegrationType.LiquidLogged)
+                : null;
+        if (placingHost) {
             // No host, try to replace the block with cable host
             final Optional<ItemBlock> maybeMultiPartItemBlock = multiPart.maybeItemBlock();
             if (!maybeMultiPartItemBlock.isPresent()) return false;
             if (!maybeMultiPartItemBlock.get().field_150939_a.canPlaceBlockAt(world, x, y, z)) return false;
-            // the PlaceEvent above fires before the block is placed, so LiquidLogged cannot see the replaced water
-            final ILiquidLogged liquidLogged = IntegrationRegistry.INSTANCE
-                    .getInstanceIfEnabled(IntegrationType.LiquidLogged);
-            final boolean wasWater = liquidLogged != null && liquidLogged.isWaterSource(world, x, y, z);
-            if (wasWater && world.isRemote) {
-                // only the server stores the fluid, so the client waits for it instead of flashing the water away
+            if (liquidLogged != null && liquidLogged.shouldDeferPlacement(world, x, y, z)) {
                 player.swingItem();
                 return true;
             }
@@ -292,9 +289,6 @@ public class PartPlacement {
                     0.5f,
                     0.5f,
                     0);
-            if (wasWater) {
-                liquidLogged.fillWater(world, x, y, z);
-            }
             host = getExistingHost(world.getTileEntity(x, y, z));
             if (host == null) return false;
         }
@@ -304,6 +298,9 @@ public class PartPlacement {
         if (world.isRemote && host instanceof FMPPlacementHelper) return true;
         final ForgeDirection mySide = host.addPart(held, side, player);
         if (mySide != null) {
+            if (!world.isRemote && liquidLogged != null) {
+                liquidLogged.finishPlacement(world, replaced);
+            }
             if (world.isRemote && host.getPart(mySide) instanceof PartCable cable) {
                 for (ForgeDirection s : ForgeDirection.VALID_DIRECTIONS) {
                     int nx = x + s.offsetX;
