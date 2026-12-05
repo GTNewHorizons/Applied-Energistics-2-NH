@@ -438,6 +438,8 @@ public enum GuiText implements Localization {
     PatternTargetsUnknown,
     PatternTargetsNotReady,
     PatternTargetsNone,
+    PatternTargetsShowUnconfirmed,
+    PatternTargetsHideUnconfirmed,
     PatternTargetsFreeSlots,
     PatternTargetsCardFromInventory,
     PatternTargetsCardFromNetwork,

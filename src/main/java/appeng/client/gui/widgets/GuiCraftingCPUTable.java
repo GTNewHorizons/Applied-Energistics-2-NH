@@ -57,6 +57,7 @@ public class GuiCraftingCPUTable {
     public static final int CPU_TABLE_SLOT_YOFF = 0;
     public static final int CPU_TABLE_SLOT_WIDTH = 67;
     public static final int CPU_TABLE_SLOT_HEIGHT = 23;
+
     private static final int PRIORITY_STEP_SMALL = 1;
     private static final int PRIORITY_STEP_LARGE = 10;
     private static final int CPU_NAME_X = 3;
@@ -72,6 +73,16 @@ public class GuiCraftingCPUTable {
     private static final int PRIORITY_COMPACT_PAD_X = 1;
     private static final int PRIORITY_COMPACT_MARGIN = 2;
     private static final int JOB_ICON_X = CPU_TABLE_SLOT_WIDTH - 19;
+
+    public static final int SLOT_ROW_NORMAL = 0;
+    public static final int SLOT_ROW_HOVER = 1;
+    public static final int SLOT_ROW_SELECTED = 2;
+    public static final int SLOT_ROW_FILTERED = 3;
+    public static final int SLOT_ROW_SELECTED_FILTERED = 4;
+    public static final int SLOT_ROW_MERGEABLE = 5;
+    public static final int SLOT_ROW_SELECTED_MERGEABLE = 6;
+    public static final int SLOT_ROW_CONFLICT = 7;
+  
     private static final int CPU_SORT_BUTTON_X = -85;
     private static final int CPU_SORT_BUTTON_Y = 2;
     private static final int CPU_SORT_DIRECTION_BUTTON_X = CPU_SORT_BUTTON_X + 16;
@@ -151,6 +162,24 @@ public class GuiCraftingCPUTable {
         }
     }
 
+    // Which row of cpu_selector.png shows this CPU slot's state.
+    private int getSlotRow(CraftingCPUStatus cpu, int selectedCpuSerial, CraftingCPUStatus hoveredCpu) {
+        final boolean allowed = container.getCpuFilter().test(cpu);
+        if (cpu.getSerial() == selectedCpuSerial) {
+            if (!allowed) {
+                return SLOT_ROW_SELECTED_FILTERED;
+            }
+            return jobMergeable.test(cpu) ? SLOT_ROW_SELECTED_MERGEABLE : SLOT_ROW_SELECTED;
+        }
+        if (hoveredCpu != null && hoveredCpu.getSerial() == cpu.getSerial()) {
+            return SLOT_ROW_HOVER;
+        }
+        if (!allowed) {
+            return SLOT_ROW_FILTERED;
+        }
+        return jobMergeable.test(cpu) ? SLOT_ROW_MERGEABLE : SLOT_ROW_NORMAL;
+    }
+
     public void drawFG(int offsetX, int offsetY, int mouseX, int mouseY, int guiLeft, int guiTop) {
         if (this.cpuScrollbar != null) {
             this.cpuScrollbar.draw(parent);
@@ -176,29 +205,18 @@ public class GuiCraftingCPUTable {
                 }
                 int x = -CPU_TABLE_WIDTH + 9;
                 int y = 19 + (i - firstCpu) * CPU_TABLE_SLOT_HEIGHT;
-                if (cpu.getSerial() == selectedCpuSerial) {
-                    if (!container.getCpuFilter().test(cpu)) {
-                        GL11.glColor4f(1.0F, 0.25F, 0.25F, 1.0F);
-                    } else if (jobMergeable.test(cpu)) {
-                        GL11.glColor4f(1.0F, 1.0F, 0.25F, 1.0F);
-                    } else {
-                        GL11.glColor4f(0.0F, 0.8352F, 1.0F, 1.0F);
-                    }
-                } else if (hoveredCpu != null && hoveredCpu.getSerial() == cpu.getSerial()) {
-                    GL11.glColor4f(0.65F, 0.9F, 1.0F, 1.0F);
-                } else if (!container.getCpuFilter().test(cpu)) {
-                    GL11.glColor4f(0.9F, 0.65F, 0.65F, 1.0F);
-                } else if (jobMergeable.test(cpu)) {
-                    GL11.glColor4f(1.0F, 1.0F, 0.7F, 1.0F);
-                } else {
+                final int slotRow = this.getSlotRow(cpu, selectedCpuSerial, hoveredCpu);
+                if (slotRow == SLOT_ROW_NORMAL) {
                     ScreenColor.setGuiColor();
+                } else {
+                    ScreenColor.resetGuiColor();
                 }
                 parent.bindTexture("guis/cpu_selector.png");
                 parent.drawTexturedModalRect(
                         x,
                         y,
                         CPU_TABLE_SLOT_XOFF,
-                        CPU_TABLE_SLOT_YOFF,
+                        CPU_TABLE_SLOT_YOFF + slotRow * CPU_TABLE_SLOT_HEIGHT,
                         CPU_TABLE_SLOT_WIDTH,
                         CPU_TABLE_SLOT_HEIGHT);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
