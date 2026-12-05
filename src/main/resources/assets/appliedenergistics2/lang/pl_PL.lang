@@ -1,0 +1,17 @@
+gui.appliedenergistics2.PatternPushes=Wysłane wzorce
+gui.appliedenergistics2.OutputReceived=Odebrane wyniki
+gui.appliedenergistics2.GraphGoalProgress=Gotowe %s/%s
+gui.appliedenergistics2.GraphEdgeNeed=Potrzeba %s
+gui.appliedenergistics2.GraphInputDepth=Wejścia: %s
+gui.appliedenergistics2.GraphOutputDepth=Wyjścia: %s
+gui.appliedenergistics2.GraphPatternConflict=W tym zleceniu kilka wzorców ma ten sam główny produkt
+gui.appliedenergistics2.GraphInputs=Wejście: %s × %s
+gui.appliedenergistics2.GraphOutputs=Wyjście: %s × %s
+gui.appliedenergistics2.GraphEmitted=Dostawa zewnętrzna
+gui.appliedenergistics2.GraphRuns=Cykle do końca: %s
+gui.appliedenergistics2.GraphPlanMode=Kompaktowy graf
+gui.appliedenergistics2.GraphFocusHelp=Kliknij kafelek, żeby podświetlić połączenia na jednym lub dwóch poziomach
+gui.appliedenergistics2.GraphListMode=Lista
+gui.appliedenergistics2.GraphTreeMode=Drzewo craftingu
+gui.appliedenergistics2.GraphRequested=Zamówiono: %s
+gui.appliedenergistics2.GraphSeeOutput=Stan na kafelku wyniku

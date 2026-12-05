@@ -1367,3 +1367,21 @@ key.open_portable_cell_workbench.desc=Open Portable Cell Workbench
 
 # NEI
 nei.options.keys.gui.pattern_view=View Pattern
+
+gui.appliedenergistics2.PatternPushes=Pattern pushes
+gui.appliedenergistics2.OutputReceived=Output received
+gui.appliedenergistics2.GraphGoalProgress=Done %s/%s
+gui.appliedenergistics2.GraphEdgeNeed=%s needed
+gui.appliedenergistics2.GraphInputDepth=Inputs: %s
+gui.appliedenergistics2.GraphOutputDepth=Outputs: %s
+gui.appliedenergistics2.GraphPatternConflict=Several patterns in this job share the same primary output
+gui.appliedenergistics2.GraphInputs=Input: %s × %s
+gui.appliedenergistics2.GraphOutputs=Output: %s × %s
+gui.appliedenergistics2.GraphEmitted=External supply
+gui.appliedenergistics2.GraphRuns=Runs remaining: %s
+gui.appliedenergistics2.GraphPlanMode=Compact graph
+gui.appliedenergistics2.GraphFocusHelp=Click a card to highlight one or two levels of connected items
+gui.appliedenergistics2.GraphListMode=List
+gui.appliedenergistics2.GraphTreeMode=Crafting tree
+gui.appliedenergistics2.GraphRequested=Requested: %s
+gui.appliedenergistics2.GraphSeeOutput=See output status
