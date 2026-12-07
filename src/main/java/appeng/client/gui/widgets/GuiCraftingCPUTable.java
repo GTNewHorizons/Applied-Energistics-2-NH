@@ -61,17 +61,16 @@ public class GuiCraftingCPUTable {
     private static final int PRIORITY_STEP_SMALL = 1;
     private static final int PRIORITY_STEP_LARGE = 10;
     private static final int CPU_NAME_X = 3;
+    private static final int CPU_NAME_Y = 3;
     private static final float CPU_NAME_SCALE = 0.8f;
-    private static final float PRIORITY_BADGE_SCALE = 0.7f;
-    private static final int PRIORITY_BADGE_X = CPU_NAME_X;
-    private static final int PRIORITY_BADGE_Y = 2;
-    private static final int PRIORITY_BADGE_HEIGHT = 8;
-    private static final int PRIORITY_BADGE_PAD_X = 2;
-    private static final int PRIORITY_BADGE_GAP = 2;
-    private static final float PRIORITY_COMPACT_SCALE = 0.5f;
-    private static final int PRIORITY_COMPACT_HEIGHT = 7;
-    private static final int PRIORITY_COMPACT_PAD_X = 1;
-    private static final int PRIORITY_COMPACT_MARGIN = 2;
+    private static final int PRIORITY_ICON_RAISED_U = 176;
+    private static final int PRIORITY_ICON_LOWERED_U = 184;
+    private static final int PRIORITY_ICON_FILL_V = 0;
+    private static final int PRIORITY_ICON_OUTLINE_V = 5;
+    private static final int PRIORITY_ICON_WIDTH = 7;
+    private static final int PRIORITY_ICON_HEIGHT = 5;
+    private static final int PRIORITY_ICON_GAP = 1;
+    private static final int PRIORITY_NAME_GAP = 2;
     private static final int JOB_ICON_X = CPU_TABLE_SLOT_WIDTH - 19;
 
     public static final int SLOT_ROW_NORMAL = 0;
@@ -221,20 +220,23 @@ public class GuiCraftingCPUTable {
                         CPU_TABLE_SLOT_HEIGHT);
                 GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
-                final boolean showPriority = cpu.getPriority() != 0 && priorityDisplay != CPUPriorityDisplay.OFF;
-                final boolean badgeBeforeName = showPriority && priorityDisplay == CPUPriorityDisplay.BADGE;
+                final int priority = cpu.getPriority();
+                final boolean showPriority = priority != 0 && priorityDisplay != CPUPriorityDisplay.HIDDEN;
+                final int lineRight = cpu.getCrafting() != null ? JOB_ICON_X - 1 : CPU_TABLE_SLOT_WIDTH - 3;
 
-                final int nameLeft = badgeBeforeName
-                        ? drawPriorityChip(
-                                font,
-                                x + PRIORITY_BADGE_X,
-                                y + PRIORITY_BADGE_Y,
-                                PRIORITY_BADGE_HEIGHT,
-                                PRIORITY_BADGE_SCALE,
-                                PRIORITY_BADGE_PAD_X,
-                                cpu.getPriority()) + PRIORITY_BADGE_X + PRIORITY_BADGE_GAP
-                        : CPU_NAME_X;
-                final int nameRight = cpu.getCrafting() != null ? JOB_ICON_X - 1 : CPU_TABLE_SLOT_WIDTH - 3;
+                int nameLeft = CPU_NAME_X;
+                int nameRight = lineRight;
+                if (showPriority) {
+                    final String digits = String.valueOf(Math.abs(priority));
+                    final int priorityWidth = priorityWidth(font, digits);
+                    if (priorityDisplay == CPUPriorityDisplay.RIGHT) {
+                        nameRight -= priorityWidth + PRIORITY_NAME_GAP;
+                        drawPriority(font, x + lineRight - priorityWidth, y + CPU_NAME_Y, priority > 0, digits);
+                    } else {
+                        nameLeft += priorityWidth + PRIORITY_NAME_GAP;
+                        drawPriority(font, x + CPU_NAME_X, y + CPU_NAME_Y, priority > 0, digits);
+                    }
+                }
 
                 String name = cpu.getName();
                 if (name == null || name.isEmpty()) {
@@ -243,7 +245,7 @@ public class GuiCraftingCPUTable {
                 name = truncateToWidth(font, name, CPU_NAME_SCALE, nameRight - nameLeft);
 
                 GL11.glPushMatrix();
-                GL11.glTranslatef(x + nameLeft, y + 3, 0);
+                GL11.glTranslatef(x + nameLeft, y + CPU_NAME_Y, 0);
                 GL11.glScalef(CPU_NAME_SCALE, CPU_NAME_SCALE, 1.0f);
                 font.drawString(name, 0, 0, ColorUtils.craftingStatusCPUName.getColor());
                 GL11.glPopMatrix();
@@ -318,23 +320,6 @@ public class GuiCraftingCPUTable {
 
                 }
                 GL11.glPopMatrix();
-
-                // compact mode
-                if (showPriority && priorityDisplay == CPUPriorityDisplay.COMPACT) {
-                    final int width = priorityChipWidth(
-                            font,
-                            cpu.getPriority(),
-                            PRIORITY_COMPACT_SCALE,
-                            PRIORITY_COMPACT_PAD_X);
-                    drawPriorityChip(
-                            font,
-                            x + CPU_TABLE_SLOT_WIDTH - PRIORITY_COMPACT_MARGIN - width,
-                            y + CPU_TABLE_SLOT_HEIGHT - PRIORITY_COMPACT_HEIGHT - 3,
-                            PRIORITY_COMPACT_HEIGHT,
-                            PRIORITY_COMPACT_SCALE,
-                            PRIORITY_COMPACT_PAD_X,
-                            cpu.getPriority());
-                }
             }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
@@ -460,7 +445,7 @@ public class GuiCraftingCPUTable {
             if (hoveredPriority > 0) {
                 tooltip.append(gold).append('+').append(hoveredPriority);
             } else if (hoveredPriority < 0) {
-                tooltip.append(EnumChatFormatting.AQUA).append(hoveredPriority);
+                tooltip.append(EnumChatFormatting.RED).append(hoveredPriority);
             } else {
                 tooltip.append(EnumChatFormatting.GRAY).append(hoveredPriority);
             }
@@ -503,47 +488,42 @@ public class GuiCraftingCPUTable {
         parent.drawTexturedModalRect(tableLeft + 94, tableTop + 1, 93, 1, 1, 1);
     }
 
-    private static String priorityLabel(int priority) {
-        return priority > 0 ? "+" + priority : String.valueOf(priority);
+    private static int priorityWidth(FontRenderer font, String digits) {
+        return PRIORITY_ICON_WIDTH + PRIORITY_ICON_GAP + Math.round(font.getStringWidth(digits) * CPU_NAME_SCALE);
     }
 
-    private static int priorityChipWidth(FontRenderer font, int priority, float scale, int padX) {
-        return Math.round(font.getStringWidth(priorityLabel(priority)) * scale) + 2 * padX;
-    }
+    private void drawPriority(FontRenderer font, int left, int top, boolean raised, String digits) {
+        final int glyphHeight = font.FONT_HEIGHT - 2;
+        final int iconTop = top + (Math.round(glyphHeight * CPU_NAME_SCALE) - PRIORITY_ICON_HEIGHT) / 2;
+        final int iconU = raised ? PRIORITY_ICON_RAISED_U : PRIORITY_ICON_LOWERED_U;
+        final int tint = raised ? ColorUtils.craftingStatusCPUPriorityRaised.getColor()
+                : ColorUtils.craftingStatusCPUPriorityLowered.getColor();
+        parent.bindTexture("guis/cpu_selector.png");
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        parent.drawTexturedModalRect(
+                left,
+                iconTop,
+                iconU,
+                PRIORITY_ICON_OUTLINE_V,
+                PRIORITY_ICON_WIDTH,
+                PRIORITY_ICON_HEIGHT);
+        GL11.glColor4f(((tint >> 16) & 0xFF) / 255.0F, ((tint >> 8) & 0xFF) / 255.0F, (tint & 0xFF) / 255.0F, 1.0F);
+        parent.drawTexturedModalRect(
+                left,
+                iconTop,
+                iconU,
+                PRIORITY_ICON_FILL_V,
+                PRIORITY_ICON_WIDTH,
+                PRIORITY_ICON_HEIGHT);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
-    private static int drawPriorityChip(FontRenderer font, int left, int top, int height, float scale, int padX,
-            int priority) {
-        final String label = priorityLabel(priority);
-        final int width = priorityChipWidth(font, priority, scale, padX);
-        final int fill = opaque(
-                priority > 0 ? ColorUtils.craftingStatusCPUPriorityRaised.getColor()
-                        : ColorUtils.craftingStatusCPUPriorityLowered.getColor());
-
-        // outline
-        AEBaseGui.drawRect(left, top, left + width, top + height, shade(fill, 0.55f));
-        AEBaseGui.drawRect(left + 1, top + 1, left + width - 1, top + height - 1, fill);
-
-        // inset fill
         GL11.glPushMatrix();
-        GL11.glTranslatef(left + padX, top + (height - (font.FONT_HEIGHT - 2) * scale) / 2.0f, 0);
-        GL11.glScalef(scale, scale, 1.0f);
-        font.drawString(label, 0, 0, ColorUtils.craftingStatusCPUPriorityText.getColor());
+        GL11.glTranslatef(left + PRIORITY_ICON_WIDTH + PRIORITY_ICON_GAP, top, 0);
+        GL11.glScalef(CPU_NAME_SCALE, CPU_NAME_SCALE, 1.0f);
+        font.drawString(digits, 0, 0, ColorUtils.craftingStatusCPUName.getColor());
         GL11.glPopMatrix();
 
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-
-        return width;
-    }
-
-    private static int opaque(int color) {
-        return 0xFF000000 | color;
-    }
-
-    private static int shade(int argb, float factor) {
-        final int r = Math.round(((argb >> 16) & 0xFF) * factor);
-        final int g = Math.round(((argb >> 8) & 0xFF) * factor);
-        final int b = Math.round((argb & 0xFF) * factor);
-        return (argb & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
     private static String truncateToWidth(FontRenderer font, String text, float scale, int maxPixels) {
