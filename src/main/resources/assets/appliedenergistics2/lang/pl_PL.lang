@@ -1,5 +1,4 @@
 gui.appliedenergistics2.PatternPushes=Wysłane wzorce
-gui.appliedenergistics2.OutputReceived=Odebrane wyniki
 gui.appliedenergistics2.GraphGoalProgress=Gotowe %s/%s
 gui.appliedenergistics2.GraphReceivesFrom=Pobiera z
 gui.appliedenergistics2.GraphSuppliesTo=Dostarcza do
@@ -7,6 +6,7 @@ gui.appliedenergistics2.GraphNoConnections=Brak połączeń
 gui.appliedenergistics2.GraphConnectionDemand=Pozostało do przekazania: %s %s
 gui.appliedenergistics2.GraphInputDepth=Wejścia: %s
 gui.appliedenergistics2.GraphOutputDepth=Wyjścia: %s
+gui.appliedenergistics2.GraphByproduct=Produkt uboczny
 gui.appliedenergistics2.GraphPatternConflict=W tym zleceniu kilka wzorców ma ten sam główny produkt
 gui.appliedenergistics2.GraphInputs=Wejście: %s × %s
 gui.appliedenergistics2.GraphOutputs=Wyjście: %s × %s

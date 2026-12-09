@@ -37,13 +37,15 @@ public final class GuiCraftingDependencyGraph extends Gui {
     public static final int TOP = 19;
     private static final int NODE_W = 120, NODE_H = 30, COL_W = 185, ROW_H = 56;
     private static final int CANVAS = 0xffdcdcdc, CRAFT = 0xffa3c795, SCHEDULED = 0xffe8e4c5, DONE = 0xffc9c9c9;
-    private static final int FLIGHT_MS = 300, STAGGER_MS = 70, ARRIVAL_MS = 100, MAX_FLIGHTS = 120;
+    private static final int SELECTION_SHADE = 0x85dcdcdc;
+    private static final int FLIGHT_MS = 450, ENDPOINT_HOLD_MS = 25, STAGGER_MS = 70, MAX_FLIGHTS = 120;
     private final List<Node> nodes = new ArrayList<>();
     private final List<Flight> flights = new ArrayList<>();
     private Node goal;
     private String goalProgress;
     private float camX, camY, zoom = 1;
     private float minY, maxY, maxX;
+    private int byproductLaneY;
     private boolean needFit = true;
     private int dragX, dragY;
     private boolean dragging, panned;
@@ -62,7 +64,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         private final ItemStack itemIcon;
         public boolean pattern, multiplePatterns, separateOutput;
         private boolean highlighted;
-        private boolean external;
+        private boolean external, byproduct;
         private long planned, available, missing, emitted, requested;
         public long runsRemaining;
         private final List<String> recipeDetails = new ArrayList<>();
@@ -114,8 +116,8 @@ public final class GuiCraftingDependencyGraph extends Gui {
             return separateOutput || external ? null : entries.get(stack);
         }
 
-        public boolean tracksReturns() {
-            return !separateOutput && !external;
+        public boolean isByproduct() {
+            return byproduct;
         }
 
         public String exactAmount(long amount) {
@@ -127,6 +129,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         }
 
         public void addDetails(List<String> lines) {
+            if (byproduct) lines.add(GuiText.GraphByproduct.getLocal());
             if (multiplePatterns) lines.add(GuiText.GraphPatternConflict.getLocal());
             lines.addAll(recipeDetails);
             if (requested > 0) lines.add(GuiText.GraphRequested.getLocal(exactAmount(requested)));
@@ -185,7 +188,16 @@ public final class GuiCraftingDependencyGraph extends Gui {
             if (full) node.readDefinition(tag);
             node.runsRemaining = tag.getLong("runsRemaining");
             long received = tag.getLong("returns");
-            if (!baseline && received > node.returns) node.receivedAt = now;
+            if (!baseline && received > node.returns) {
+                node.receivedAt = now;
+                // The CPU reports receipts by item and cannot distinguish between competing producers
+                if (!full && node.byproduct
+                        && node.in.size() == 1
+                        && node.stack != null
+                        && flights.size() < MAX_FLIGHTS) {
+                    flights.add(new Flight(node.in.get(0), now));
+                }
+            }
             node.returns = received;
             node.pushes = tag.getLong("pushes");
         }
@@ -235,7 +247,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
     }
 
     private void expireFlights(long now) {
-        flights.removeIf(flight -> now - flight.startedAt >= FLIGHT_MS + ARRIVAL_MS);
+        flights.removeIf(flight -> now - flight.startedAt >= FLIGHT_MS + 2 * ENDPOINT_HOLD_MS);
     }
 
     static final class Edge {
@@ -249,15 +261,30 @@ public final class GuiCraftingDependencyGraph extends Gui {
             this.from = from;
             this.to = to;
         }
+
+        int exitX() {
+            return to.byproduct ? x1 + 8 : x1;
+        }
+
+        int turnY(int byproductLaneY) {
+            return to.byproduct ? byproductLaneY : y1;
+        }
     }
 
     private void layout() {
         if (nodes.isEmpty()) return;
         List<Node> ordered = new ArrayList<>(nodes.size());
         ArrayDeque<Node> path = new ArrayDeque<>();
+        List<Node> byproducts = new ArrayList<>();
         for (Node node : nodes) {
+            node.byproduct = node != goal && !node.pattern
+                    && !node.external
+                    && node.out.isEmpty()
+                    && !node.in.isEmpty()
+                    && node.in.stream().allMatch(edge -> edge.product);
+            if (node.byproduct) byproducts.add(node);
             node.visit = node.nextInput = 0;
-            node.rank = node != goal && node.out.isEmpty() && !node.in.isEmpty() ? 1 : 0;
+            node.rank = 0;
         }
         if (goal != null) orderInputs(goal, ordered, path);
         for (Node node : nodes) {
@@ -266,6 +293,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         int maxRank = 0;
         for (int i = ordered.size() - 1; i >= 0; i--) {
             Node node = ordered.get(i);
+            if (node.byproduct) continue;
             for (Edge edge : node.in) {
                 if (edge.backEdge) continue;
                 Node input = edge.from;
@@ -273,25 +301,24 @@ public final class GuiCraftingDependencyGraph extends Gui {
                 maxRank = Math.max(maxRank, input.rank);
             }
         }
-        // Put unused outputs beside their closest producer
-        for (Node node : nodes) {
-            if (node == goal || !node.out.isEmpty() || node.in.isEmpty()) continue;
-            int closest = Integer.MAX_VALUE;
-            for (Edge edge : node.in) closest = Math.min(closest, edge.from.rank);
-            node.rank = Math.max(1, closest - 1);
-            maxRank = Math.max(maxRank, node.rank);
-        }
         List<List<Node>> ranks = new ArrayList<>();
         for (int i = 0; i <= maxRank; i++) ranks.add(new ArrayList<>());
-        for (Node node : nodes) ranks.get(node.rank).add(node);
+        for (Node node : nodes) {
+            if (!node.byproduct) ranks.get(node.rank).add(node);
+        }
         minY = Float.MAX_VALUE;
         maxY = -Float.MAX_VALUE;
         maxX = maxRank * COL_W + NODE_W;
         for (List<Node> column : ranks) {
             for (Node node : column) {
                 float sum = 0;
-                for (Edge edge : node.out) sum += edge.to.y;
-                node.desired = node.out.isEmpty() ? 0 : sum / node.out.size();
+                int consumers = 0;
+                for (Edge edge : node.out) {
+                    if (edge.to.byproduct) continue;
+                    sum += edge.to.y;
+                    consumers++;
+                }
+                node.desired = consumers == 0 ? 0 : sum / consumers;
             }
             column.sort(Comparator.comparingDouble(n -> n.desired));
             int prev = Integer.MIN_VALUE;
@@ -308,12 +335,29 @@ public final class GuiCraftingDependencyGraph extends Gui {
                 maxY = Math.max(maxY, node.y + NODE_H);
             }
         }
+        if (!byproducts.isEmpty()) placeByproducts(byproducts);
         for (Node node : nodes) {
             node.out.sort(Comparator.comparingInt((Edge e) -> e.to.y).thenComparingInt(e -> e.to.x));
             node.in.sort(Comparator.comparingInt((Edge e) -> e.from.y).thenComparingInt(e -> e.from.x));
             routePorts(node, node.out, true);
             routePorts(node, node.in, false);
         }
+    }
+
+    private void placeByproducts(List<Node> byproducts) {
+        int columns = (int) Math.ceil(Math.sqrt(byproducts.size()));
+        int rows = (byproducts.size() + columns - 1) / columns;
+        int width = (columns - 1) * COL_W + NODE_W;
+        int left = Math.max(0, ((int) maxX - width) / 2);
+        int top = (int) maxY + 2 * ROW_H;
+        byproductLaneY = top - ROW_H;
+        for (int i = 0; i < byproducts.size(); i++) {
+            Node node = byproducts.get(i);
+            node.x = left + i % columns * COL_W;
+            node.y = top + i / columns * ROW_H;
+        }
+        maxX = Math.max(maxX, left + width);
+        maxY = top + (rows - 1) * ROW_H + NODE_H;
     }
 
     private static void routePorts(Node node, List<Edge> edges, boolean outgoing) {
@@ -511,78 +555,33 @@ public final class GuiCraftingDependencyGraph extends Gui {
         int mx = (int) Math.floor((mouseX - LEFT) / zoom + camX);
         int my = (int) Math.floor((mouseY - TOP) / zoom + camY);
         long now = Minecraft.getSystemTime();
-        Node hovered = null;
+        expireFlights(now);
         float right = camX + width / zoom, bottom = camY + height / zoom;
-        // Use whole framebuffer pixels for both connections and borders at fractional zoom
         float pixelsPerUnit = scale * zoom;
-        int normalPixels = Math.max(1, Math.round(pixelsPerUnit));
-        float stroke = normalPixels / pixelsPerUnit;
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        float stroke = Math.max(1, Math.round(pixelsPerUnit)) / pixelsPerUnit;
         Tessellator t = Tessellator.instance;
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
         t.startDrawingQuads();
         drawEdges(t, stroke, right, bottom, status, false);
         if (selected != null) drawEdges(t, stroke, right, bottom, status, true);
-        int relatedPixels = Math.max(normalPixels + 1, Math.round(1.6f * pixelsPerUnit));
-        int selectedPixels = Math.max(relatedPixels + 1, Math.round(2.4f * pixelsPerUnit));
-        int goalPixels = Math.max(normalPixels + 1, Math.round(2 * pixelsPerUnit));
-        for (Node n : nodes) {
-            boolean output = n == goal;
-            int pixels = normalPixels;
-            if (n == selected) pixels = selectedPixels;
-            else if (n.highlighted) pixels = relatedPixels;
-            else if (selected == null && output) pixels = goalPixels;
-            float border = pixels / pixelsPerUnit;
-            if (n.stack == null || n.x + NODE_W + border < camX
-                    || n.x - border > right
-                    || n.y + NODE_H + border < camY
-                    || n.y - border > bottom)
-                continue;
-            int borderColor = output ? 0x1e1e1e : 0x555555;
-            if (selected != null) borderColor = n.highlighted ? 0x126186 : 0xaaaaaa;
-            t.setColorOpaque_I(borderColor);
-            addQuad(t, n.x - border, n.y - border, n.x + NODE_W + border, n.y + NODE_H + border);
-        }
         t.draw();
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(1, 1, 1, 1);
-        // Give each sprite texel the same number of screen pixels while the icon fits beside the label
-        int iconPixels = 16 * normalPixels;
-        if (iconPixels > 22 * pixelsPerUnit) iconPixels = Math.max(1, Math.round(16 * pixelsPerUnit));
-        float iconScale = iconPixels / (16 * pixelsPerUnit);
-        for (Node n : nodes) {
-            if (n.x + NODE_W < camX || n.x > right || n.y + NODE_H < camY || n.y > bottom || n.stack == null) continue;
-            drawCard(gui, font, n, n.statusEntry(status), now, pixelsPerUnit, iconScale);
-            if (n.pattern && n.multiplePatterns) drawWarning(n.x + NODE_W - 14, n.y + NODE_H - 12);
-            if (selected != null && !n.highlighted) {
-                drawRect(n.x, n.y, n.x + NODE_W, n.y + NODE_H, 0x85dcdcdc);
-            }
-            if (mx >= n.x && mx < n.x + NODE_W && my >= n.y && my < n.y + NODE_H) hovered = n;
-        }
-        expireFlights(now);
-        for (Flight flight : flights) {
-            long elapsed = now - flight.startedAt;
-            if (elapsed < 0) continue;
-            Edge edge = flight.edge;
-            int first = Math.abs(edge.xm - edge.x1), middle = Math.abs(edge.y2 - edge.y1);
-            float progress = Math.min(elapsed, FLIGHT_MS) / (float) FLIGHT_MS;
-            float tail = 1 - progress;
-            progress = progress < 0.5f ? 2 * progress * progress : 1 - 2 * tail * tail;
-            float d = (first + middle + Math.abs(edge.x2 - edge.xm)) * progress;
-            int x = edge.xm, y = edge.y1;
-            if (d < first) x = Math.round(edge.x1 + Math.signum(edge.xm - edge.x1) * d);
-            else if (d < first + middle) y += Math.round(Math.signum(edge.y2 - edge.y1) * (d - first));
-            else {
-                x += Math.round(Math.signum(edge.x2 - edge.xm) * (d - first - middle));
-                y = edge.y2;
-            }
-            if (x >= camX - 8 && x <= right + 8 && y >= camY - 8 && y <= bottom + 8) {
-                GL11.glPushMatrix();
-                // AEBaseGui.drawItem adds 201 to the depth of item icons
-                GL11.glTranslatef(x, y, edge.from.itemIcon == null ? 261 : 60);
-                GL11.glScalef(0.7f, 0.7f, 1);
-                edge.from.drawIcon(gui, -8, -8);
-                GL11.glPopMatrix();
-            }
+        Node hovered = drawLayer(gui, mx, my, right, bottom, pixelsPerUnit, status, now, false);
+        if (selected != null) {
+            // Tint the rendered layer and clear its item depths before drawing the foreground
+            GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_VIEWPORT_BIT);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthFunc(GL11.GL_ALWAYS);
+            GL11.glDepthMask(true);
+            GL11.glDepthRange(1, 1);
+            drawRect(
+                    (int) Math.floor(camX),
+                    (int) Math.floor(camY),
+                    (int) Math.ceil(right),
+                    (int) Math.ceil(bottom),
+                    SELECTION_SHADE);
+            GL11.glPopAttrib();
+            Node foreground = drawLayer(gui, mx, my, right, bottom, pixelsPerUnit, status, now, true);
+            if (foreground != null) hovered = foreground;
         }
         GL11.glPopMatrix();
         GL11.glPopAttrib();
@@ -608,26 +607,123 @@ public final class GuiCraftingDependencyGraph extends Gui {
         return mouseX >= LEFT && mouseX < LEFT + width && mouseY >= TOP && mouseY < TOP + height ? hovered : null;
     }
 
+    private Node drawLayer(AEBaseGui gui, int mx, int my, float right, float bottom, float pixelsPerUnit,
+            Map<IAEStack<?>, CraftingCpuEntry> status, long now, boolean highlighted) {
+        FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+        Node hovered = null;
+        // Use whole framebuffer pixels for both connections and borders at fractional zoom
+        int normalPixels = Math.max(1, Math.round(pixelsPerUnit));
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        int relatedPixels = Math.max(normalPixels + 1, Math.round(1.6f * pixelsPerUnit));
+        int selectedPixels = Math.max(relatedPixels + 1, Math.round(2.4f * pixelsPerUnit));
+        int goalPixels = Math.max(normalPixels + 1, Math.round(2 * pixelsPerUnit));
+        for (Node n : nodes) {
+            if (n.highlighted != highlighted) continue;
+            boolean output = n == goal;
+            int pixels = normalPixels;
+            if (n == selected) pixels = selectedPixels;
+            else if (n.highlighted) pixels = relatedPixels;
+            else if (selected == null && output) pixels = goalPixels;
+            float border = pixels / pixelsPerUnit;
+            if (n.stack == null || n.x + NODE_W + border < camX
+                    || n.x - border > right
+                    || n.y + NODE_H + border < camY
+                    || n.y - border > bottom)
+                continue;
+            int borderColor = output ? 0x1e1e1e : 0x555555;
+            if (selected != null) borderColor = n.highlighted ? 0x126186 : 0x737373;
+            t.setColorOpaque_I(borderColor);
+            addQuad(t, n.x - border, n.y - border, n.x + NODE_W + border, n.y + NODE_H + border);
+        }
+        t.draw();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1, 1, 1, 1);
+        // Give each sprite texel the same number of screen pixels while the icon fits beside the label
+        int iconPixels = 16 * normalPixels;
+        if (iconPixels > 22 * pixelsPerUnit) iconPixels = Math.max(1, Math.round(16 * pixelsPerUnit));
+        float iconScale = iconPixels / (16 * pixelsPerUnit);
+        for (Node n : nodes) {
+            if (n.highlighted != highlighted) continue;
+            if (n.x + NODE_W < camX || n.x > right || n.y + NODE_H < camY || n.y > bottom || n.stack == null) continue;
+            drawCard(gui, font, n, n.statusEntry(status), now, pixelsPerUnit, iconScale);
+            if (n.pattern && n.multiplePatterns) drawWarning(n.x + NODE_W - 14, n.y + NODE_H - 12);
+            if (mx >= n.x && mx < n.x + NODE_W && my >= n.y && my < n.y + NODE_H) hovered = n;
+        }
+        drawFlights(gui, now, right, bottom, highlighted);
+        return hovered;
+    }
+
+    private void drawFlights(AEBaseGui gui, long now, float right, float bottom, boolean highlighted) {
+        for (Flight flight : flights) {
+            long elapsed = now - flight.startedAt;
+            if (elapsed < 0) continue;
+            Edge edge = flight.edge;
+            if (edge.highlighted != highlighted) continue;
+            int exitX = edge.exitX(), turnY = edge.turnY(byproductLaneY);
+            int stub = exitX - edge.x1, drop = turnY - edge.y1;
+            int across = Math.abs(edge.xm - exitX), vertical = Math.abs(edge.y2 - turnY);
+            float progress = Math.max(0, Math.min(elapsed - ENDPOINT_HOLD_MS, FLIGHT_MS)) / (float) FLIGHT_MS;
+            float tail = 1 - progress;
+            progress = progress < 0.5f ? 2 * progress * progress : 1 - 2 * tail * tail;
+            float d = (stub + drop + across + vertical + edge.x2 - edge.xm) * progress;
+            float x, y;
+            if (d < stub) {
+                x = edge.x1 + d;
+                y = edge.y1;
+            } else if (d < stub + drop) {
+                x = exitX;
+                y = edge.y1 + (d - stub);
+            } else if (d < stub + drop + across) {
+                x = exitX + Math.signum(edge.xm - exitX) * (d - stub - drop);
+                y = turnY;
+            } else if (d < stub + drop + across + vertical) {
+                x = edge.xm;
+                y = turnY + Math.signum(edge.y2 - turnY) * (d - stub - drop - across);
+            } else {
+                x = edge.xm + (d - stub - drop - across - vertical);
+                y = edge.y2;
+            }
+            if (x >= camX - 8 && x <= right + 8 && y >= camY - 8 && y <= bottom + 8) {
+                GL11.glPushMatrix();
+                // AEBaseGui.drawItem adds 201 to the depth of item icons
+                Node item = edge.product ? edge.to : edge.from;
+                GL11.glTranslatef(x, y, item.itemIcon == null ? 261 : 60);
+                GL11.glScalef(0.7f, 0.7f, 1);
+                item.drawIcon(gui, -8, -8);
+                GL11.glPopMatrix();
+            }
+        }
+    }
+
     private void drawEdges(Tessellator t, float stroke, float right, float bottom,
             Map<IAEStack<?>, CraftingCpuEntry> status, boolean highlighted) {
         for (Node node : nodes) {
             for (int i = 0; i < node.out.size(); i++) {
                 Edge edge = node.out.get(i);
                 if (edge.highlighted != highlighted) continue;
-                if (Math.max(edge.x1, edge.x2) + stroke < camX || Math.min(edge.x1, edge.xm) > right
+                int exitX = edge.exitX();
+                if (Math.max(exitX, edge.x2) + stroke < camX || Math.min(edge.x1, edge.xm) > right
                         || Math.max(edge.y1, edge.y2) + stroke < camY
                         || Math.min(edge.y1, edge.y2) > bottom)
                     continue;
                 int color;
-                if (selected != null) color = highlighted ? 0x17688a : 0xbfc4c5;
+                if (selected != null) color = highlighted ? 0x17688a : 0x9fa9ac;
                 else if (edge.product) color = 0x728898;
                 else {
                     CraftingCpuEntry target = edge.to.statusEntry(status);
                     color = edge.remaining > 0 || (target != null && target.hasActiveAmount()) ? 0x5a5a5a : 0xadadad;
                 }
                 t.setColorOpaque_I(color);
-                addQuad(t, Math.min(edge.x1, edge.xm), edge.y1, Math.max(edge.x1, edge.xm) + stroke, edge.y1 + stroke);
-                addQuad(t, edge.xm, Math.min(edge.y1, edge.y2), edge.xm + stroke, Math.max(edge.y1, edge.y2) + stroke);
+                int turnY = edge.turnY(byproductLaneY);
+                if (edge.to.byproduct) {
+                    // Drop through the producer's column gap, then cross below the main graph
+                    addQuad(t, edge.x1, edge.y1, exitX + stroke, edge.y1 + stroke);
+                    addQuad(t, exitX, edge.y1, exitX + stroke, byproductLaneY + stroke);
+                }
+                addQuad(t, Math.min(exitX, edge.xm), turnY, Math.max(exitX, edge.xm) + stroke, turnY + stroke);
+                addQuad(t, edge.xm, Math.min(turnY, edge.y2), edge.xm + stroke, Math.max(turnY, edge.y2) + stroke);
                 addQuad(t, edge.xm, edge.y2, edge.x2 + stroke, edge.y2 + stroke);
             }
         }
@@ -708,7 +804,15 @@ public final class GuiCraftingDependencyGraph extends Gui {
         boolean showProgress = n == goal && goalProgress != null;
         String first = null, second = null;
         int color = 0x404040, secondColor = 0x79541e;
-        if (planning) {
+        if (n.byproduct) {
+            n.background = CANVAS;
+            first = GuiText.GraphByproduct.getLocal();
+            if (!planning) {
+                long amount = entry == null ? 0 : entry.getStoredAmount();
+                second = GuiText.Stored.getLocal() + ": " + n.shortAmount(amount);
+            }
+            secondColor = color;
+        } else if (planning) {
             GuiText label = n.missing > 0 ? GuiText.Missing
                     : n.planned > 0 ? GuiText.ToCraft : n.available > 0 ? GuiText.FromStorage : GuiText.GraphEmitted;
             long amount = n.missing > 0 ? n.missing
@@ -721,8 +825,6 @@ public final class GuiCraftingDependencyGraph extends Gui {
                 first = GuiText.Crafting.getLocal() + ": " + n.shortAmount(entry.getActiveAmount());
                 color = 0x31582c;
             } else if (stored) first = GuiText.Stored.getLocal() + ": " + n.shortAmount(entry.getStoredAmount());
-            else if (!pending && n.returns > 0)
-                first = GuiText.OutputReceived.getLocal() + ": " + n.shortAmount(n.returns);
             if (n.separateOutput) {
                 second = n.runsRemaining > 0
                         ? GuiText.GraphRuns

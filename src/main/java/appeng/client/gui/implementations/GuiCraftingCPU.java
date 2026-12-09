@@ -435,23 +435,27 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
             return;
         }
         CraftingCpuEntry entry = node.statusEntry(visualState.entries);
-        hoveredStackActiveSize = entry == null ? 0 : entry.getActiveAmount();
+        hoveredStackActiveSize = entry == null || node.isByproduct() ? 0 : entry.getActiveAmount();
         List<String> lines = new ArrayList<>();
         lines.add(node.stack.getDisplayName());
         node.addDetails(lines);
-        if (node.separateOutput) {
-            lines.add(GuiText.GraphSeeOutput.getLocal());
-            lines.add(GuiText.GraphRuns.getLocal(NumberFormat.getIntegerInstance().format(node.runsRemaining)));
+        if (node.isByproduct()) {
+            long stored = entry == null ? 0 : entry.getStoredAmount();
+            lines.add(GuiText.Stored.getLocal() + ": " + node.exactAmount(stored));
+        } else {
+            if (node.separateOutput) {
+                lines.add(GuiText.GraphSeeOutput.getLocal());
+                lines.add(GuiText.GraphRuns.getLocal(NumberFormat.getIntegerInstance().format(node.runsRemaining)));
+            }
+            if (entry != null && entry.hasStoredAmount())
+                lines.add(GuiText.Stored.getLocal() + ": " + node.exactAmount(entry.getStoredAmount()));
+            if (entry != null && entry.hasActiveAmount())
+                lines.add(GuiText.Crafting.getLocal() + ": " + node.exactAmount(entry.getActiveAmount()));
+            if (entry != null && entry.hasPendingAmount())
+                lines.add(GuiText.Scheduled.getLocal() + ": " + node.exactAmount(entry.getPendingAmount()));
+            if (node.pattern) lines.add(
+                    GuiText.PatternPushes.getLocal() + ": " + NumberFormat.getIntegerInstance().format(node.pushes));
         }
-        if (entry != null && entry.hasStoredAmount())
-            lines.add(GuiText.Stored.getLocal() + ": " + node.exactAmount(entry.getStoredAmount()));
-        if (entry != null && entry.hasActiveAmount())
-            lines.add(GuiText.Crafting.getLocal() + ": " + node.exactAmount(entry.getActiveAmount()));
-        if (entry != null && entry.hasPendingAmount())
-            lines.add(GuiText.Scheduled.getLocal() + ": " + node.exactAmount(entry.getPendingAmount()));
-        if (node.pattern)
-            lines.add(GuiText.PatternPushes.getLocal() + ": " + NumberFormat.getIntegerInstance().format(node.pushes));
-        if (node.tracksReturns()) lines.add(GuiText.OutputReceived.getLocal() + ": " + node.exactAmount(node.returns));
         addItemTooltip(node.stack, lines, !node.stack.equals(previous));
         drawTooltip(mouseX - offsetX + 10, mouseY - offsetY, lines.toArray(new String[0]));
     }
