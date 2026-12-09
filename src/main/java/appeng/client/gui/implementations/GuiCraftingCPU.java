@@ -237,7 +237,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
                 && xCoord < guiLeft + xSize - 8
                 && yCoord >= guiTop + 19
                 && yCoord < guiTop + ySize - 28) {
-            graph.beginDrag(xCoord - guiLeft, yCoord - guiTop);
+            graph.beginDrag(this, xCoord - guiLeft, yCoord - guiTop);
             return;
         }
         if (isShiftKeyDown() && this.hoveredInterfaceLocations != null) {
@@ -257,7 +257,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
     @Override
     protected void mouseClickMove(int x, int y, int button, long elapsed) {
-        if (graphOpen && button == 0) graph.drag(x - guiLeft, y - guiTop);
+        if (graphOpen && button == 0) graph.dragScrollbar(y - guiTop);
         else super.mouseClickMove(x, y, button, elapsed);
     }
 

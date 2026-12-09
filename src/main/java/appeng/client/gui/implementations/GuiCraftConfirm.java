@@ -1130,7 +1130,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
     protected void mouseClicked(int xCoord, int yCoord, int btn) {
         cpuTable.mouseClicked(xCoord - guiLeft, yCoord - guiTop, btn);
         if (btn == 0 && inGraph(xCoord, yCoord)) {
-            graph.beginDrag(xCoord - guiLeft, yCoord - guiTop);
+            graph.beginDrag(this, xCoord - guiLeft, yCoord - guiTop);
             return;
         }
         super.mouseClicked(xCoord, yCoord, btn);
@@ -1144,7 +1144,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
     protected void mouseClickMove(int x, int y, int c, long d) {
         cpuTable.mouseClickMove(x - guiLeft, y - guiTop);
         if (displayMode == DisplayMode.GRAPH && c == 0) {
-            graph.drag(x - guiLeft, y - guiTop);
+            graph.dragScrollbar(y - guiTop);
             return;
         }
         super.mouseClickMove(x, y, c, d);

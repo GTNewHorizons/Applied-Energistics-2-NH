@@ -50,6 +50,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
     private int pressX, pressY;
     private int viewportWidth, viewportHeight;
     private Node selected;
+    private final GraphConnectionsPanel connections = new GraphConnectionsPanel();
     private int inputDepth = 1, outputDepth = 1;
     private boolean planning;
     private final GuiButton outputDepthButton = new GuiButton(1, LEFT + 3, TOP + 3, 0, 20, "");
@@ -79,7 +80,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
             itemIcon = stack instanceof IAEItemStack item ? item.getItemStack() : null;
         }
 
-        private void drawIcon(AEBaseGui gui, int x, int y) {
+        void drawIcon(AEBaseGui gui, int x, int y) {
             if (itemIcon != null) {
                 gui.drawItem(x, y, itemIcon);
             } else {
@@ -117,7 +118,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
             return NumberFormat.getIntegerInstance().format(amount) + (stack.isFluid() ? " mB" : "");
         }
 
-        private String shortAmount(long amount) {
+        String shortAmount(long amount) {
             return ReadableNumberConverter.INSTANCE.toWideReadableForm(amount) + (stack.isFluid() ? " mB" : "");
         }
 
@@ -156,6 +157,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         flights.clear();
         goal = null;
         selected = null;
+        connections.reset();
         planning = false;
         goalProgress = null;
         needFit = true;
@@ -197,9 +199,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
                 }
             }
             edge.pushes = pushes;
-            long remaining = tag.getLong("remaining");
-            if (full || remaining != edge.remaining) edge.label = null;
-            edge.remaining = remaining;
+            edge.remaining = tag.getLong("remaining");
         }
         if (full) {
             int index = data.getInteger("goal");
@@ -232,13 +232,12 @@ public final class GuiCraftingDependencyGraph extends Gui {
         flights.removeIf(flight -> now - flight.startedAt >= FLIGHT_MS + ARRIVAL_MS);
     }
 
-    private static final class Edge {
+    static final class Edge {
 
         final Node from, to;
         int x1, y1, xm, x2, y2;
         long pushes, remaining;
         boolean highlighted, backEdge, product;
-        String label;
 
         Edge(Node from, Node to) {
             this.from = from;
@@ -347,13 +346,30 @@ public final class GuiCraftingDependencyGraph extends Gui {
     }
 
     public void zoomAt(int x, int y, int wheel) {
+        if (connections.contains(x, y)) {
+            connections.scrollbar.wheel(wheel);
+            return;
+        }
         float next = Math.max(0.25f, Math.min(3f, zoom * (wheel > 0 ? 1.15f : 1 / 1.15f)));
         camX += (x - LEFT) * (1 / zoom - 1 / next);
         camY += (y - TOP) * (1 / zoom - 1 / next);
         zoom = next;
     }
 
-    public void beginDrag(int x, int y) {
+    public void beginDrag(AEBaseGui gui, int x, int y) {
+        if (connections.contains(x, y)) {
+            if (connections.onClose(x, y)) select(null);
+            else if (connections.onScrollbar(x, y)) connections.scrollbar.click(gui, x, y);
+            else {
+                Node next = connections.neighborAt(selected, x, y);
+                if (next != null) {
+                    camX = next.x + NODE_W / 2f - (connections.left - LEFT) / (2 * zoom);
+                    camY = next.y + NODE_H / 2f - viewportHeight / (2 * zoom);
+                    select(next);
+                }
+            }
+            return;
+        }
         if (planning && (onButton(inputDepthButton, x, y) || onButton(outputDepthButton, x, y))) {
             if (onButton(inputDepthButton, x, y)) inputDepth = 3 - inputDepth;
             else outputDepth = 3 - outputDepth;
@@ -367,7 +383,11 @@ public final class GuiCraftingDependencyGraph extends Gui {
         pressY = dragY = y;
     }
 
-    public void drag(int x, int y) {
+    public void dragScrollbar(int y) {
+        connections.scrollbar.clickMove(y);
+    }
+
+    private void panTo(int x, int y) {
         if (!dragging) return;
         if (!panned && Math.abs(x - pressX) <= 2 && Math.abs(y - pressY) <= 2) return;
         panned = true;
@@ -378,17 +398,24 @@ public final class GuiCraftingDependencyGraph extends Gui {
     }
 
     public void endDrag(int x, int y) {
+        connections.scrollbar.release();
         if (!dragging) return;
-        drag(x, y);
+        panTo(x, y);
         dragging = false;
         if (panned || x < LEFT || y < TOP || x >= LEFT + viewportWidth || y >= TOP + viewportHeight) return;
         float worldX = (x - LEFT) / zoom + camX;
         float worldY = (y - TOP) / zoom + camY;
         Node hit = null;
         for (Node n : nodes) {
-            if (worldX >= n.x && worldX < n.x + NODE_W && worldY >= n.y && worldY < n.y + NODE_H) hit = n;
+            if (n.stack != null && worldX >= n.x && worldX < n.x + NODE_W && worldY >= n.y && worldY < n.y + NODE_H)
+                hit = n;
         }
-        selected = selected == hit ? null : hit;
+        select(selected == hit ? null : hit);
+    }
+
+    private void select(Node node) {
+        selected = node;
+        connections.reset();
         highlight();
     }
 
@@ -430,6 +457,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
             camY = (minY + maxY - height / zoom) / 2;
             needFit = false;
         }
+        panTo(mouseX, mouseY);
         int scale = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
         GL11.glPushAttrib(GL11.GL_SCISSOR_BIT | GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
         GL11.glDisable(GL11.GL_LIGHTING);
@@ -505,13 +533,6 @@ public final class GuiCraftingDependencyGraph extends Gui {
         t.draw();
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(1, 1, 1, 1);
-        for (Node source : nodes) {
-            for (Edge edge : source.out) {
-                if (edge.remaining <= 0 || edge.xm < camX || edge.x1 > right || edge.y1 < camY || edge.y1 - 6 > bottom)
-                    continue;
-                drawDemand(font, edge);
-            }
-        }
         for (Node n : nodes) {
             if (n.x + NODE_W < camX || n.x > right || n.y + NODE_H < camY || n.y > bottom || n.stack == null) continue;
             drawCard(gui, font, n, n.statusEntry(status), now);
@@ -559,10 +580,14 @@ public final class GuiCraftingDependencyGraph extends Gui {
             }
             inputDepthButton.drawButton(mc, mouseX, mouseY);
             outputDepthButton.drawButton(mc, mouseX, mouseY);
-            if (onButton(inputDepthButton, mouseX, mouseY) || onButton(outputDepthButton, mouseX, mouseY)) {
-                gui.drawTooltip(mouseX + 10, mouseY, GuiText.GraphFocusHelp.getLocal());
-                return null;
-            }
+        }
+        if (selected != null) {
+            connections.draw(gui, selected, width, height, planning, mouseX, mouseY);
+            if (connections.contains(mouseX, mouseY)) return null;
+        }
+        if (planning && (onButton(inputDepthButton, mouseX, mouseY) || onButton(outputDepthButton, mouseX, mouseY))) {
+            gui.drawTooltip(mouseX + 10, mouseY, GuiText.GraphFocusHelp.getLocal());
+            return null;
         }
         return mouseX >= LEFT && mouseX < LEFT + width && mouseY >= TOP && mouseY < TOP + height ? hovered : null;
     }
@@ -579,24 +604,6 @@ public final class GuiCraftingDependencyGraph extends Gui {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         drawRect(x + 5, y + 3, x + 7, y + 7, 0xffffffff);
         drawRect(x + 5, y + 8, x + 7, y + 9, 0xffffffff);
-    }
-
-    private static void drawDemand(FontRenderer font, Edge edge) {
-        if (edge.label == null) {
-            String amount = ReadableNumberConverter.INSTANCE.toWideReadableForm(edge.remaining);
-            if (edge.from.stack.isFluid()) amount += " mB";
-            String label = GuiText.GraphEdgeNeed.getLocal(amount);
-            int room = edge.xm - edge.x1 - 6;
-            if (font.getStringWidth(label) * 0.55f > room)
-                label = edge.from.stack.isFluid() ? amount : amount + "Ä‚â€”";
-            edge.label = font.getStringWidth(label) * 0.55f <= room ? label : "";
-        }
-        if (edge.label.isEmpty()) return;
-        GL11.glPushMatrix();
-        GL11.glTranslatef(edge.x1 + 3, edge.y1 - 6, 0);
-        GL11.glScalef(0.55f, 0.55f, 1);
-        font.drawString(edge.label, 0, 0, 0x303030);
-        GL11.glPopMatrix();
     }
 
     private void drawDots(int width, int height) {
