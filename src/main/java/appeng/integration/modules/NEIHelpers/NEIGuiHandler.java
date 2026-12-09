@@ -6,6 +6,7 @@ import net.minecraft.util.EnumChatFormatting;
 import net.minecraftforge.fluids.FluidStack;
 
 import appeng.client.gui.implementations.GuiCraftConfirm;
+import appeng.client.gui.implementations.GuiCraftingCPU;
 import appeng.client.gui.implementations.GuiCraftingStatus;
 import appeng.client.gui.implementations.GuiInterfaceTerminal;
 import appeng.client.gui.implementations.GuiMEMonitorable;
@@ -34,6 +35,7 @@ public class NEIGuiHandler extends INEIGuiAdapter {
 
     @Override
     public boolean hideItemPanelSlot(GuiContainer gui, int x, int y, int w, int h) {
+        if (gui instanceof GuiCraftingCPU cpu && cpu.graphIntersects(x, y, w, h)) return true;
         if (gui instanceof GuiCraftingStatus) {
             return ((GuiCraftingStatus) gui).hideItemPanelSlot(x, y, w, h);
         } else if (gui instanceof GuiCraftConfirm) {

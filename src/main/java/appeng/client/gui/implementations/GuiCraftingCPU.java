@@ -15,6 +15,7 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
 import org.apache.commons.lang3.time.DurationFormatUtils;
 import org.lwjgl.opengl.GL11;
@@ -31,8 +32,11 @@ import appeng.api.util.NamedDimensionalCoord;
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.IGuiTooltipHandler;
 import appeng.client.gui.widgets.GuiAeButton;
+import appeng.client.gui.widgets.GuiCraftingCPUTable;
+import appeng.client.gui.widgets.GuiCraftingDependencyGraph;
 import appeng.client.gui.widgets.GuiImgButton;
 import appeng.client.gui.widgets.GuiScrollbar;
+import appeng.client.gui.widgets.GuiSimpleImgButton;
 import appeng.client.gui.widgets.ITooltip;
 import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.client.render.highlighter.BlockPosHighlighter;
@@ -80,6 +84,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
     private static final int SUSPEND_HEIGHT = 20;
     private static final int SUSPEND_WIDTH = 50;
 
+    private static final int SEARCH_WIDTH = 56;
     private static final int TITLE_TOP_OFFSET = 7;
     private static final int TITLE_LEFT_OFFSET = 8;
     private static final int REMAINING_OPERATIONS_RIGHT_OFFSET = 128;
@@ -107,10 +112,14 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
     protected int rows = DISPLAYED_ROWS;
 
+    private final GuiCraftingDependencyGraph graph = new GuiCraftingDependencyGraph();
+    private GuiSimpleImgButton graphButton;
+    protected boolean graphOpen;
     private GuiButton cancel;
     private GuiAeButton suspend;
     private GuiImgButton toggleHideStored;
     private GuiImgButton changeAllow;
+    private final GuiScrollbar listScrollBar = new GuiScrollbar();
     private MEGuiTextField searchField;
     private int remainingOperations;
     private int hoveredVisibleIndex = -1;
@@ -127,7 +136,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         this.container = container;
         this.ySize = GUI_HEIGHT;
         this.xSize = GUI_WIDTH;
-        this.setScrollBar(new GuiScrollbar());
+        this.setScrollBar(listScrollBar);
     }
 
     public void clearItems() {
@@ -176,6 +185,15 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
     protected void actionPerformed(final GuiButton btn) {
         super.actionPerformed(btn);
 
+        if (btn == graphButton) {
+            graphOpen = !graphOpen;
+            graph.reset();
+            hoveredStack = null;
+            hoveredInterfaceLocations = null;
+            setWorldAndResolution(mc, width, height);
+            sendConfigPacket("TileCrafting.Graph", Boolean.toString(graphOpen));
+            return;
+        }
         if (this.cancel == btn) {
             this.sendConfigPacket("TileCrafting.Cancel", "Cancel");
             return;
@@ -213,6 +231,15 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
     @Override
     protected void mouseClicked(final int xCoord, final int yCoord, final int btn) {
+        if (graphOpen && btn == 0
+                && !isShiftKeyDown()
+                && xCoord >= guiLeft + 8
+                && xCoord < guiLeft + xSize - 8
+                && yCoord >= guiTop + 19
+                && yCoord < guiTop + ySize - 28) {
+            graph.beginDrag(xCoord - guiLeft, yCoord - guiTop);
+            return;
+        }
         if (isShiftKeyDown() && this.hoveredInterfaceLocations != null) {
             this.highlightHoveredInterfaces();
         } else if (this.hoveredStack != null && btn == 2) {
@@ -225,7 +252,19 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         }
 
         super.mouseClicked(xCoord, yCoord, btn);
-        this.searchField.mouseClicked(xCoord, yCoord, btn);
+        if (!graphOpen) this.searchField.mouseClicked(xCoord, yCoord, btn);
+    }
+
+    @Override
+    protected void mouseClickMove(int x, int y, int button, long elapsed) {
+        if (graphOpen && button == 0) graph.drag(x - guiLeft, y - guiTop);
+        else super.mouseClickMove(x, y, button, elapsed);
+    }
+
+    @Override
+    protected void mouseMovedOrUp(int x, int y, int button) {
+        if (button == 0) graph.endDrag(x - guiLeft, y - guiTop);
+        super.mouseMovedOrUp(x, y, button);
     }
 
     private void highlightHoveredInterfaces() {
@@ -250,7 +289,20 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
     @Override
     public void initGui() {
+        int sidebar = this instanceof GuiCraftingStatus ? GuiCraftingCPUTable.CPU_TABLE_WIDTH : 0;
+        if (graphOpen) {
+            // Reserve side columns for NEI bookmarks and items at the current GUI scale
+            int margin = Math.min(width / 7, Math.max(0, (width - sidebar - 216) / 2));
+            xSize = Math.min(760, width - sidebar - 2 * margin);
+            ySize = Math.min(366, Math.min(height - 46, Math.max(GUI_HEIGHT, height * 3 / 4)));
+            graph.fit();
+        } else if (!(this instanceof GuiCraftingStatus)) {
+            xSize = GUI_WIDTH;
+            ySize = GUI_HEIGHT;
+        }
+        setScrollBar(graphOpen ? null : listScrollBar);
         super.initGui();
+        if (graphOpen) guiLeft = (width - xSize + sidebar) / 2;
         this.cancel = new GuiButton(
                 0,
                 this.guiLeft + CANCEL_LEFT_OFFSET,
@@ -277,7 +329,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
                 Settings.CRAFTING_ALLOW,
                 CraftingAllow.ALLOW_ALL);
 
-        this.searchField = new MEGuiTextField(76, 12, "Search") {
+        this.searchField = new MEGuiTextField(SEARCH_WIDTH, 12, "Search") {
 
             @Override
             public void onTextChange(final String oldText) {
@@ -288,6 +340,13 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         this.searchField.x = this.guiLeft + this.xSize - 101;
         this.searchField.y = this.guiTop + 5;
 
+        graphButton = new GuiSimpleImgButton(
+                guiLeft + xSize - 43,
+                guiTop + 2,
+                13 * 16 + 3,
+                (graphOpen ? GuiText.GraphListMode : GuiText.GraphPlanMode).getLocal());
+        this.buttonList.add(graphButton);
+        toggleHideStored.visible = !graphOpen;
         this.buttonList.add(this.toggleHideStored);
         this.buttonList.add(this.cancel);
         this.buttonList.add(this.suspend);
@@ -305,8 +364,8 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
     protected void updateScrollBar() {
         final int size = this.visualState.filteredSize();
-        this.getScrollBar().setTop(SCROLLBAR_TOP).setLeft(SCROLLBAR_LEFT).setHeight(this.getScrollBarHeight());
-        this.getScrollBar().setRange(0, (size + 2) / ITEMS_PER_ROW - this.rows, 1);
+        listScrollBar.setTop(SCROLLBAR_TOP).setLeft(SCROLLBAR_LEFT).setHeight(this.getScrollBarHeight());
+        listScrollBar.setRange(0, (size + 2) / ITEMS_PER_ROW - this.rows, 1);
     }
 
     protected int getScrollBarHeight() {
@@ -356,7 +415,45 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
     @Override
     public void drawFG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
         this.drawHeader();
-        this.drawVisibleEntries();
+        if (!graphOpen) {
+            this.drawVisibleEntries();
+            return;
+        }
+        GuiCraftingDependencyGraph.Node node = graph.draw(
+                this,
+                offsetX,
+                offsetY,
+                xSize - 16,
+                ySize - 47,
+                mouseX - offsetX,
+                mouseY - offsetY,
+                visualState.entries);
+        IAEStack<?> previous = hoveredStack;
+        hoveredStack = node == null ? null : node.stack;
+        if (node == null) {
+            hoveredInterfaceLocations = null;
+            return;
+        }
+        CraftingCpuEntry entry = node.statusEntry(visualState.entries);
+        hoveredStackActiveSize = entry == null ? 0 : entry.getActiveAmount();
+        List<String> lines = new ArrayList<>();
+        lines.add(node.stack.getDisplayName());
+        node.addDetails(lines);
+        if (node.separateOutput) {
+            lines.add(GuiText.GraphSeeOutput.getLocal());
+            lines.add(GuiText.GraphRuns.getLocal(NumberFormat.getIntegerInstance().format(node.runsRemaining)));
+        }
+        if (entry != null && entry.hasStoredAmount())
+            lines.add(GuiText.Stored.getLocal() + ": " + node.exactAmount(entry.getStoredAmount()));
+        if (entry != null && entry.hasActiveAmount())
+            lines.add(GuiText.Crafting.getLocal() + ": " + node.exactAmount(entry.getActiveAmount()));
+        if (entry != null && entry.hasPendingAmount())
+            lines.add(GuiText.Scheduled.getLocal() + ": " + node.exactAmount(entry.getPendingAmount()));
+        if (node.pattern)
+            lines.add(GuiText.PatternPushes.getLocal() + ": " + NumberFormat.getIntegerInstance().format(node.pushes));
+        if (node.tracksReturns()) lines.add(GuiText.OutputReceived.getLocal() + ": " + node.exactAmount(node.returns));
+        addItemTooltip(node.stack, lines, !node.stack.equals(previous));
+        drawTooltip(mouseX - offsetX + 10, mouseY - offsetY, lines.toArray(new String[0]));
     }
 
     private void drawHeader() {
@@ -629,20 +726,30 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
     @Override
     public void drawBG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
+        if (graphOpen) {
+            drawGraphPanel(offsetX, offsetY);
+            return;
+        }
         this.bindTexture("guis/craftingcpu.png");
         this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, this.ySize);
         this.drawSearch();
     }
 
     public void drawSearch() {
+        if (graphOpen) return;
         this.bindTexture("guis/searchField.png");
-        this.drawTexturedModalRect(this.guiLeft + this.xSize - 101, this.guiTop + 5, 0, 0, 76, 12);
+        this.drawTexturedModalRect(searchField.x, searchField.y, 0, 0, SEARCH_WIDTH - 2, 12);
+        this.drawTexturedModalRect(searchField.x + SEARCH_WIDTH - 2, searchField.y, 74, 0, 2, 12);
         this.searchField.drawTextBox();
     }
 
     @Override
     protected void keyTyped(final char character, final int key) {
-        if (!this.searchField.textboxKeyTyped(character, key)) {
+        if (graphOpen && key == org.lwjgl.input.Keyboard.KEY_F) {
+            graph.fit();
+            return;
+        }
+        if (graphOpen || !this.searchField.textboxKeyTyped(character, key)) {
             super.keyTyped(character, key);
         }
     }
@@ -662,8 +769,33 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
         this.hoveredInterfaceLocations = locations;
     }
 
+    public boolean graphIntersects(int x, int y, int w, int h) {
+        return graphOpen && x < guiLeft + xSize && x + w > guiLeft && y < guiTop + ySize && y + h > guiTop - 4;
+    }
+
+    protected void drawGraphPanel(int x, int y) {
+        drawRect(x - 1, y - 1, x + xSize + 1, y + ySize + 1, 0xff181818);
+        drawRect(x, y, x + xSize, y + ySize, 0xff373737);
+        drawRect(x, y, x + xSize - 2, y + ySize - 2, 0xffffffff);
+        drawRect(x + 2, y + 2, x + xSize - 2, y + ySize - 2, 0xffc6c6c6);
+    }
+
+    @Override
+    protected boolean mouseWheelEvent(int x, int y, int wheel) {
+        if (graphOpen && x >= guiLeft + 8 && x < guiLeft + xSize - 8 && y >= guiTop + 19 && y < guiTop + ySize - 28) {
+            graph.zoomAt(x - guiLeft, y - guiTop, wheel);
+            return true;
+        }
+        return super.mouseWheelEvent(x, y, wheel);
+    }
+
+    public void updateGraph(NBTTagCompound data) {
+        if (graphOpen) graph.apply(data);
+    }
+
     public void postVisualEntryUpdate(final CraftingCpuEntry[] updates, final boolean clearFirst,
             final int remainingOperations) {
+        if (clearFirst) graph.reset();
         this.visualState.applyEntryUpdates(updates, clearFirst);
         this.remainingOperations = remainingOperations;
         this.rebuildFilteredEntries();
