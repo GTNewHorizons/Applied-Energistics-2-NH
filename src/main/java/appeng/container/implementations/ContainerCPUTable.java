@@ -12,6 +12,8 @@ import java.util.function.Predicate;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
+import org.jspecify.annotations.Nullable;
+
 import com.google.common.collect.ImmutableSet;
 
 import appeng.api.config.CPUSortBy;
@@ -26,6 +28,7 @@ import appeng.container.interfaces.ICraftingCPUSelectorContainer;
 import appeng.core.AELog;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketCraftingCPUTableUpdate;
+import appeng.me.cluster.implementations.CraftingCPUCluster;
 import appeng.util.Platform;
 
 public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
@@ -37,6 +40,8 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
     private final WeakHashMap<ICraftingCPU, Integer> cpuSerialMap = new WeakHashMap<>();
     private int nextCpuSerial = 1;
     private int lastUpdate = 0;
+
+    private static final int REFRESH_NOW = 21;
 
     @GuiSync(0)
     public int selectedCpuSerial = -1;
@@ -78,6 +83,8 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
     private static final Comparator<CraftingCPUStatus> CPU_COMPARATOR_AUTOMATION = Comparator
             .comparingInt((CraftingCPUStatus status) -> automationSortOrder(status.allowMode()))
             .thenComparing(CPU_COMPARATOR);
+    private static final Comparator<CraftingCPUStatus> CPU_COMPARATOR_PRIORITY = Comparator
+            .comparingInt(CraftingCPUStatus::getPriority).reversed().thenComparing(CPU_COMPARATOR);
 
     /**
      * @param parent         Container parent, of which this is a field
@@ -156,21 +163,7 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
     }
 
     private void sortCPUs() {
-        Comparator<CraftingCPUStatus> comparator = getComparatorForSortMode();
-        if (this.cpuSortDirection == SortDir.DESCENDING) {
-            comparator = comparator.reversed();
-        }
-        this.cpus.sort(comparator);
-    }
-
-    private Comparator<CraftingCPUStatus> getComparatorForSortMode() {
-        return switch (cpuSortMode) {
-            case CRAFTING -> CPU_COMPARATOR_CRAFTING;
-            case AUTOMATION -> CPU_COMPARATOR_AUTOMATION;
-            case STORAGE_MEMORY -> CPU_COMPARATOR_STORAGE;
-            case COPROCESSORS -> CPU_COMPARATOR_COPROCESSORS;
-            default -> CPU_COMPARATOR;
-        };
+        this.cpus.sort(getComparatorFor(this.cpuSortMode, this.cpuSortDirection));
     }
 
     public static Comparator<CraftingCPUStatus> getComparatorFor(CPUSortBy sortBy, SortDir sortDirection) {
@@ -179,6 +172,7 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
             case AUTOMATION -> CPU_COMPARATOR_AUTOMATION;
             case STORAGE_MEMORY -> CPU_COMPARATOR_STORAGE;
             case COPROCESSORS -> CPU_COMPARATOR_COPROCESSORS;
+            case PRIORITY -> CPU_COMPARATOR_PRIORITY;
             default -> CPU_COMPARATOR;
         };
         return sortDirection == SortDir.DESCENDING ? comparator.reversed() : comparator;
@@ -230,15 +224,7 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
                 serial = -1;
             }
 
-            ICraftingCPU newSelectedCpu = null;
-            if (serial != -1) {
-                for (ICraftingCPU cpu : lastCpuSet) {
-                    if (cpuSerialMap.getOrDefault(cpu, -1) == serial) {
-                        newSelectedCpu = cpu;
-                        break;
-                    }
-                }
-            }
+            final ICraftingCPU newSelectedCpu = serial != -1 ? findCpuBySerial(serial) : null;
 
             this.selectedCpuSerial = serial;
             if (onCPUChange != null) {
@@ -258,7 +244,7 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
         }
         this.cpuSortMode = values[mode];
         this.sortCPUs();
-        this.lastUpdate = 21;
+        this.lastUpdate = REFRESH_NOW;
     }
 
     @Override
@@ -272,7 +258,40 @@ public class ContainerCPUTable implements ICraftingCPUSelectorContainer {
         }
         this.cpuSortDirection = values[mode];
         this.sortCPUs();
-        this.lastUpdate = 21;
+        this.lastUpdate = REFRESH_NOW;
+    }
+
+    @Override
+    public void adjustCpuPriority(int serial, int delta) {
+        if (!Platform.isServer() || delta == 0) {
+            return;
+        }
+
+        final ICraftingCPU cpu = findCpuBySerial(serial);
+
+        if (cpu == null) {
+            return;
+        }
+
+        cpu.setPriority(CraftingCPUCluster.clampPriority((long) cpu.getPriority() + delta));
+
+        // Rebuild and resend on the next tick
+        this.lastUpdate = REFRESH_NOW;
+    }
+
+    @Nullable
+    private ICraftingCPU findCpuBySerial(int serial) {
+        if (lastCpuSet == null) {
+            return null;
+        }
+
+        for (ICraftingCPU cpu : lastCpuSet) {
+            if (cpuSerialMap.getOrDefault(cpu, -1) == serial) {
+                return cpu;
+            }
+        }
+
+        return null;
     }
 
     public List<CraftingCPUStatus> getCPUs() {
