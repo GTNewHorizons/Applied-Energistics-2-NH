@@ -417,12 +417,17 @@ public final class GuiCraftingDependencyGraph extends Gui {
         needFit = true;
     }
 
+    private float fitScale() {
+        return Math.min(Math.max(1, viewportWidth) / (maxX + 40), Math.max(1, viewportHeight) / (maxY - minY + 40));
+    }
+
     public void zoomAt(int x, int y, int wheel) {
         if (connections.contains(x, y)) {
             connections.scrollbar.wheel(wheel);
             return;
         }
-        float next = Math.max(0.25f, Math.min(3f, zoom * (wheel > 0 ? 1.15f : 1 / 1.15f)));
+        float minZoom = Math.min(0.125f, fitScale());
+        float next = Math.max(minZoom, Math.min(3f, zoom * (wheel > 0 ? 1.15f : 1 / 1.15f)));
         camX += (x - LEFT) * (1 / zoom - 1 / next);
         camY += (y - TOP) * (1 / zoom - 1 / next);
         zoom = next;
@@ -524,7 +529,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         viewportWidth = width;
         viewportHeight = height;
         if (needFit && !nodes.isEmpty()) {
-            zoom = Math.max(0.3f, Math.min(1.5f, Math.min(width / (maxX + 40), height / (maxY - minY + 40))));
+            zoom = Math.max(0.3f, Math.min(1.5f, fitScale()));
             camX = (maxX - width / zoom) / 2;
             camY = (minY + maxY - height / zoom) / 2;
             needFit = false;
