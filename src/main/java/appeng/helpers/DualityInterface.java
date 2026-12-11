@@ -144,6 +144,8 @@ import appeng.util.inv.WrapperInvSlot;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.metatileentity.BaseMetaPipeEntity;
+import vswe.stevesfactory.blocks.BlockCableDirectionAdvanced;
+import vswe.stevesfactory.blocks.TileEntityRelay;
 
 public class DualityInterface implements IGridTickable, IStorageMonitorable, IInventoryDestination, IAEAppEngInventory,
         IConfigManagerHost, ICraftingProvider, IUpgradeableHost, IPriorityHost, IGridProxyable, IStorageInterceptor {
@@ -1578,106 +1580,145 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         }
 
         final EnumSet<ForgeDirection> possibleDirections = this.iHost.getTargets();
+        final List<TileEntity> relays = Platform.isSFMLoaded ? new ArrayList<>() : Collections.emptyList();
         for (final ForgeDirection direction : possibleDirections) {
             final int xPos = hostTile.xCoord + direction.offsetX;
             final int yPos = hostTile.yCoord + direction.offsetY;
             final int zPos = hostTile.zCoord + direction.offsetZ;
             final TileEntity directedTile = hostWorld.getTileEntity(xPos, yPos, zPos);
 
-            if (directedTile == null) {
-                continue;
-            }
-
-            if (directedTile instanceof IInterfaceHost) {
-                try {
-                    if (((IInterfaceHost) directedTile).getInterfaceDuality().sameGrid(this.gridProxy.getGrid())) {
-                        continue;
-                    }
-                } catch (final GridAccessException e) {
-                    continue;
-                }
-            }
-
-            ICraftingIconProvider craftingIconProvider = getCapability(directedTile, ICraftingIconProvider.class);
-            if (craftingIconProvider != null) {
-                final ItemStack icon = craftingIconProvider.getMachineCraftingIcon();
+            if (Platform.isSFMLoaded && directedTile instanceof TileEntityRelay) {
+                relays.add(directedTile);
+            } else if (directedTile != null) {
+                final ItemStack icon = getTargetCraftingIcon(hostTile, direction, directedTile, customName);
                 if (icon != null) {
-                    if (customName != null) {
-                        icon.setStackDisplayName(customName);
-                    }
-                    return icon;
-                }
-            }
-
-            final InventoryAdaptor adaptor = InventoryAdaptor.getAdaptor(directedTile, direction.getOpposite());
-            // EnderIO conduits and GT pipes are transport, not a target machine
-            if (adaptor instanceof AdaptorConduitBandle
-                    || (Platform.isGTLoaded && directedTile instanceof BaseMetaPipeEntity)) {
-                continue;
-            }
-            if (directedTile instanceof ICraftingMachine || adaptor != null) {
-                if (directedTile instanceof IInventory && ((IInventory) directedTile).getSizeInventory() == 0) {
-                    continue;
-                }
-
-                if (directedTile instanceof ISidedInventory) {
-                    final int[] sides = ((ISidedInventory) directedTile)
-                            .getAccessibleSlotsFromSide(direction.getOpposite().ordinal());
-
-                    if (sides == null || sides.length == 0) {
-                        continue;
-                    }
-                }
-
-                final Block directedBlock = hostWorld.getBlock(xPos, yPos, zPos);
-                ItemStack what = new ItemStack(
-                        directedBlock,
-                        1,
-                        directedBlock.getDamageValue(hostWorld, xPos, yPos, zPos));
-                try {
-                    Vec3 from = Vec3
-                            .createVectorHelper(hostTile.xCoord + 0.5, hostTile.yCoord + 0.5, hostTile.zCoord + 0.5);
-                    from = from
-                            .addVector(direction.offsetX * 0.501, direction.offsetY * 0.501, direction.offsetZ * 0.501);
-                    final Vec3 to = from.addVector(direction.offsetX, direction.offsetY, direction.offsetZ);
-                    final MovingObjectPosition mop = hostWorld.rayTraceBlocks(from, to, true);
-                    if (mop != null && !BAD_BLOCKS.contains(directedBlock)) {
-                        if (mop.blockX == directedTile.xCoord && mop.blockY == directedTile.yCoord
-                                && mop.blockZ == directedTile.zCoord) {
-                            final ItemStack g = directedBlock.getPickBlock(
-                                    mop,
-                                    hostWorld,
-                                    directedTile.xCoord,
-                                    directedTile.yCoord,
-                                    directedTile.zCoord,
-                                    null);
-                            if (g != null) {
-                                what = g;
-                            }
-                        }
-                    }
-                } catch (final Throwable t) {
-                    BAD_BLOCKS.add(directedBlock); // nope!
-                }
-
-                if (what.getItem() != null) {
-                    if (customName != null) {
-                        what.setStackDisplayName(customName);
-                    }
-                    return what;
-                }
-
-                final Item item = Item.getItemFromBlock(directedBlock);
-                if (item != null) {
-                    final ItemStack icon = new ItemStack(item);
-                    if (customName != null) {
-                        icon.setStackDisplayName(customName);
-                    }
                     return icon;
                 }
             }
         }
 
+        for (final TileEntity relay : relays) {
+            final ItemStack icon = getRelayedCraftingIcon(relay, customName);
+            if (icon != null) {
+                return icon;
+            }
+        }
+        return null;
+    }
+
+    private ItemStack getRelayedCraftingIcon(TileEntity target, final String customName) {
+        final World world = target.getWorldObj();
+        final HashSet<TileEntity> visited = new HashSet<>();
+        // SFM stops item forwarding after 512 relays.
+        while (target instanceof TileEntityRelay relay && visited.size() < 512 && visited.add(relay)) {
+            final int side = BlockCableDirectionAdvanced.getSideMeta(relay.getBlockMetadata());
+            final ForgeDirection direction = ForgeDirection.VALID_DIRECTIONS[side
+                    % ForgeDirection.VALID_DIRECTIONS.length];
+            final int x = relay.xCoord + direction.offsetX;
+            final int y = relay.yCoord + direction.offsetY;
+            final int z = relay.zCoord + direction.offsetZ;
+            if (!world.blockExists(x, y, z)) {
+                return null;
+            }
+            target = world.getTileEntity(x, y, z);
+            if (!(target instanceof TileEntityRelay)) {
+                return target instanceof IInventory ? getTargetCraftingIcon(relay, direction, target, customName)
+                        : null;
+            }
+        }
+        return null;
+    }
+
+    private ItemStack getTargetCraftingIcon(final TileEntity hostTile, final ForgeDirection direction,
+            final TileEntity directedTile, final String customName) {
+        final World hostWorld = hostTile.getWorldObj();
+        final int xPos = directedTile.xCoord;
+        final int yPos = directedTile.yCoord;
+        final int zPos = directedTile.zCoord;
+        if (directedTile instanceof IInterfaceHost) {
+            try {
+                if (((IInterfaceHost) directedTile).getInterfaceDuality().sameGrid(this.gridProxy.getGrid())) {
+                    return null;
+                }
+            } catch (final GridAccessException e) {
+                return null;
+            }
+        }
+
+        ICraftingIconProvider craftingIconProvider = getCapability(directedTile, ICraftingIconProvider.class);
+        if (craftingIconProvider != null) {
+            final ItemStack icon = craftingIconProvider.getMachineCraftingIcon();
+            if (icon != null) {
+                if (customName != null) {
+                    icon.setStackDisplayName(customName);
+                }
+                return icon;
+            }
+        }
+
+        final InventoryAdaptor adaptor = InventoryAdaptor.getAdaptor(directedTile, direction.getOpposite());
+        // EnderIO conduits and GT pipes are transport, not a target machine
+        if (adaptor instanceof AdaptorConduitBandle
+                || (Platform.isGTLoaded && directedTile instanceof BaseMetaPipeEntity)) {
+            return null;
+        }
+        if (directedTile instanceof ICraftingMachine || adaptor != null) {
+            if (directedTile instanceof IInventory && ((IInventory) directedTile).getSizeInventory() == 0) {
+                return null;
+            }
+
+            if (directedTile instanceof ISidedInventory) {
+                final int[] sides = ((ISidedInventory) directedTile)
+                        .getAccessibleSlotsFromSide(direction.getOpposite().ordinal());
+
+                if (sides == null || sides.length == 0) {
+                    return null;
+                }
+            }
+
+            final Block directedBlock = hostWorld.getBlock(xPos, yPos, zPos);
+            ItemStack what = new ItemStack(directedBlock, 1, directedBlock.getDamageValue(hostWorld, xPos, yPos, zPos));
+            try {
+                Vec3 from = Vec3
+                        .createVectorHelper(hostTile.xCoord + 0.5, hostTile.yCoord + 0.5, hostTile.zCoord + 0.5);
+                from = from.addVector(direction.offsetX * 0.501, direction.offsetY * 0.501, direction.offsetZ * 0.501);
+                final Vec3 to = from.addVector(direction.offsetX, direction.offsetY, direction.offsetZ);
+                final MovingObjectPosition mop = hostWorld.rayTraceBlocks(from, to, true);
+                if (mop != null && !BAD_BLOCKS.contains(directedBlock)) {
+                    if (mop.blockX == directedTile.xCoord && mop.blockY == directedTile.yCoord
+                            && mop.blockZ == directedTile.zCoord) {
+                        final ItemStack g = directedBlock.getPickBlock(
+                                mop,
+                                hostWorld,
+                                directedTile.xCoord,
+                                directedTile.yCoord,
+                                directedTile.zCoord,
+                                null);
+                        if (g != null) {
+                            what = g;
+                        }
+                    }
+                }
+            } catch (final Throwable t) {
+                BAD_BLOCKS.add(directedBlock); // nope!
+            }
+
+            if (what.getItem() != null) {
+                if (customName != null) {
+                    what.setStackDisplayName(customName);
+                }
+                return what;
+            }
+
+            final Item item = Item.getItemFromBlock(directedBlock);
+            if (item != null) {
+                final ItemStack icon = new ItemStack(item);
+                if (customName != null) {
+                    icon.setStackDisplayName(customName);
+                }
+                return icon;
+            }
+        }
         return null;
     }
 
