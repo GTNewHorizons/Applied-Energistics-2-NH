@@ -220,6 +220,10 @@ public abstract class TileWirelessBase extends AENetworkTile implements IColorab
         return location;
     }
 
+    public void resetLocation() {
+        location = null;
+    }
+
     public void setConnectionsPowerDraw() {
         double idlePowerUse = getConnectedTiles().stream().mapToDouble(tile -> {
             int dx = this.xCoord - tile.xCoord;
