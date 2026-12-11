@@ -99,5 +99,6 @@ Thanks to
 * Notch et al for Minecraft
 * Lex et al for MinecraftForge
 * AlgorithmX2 for AppliedEnergistics2
+* aaronmahlke for [AE2 Lattice](https://github.com/aaronmahlke/ae2-lattice), whose graph layout and rendering we adapted for the compact crafting graph ([MIT](archive/original-ae2-lattice-license.txt))
 * all [contributors](https://github.com/GTNewHorizons/Applied-Energistics-2-NH/graphs/contributors)
 * Credit to [AE2 1.18](https://github.com/AppliedEnergistics/Applied-Energistics-2) for texture contributions.

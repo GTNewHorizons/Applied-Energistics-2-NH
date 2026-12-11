@@ -103,6 +103,7 @@ public class CraftingJobV2<StackType extends IAEStack<StackType>>
                 // can not serialize any more items, cut off the tree
                 AELog.warn(e, "Ran out of assigned space for crafting tree serialization");
                 serializer.doBestEffortWork();
+                job.originalRequest.incomplete = true;
                 break;
             }
         }
