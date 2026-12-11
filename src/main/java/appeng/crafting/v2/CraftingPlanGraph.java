@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -30,6 +32,7 @@ public final class CraftingPlanGraph {
     private final Map<Recipe, Card> recipes = new LinkedHashMap<>();
     private final Map<IAEStack<?>, Card> materials = new HashMap<>(), external = new HashMap<>();
     private final Map<IAEStack<?>, List<Card>> producers = new LinkedHashMap<>();
+    private final Set<IAEStack<?>> secondaryOutputs = new LinkedHashSet<>();
     private final Map<CraftFromPatternTask, Card> resolvedRecipes = new IdentityHashMap<>();
     private final ArrayDeque<Branch> branches = new ArrayDeque<>();
     private final List<Branch> resolved = new ArrayList<>();
@@ -75,16 +78,26 @@ public final class CraftingPlanGraph {
                 AEItemStack.create(task.pattern.getPattern()),
                 stacks(task.recipeInputs),
                 stacks(task.recipeOutputs));
-        return recipes.computeIfAbsent(identity, key -> {
+        Card recipe = recipes.computeIfAbsent(identity, key -> {
             IAEStack<?>[] outputs = task.recipeOutputs;
             Card card = card(outputs[0]);
             card.tag.setBoolean("pattern", true);
             card.tag.setTag("inputs", key.inputs);
             card.tag.setTag("outputs", key.outputs);
-            for (IAEStack<?> output : outputs)
-                producers.computeIfAbsent(output, ignored -> new ArrayList<>()).add(card);
+            for (int i = 0; i < outputs.length; i++) {
+                producers.computeIfAbsent(outputs[i], ignored -> new ArrayList<>()).add(card);
+                if (i > 0) secondaryOutputs.add(outputs[i]);
+            }
             return card;
         });
+        // Each run of a complex recipe can return a tool with different damage
+        if (task.isComplex) {
+            for (IAEStack<?> stack : task.getByproducts()) {
+                List<Card> sources = producers.computeIfAbsent(stack, ignored -> new ArrayList<>());
+                if (!sources.contains(recipe)) sources.add(recipe);
+            }
+        }
+        return recipe;
     }
 
     private static NBTTagList stacks(IAEStack<?>[] stacks) {
@@ -130,11 +143,10 @@ public final class CraftingPlanGraph {
             for (Card source : entry.getValue()) {
                 if (source.stack.isSameType(entry.getKey())) {
                     source.tag.setBoolean("multiplePatterns", primaryCount > 1);
-                } else {
-                    product(entry.getKey());
                 }
             }
         }
+        for (IAEStack<?> output : secondaryOutputs) product(output);
         for (Branch branch : resolved) connect(branch);
         Card goal;
         if (roots.size() == 1) goal = roots.keySet().iterator().next();
@@ -181,7 +193,7 @@ public final class CraftingPlanGraph {
                 }
                 long fromPlan = Math.min(amount, byproducts.getOrDefault(stack, 0L));
                 if (fromPlan > 0) {
-                    supply(product(stack), branch.consumer, fromPlan);
+                    supplyByproduct(stack, branch.consumer, fromPlan);
                     byproducts.put(stack, byproducts.get(stack) - fromPlan);
                     amount -= fromPlan;
                 }
@@ -195,6 +207,13 @@ public final class CraftingPlanGraph {
                 leaf.add("missing", amount);
             supply(leaf, branch.consumer, amount);
         }
+    }
+
+    private void supplyByproduct(IAEStack<?> stack, Card consumer, long amount) {
+        // Reusing a tool between runs of the same recipe requires no link to another card
+        List<Card> sources = producers.get(stack);
+        if (sources != null && sources.size() == 1 && sources.get(0) == consumer) return;
+        supply(product(stack), consumer, amount);
     }
 
     private void supply(Card source, Card consumer, long amount) {

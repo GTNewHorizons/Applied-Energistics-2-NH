@@ -170,6 +170,11 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             this.matchingOutput = serializer.readStackWithSize();
             this.craftingMachine = serializer.readItemStack();
             this.totalCraftsDone = buffer.readLong();
+            if (isComplex) {
+                for (IAEStack<?> stack : serializer.readArray(new IAEStack<?>[0], serializer::readStackWithSize)) {
+                    byproducts.put(stack, stack.getStackSize());
+                }
+            }
 
             boolean hasVariant = buffer.readBoolean();
             IAEStack<?>[] patternInputs = recipeInputs = hasVariant
@@ -278,6 +283,9 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             serializer.writeStackWithSize(matchingOutput);
             serializer.writeStack(craftingMachine);
             buffer.writeLong(totalCraftsDone);
+            if (isComplex) {
+                serializer.writeArray(byproducts.keySet().toArray(new IAEStack<?>[0]), serializer::writeStackWithSize);
+            }
             // Native patterns reconstruct their exact slots from the encoded item
             boolean hasVariant = pattern.getClass() != PatternHelper.class;
             buffer.writeBoolean(hasVariant);
@@ -308,6 +316,10 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             List<CraftingRequest> children = childRequests.stream().map(r -> r.request).collect(Collectors.toList());
             children.addAll(childRecursionRequests.values());
             return children;
+        }
+
+        public Set<IAEStack<?>> getByproducts() {
+            return Collections.unmodifiableSet(byproducts.keySet());
         }
 
         public long getTotalCraftsDone() {
