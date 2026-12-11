@@ -38,6 +38,7 @@ public final class CraftingDependencyGraph {
         List<IAEStack<?>> expandedInputs;
         IAEStack<?>[] outputs;
         boolean external;
+        boolean hasIndependentProducer;
         long runsRemaining;
         long pushes;
         long returns;
@@ -87,8 +88,15 @@ public final class CraftingDependencyGraph {
     private int inputSource(IAEStack<?> input, int recipe) {
         int source = source(input);
         Edge product = nodes.get(recipe).consumers.get(source);
-        if (source != recipe && (product == null || !product.product)) return source;
-        // A recipe that returns its catalyst needs an external supply for the first run
+        if (source != recipe) {
+            if (product == null || !product.product) return source;
+            // With a separate source for the first catalyst, a return edge would form a cycle
+            if (nodes.get(source).hasIndependentProducer) {
+                nodes.get(recipe).consumers.remove(source);
+                rewiredRevision = topologyRevision = ++revision;
+                return source;
+            }
+        }
         Integer known = externalInputs.get(input);
         if (known != null) return known;
         Node external = new Node(input);
@@ -147,13 +155,25 @@ public final class CraftingDependencyGraph {
         if (nodes.get(material).outputs != null) material = separateMaterial(material);
         Edge existing = recipe.consumers.get(material);
         if (existing != null && existing.product) return;
-        edge(id, material).product = true;
+        Node target = nodes.get(material);
+        if (target.hasIndependentProducer && target.consumers.containsKey(id)) return;
+        linkProduct(id, material);
         // Crafting may first reveal a returned container after its input has already been sent
         Edge consumedHere = nodes.get(material).consumers.remove(id);
         if (consumedHere != null) {
             int external = inputSource(output, id);
             nodes.get(external).consumers.put(id, consumedHere);
             rewiredRevision = topologyRevision = ++revision;
+        }
+    }
+
+    private void linkProduct(int producer, int material) {
+        edge(producer, material).product = true;
+        Node target = nodes.get(material);
+        Node recipe = nodes.get(producer);
+        List<IAEStack<?>> inputs = recipe.expandedInputs == null ? recipe.declaredInputs : recipe.expandedInputs;
+        if (!target.consumers.containsKey(producer) && !inputs.contains(target.stack)) {
+            target.hasIndependentProducer = true;
         }
     }
 
@@ -188,7 +208,7 @@ public final class CraftingDependencyGraph {
                 links.remove();
             }
         }
-        edge(first, id).product = true;
+        linkProduct(first, id);
         rewiredRevision = revision;
         return id;
     }
@@ -396,6 +416,10 @@ public final class CraftingDependencyGraph {
             edge.pushes = tag.getLong("pushes");
             edge.remaining = tag.getLong("remaining");
             graph.nodes.get(from).consumers.put(to, edge);
+            if (edge.product) {
+                if (graph.nodes.get(from).outputs == null) return null;
+                graph.linkProduct(from, to);
+            }
         }
         return graph;
     }
