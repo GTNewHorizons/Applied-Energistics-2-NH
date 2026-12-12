@@ -212,18 +212,6 @@ public abstract class TileWirelessBase extends AENetworkTile implements IColorab
         }
     }
 
-    private DimensionalCoord location = null;
-
-    @Override
-    public DimensionalCoord getLocation() {
-        if (location == null) location = new DimensionalCoord(this);
-        return location;
-    }
-
-    public void resetLocation() {
-        location = null;
-    }
-
     public void setConnectionsPowerDraw() {
         double idlePowerUse = getConnectedTiles().stream().mapToDouble(tile -> {
             int dx = this.xCoord - tile.xCoord;
