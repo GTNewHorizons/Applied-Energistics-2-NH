@@ -10,11 +10,17 @@
 
 package appeng.client.gui.widgets;
 
+import java.util.function.BiConsumer;
+
+import net.minecraft.client.gui.Gui;
+
 import org.lwjgl.opengl.GL11;
 
 import appeng.client.gui.AEBaseGui;
 
 public class GuiScrollbar implements IScrollSource {
+
+    private static final int THUMB_HEIGHT = 15;
 
     private String txtBase = "minecraft";
     private String txtFile = "gui/container/creative_inventory/tabs.png";
@@ -32,6 +38,7 @@ public class GuiScrollbar implements IScrollSource {
     private int currentScroll = 0;
     private boolean visible = true;
     private boolean isLatestClickOnScrollbar;
+    private int grabOffset;
 
     public void setTexture(final String base, final String file, final int shiftX, final int shiftY) {
         txtBase = base;
@@ -41,18 +48,31 @@ public class GuiScrollbar implements IScrollSource {
     }
 
     public void draw(final AEBaseGui g) {
+        draw(g, g::bindTexture);
+    }
+
+    public void draw(final Gui g, final BiConsumer<String, String> bindTexture) {
         if (!visible) {
             return;
         }
-        g.bindTexture(txtBase, txtFile);
+        bindTexture.accept(txtBase, txtFile);
         GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
         if (this.getRange() == 0) {
-            g.drawTexturedModalRect(this.displayX, this.displayY, txtShiftX + this.width, txtShiftY, this.width, 15);
+            g.drawTexturedModalRect(
+                    this.displayX,
+                    this.displayY,
+                    txtShiftX + this.width,
+                    txtShiftY,
+                    this.width,
+                    THUMB_HEIGHT);
         } else {
-            final int offset = (this.currentScroll - this.minScroll) * (this.height - 15) / this.getRange();
-            g.drawTexturedModalRect(this.displayX, offset + this.displayY, txtShiftX, txtShiftY, this.width, 15);
+            g.drawTexturedModalRect(this.displayX, getThumbTop(), txtShiftX, txtShiftY, this.width, THUMB_HEIGHT);
         }
+    }
+
+    private int getThumbTop() {
+        return this.displayY + (this.currentScroll - this.minScroll) * (this.height - THUMB_HEIGHT) / this.getRange();
     }
 
     public void setVisible(boolean visible) {
@@ -131,29 +151,33 @@ public class GuiScrollbar implements IScrollSource {
     }
 
     public void click(final AEBaseGui aeBaseGui, final int x, final int y) {
-        if (this.getRange() == 0) {
+        click(x, y);
+    }
+
+    public void click(final int x, final int y) {
+        isLatestClickOnScrollbar = false;
+        if (this.getRange() <= 0 || this.height <= 0 || !this.contains(x, y)) {
             return;
         }
-        if (this.contains(x, y)) {
-            this.currentScroll = (y - this.displayY);
-            this.currentScroll = this.minScroll + ((this.currentScroll * 2 * this.getRange() / this.height));
-            this.currentScroll = (this.currentScroll + 1) >> 1;
-            this.applyRange();
+        final int thumbTop = getThumbTop();
+        if (this.height > THUMB_HEIGHT && y >= thumbTop && y < thumbTop + THUMB_HEIGHT) {
+            grabOffset = y - thumbTop;
             isLatestClickOnScrollbar = true;
         } else {
-            isLatestClickOnScrollbar = false;
+            setCurrentScroll(
+                    this.minScroll + (int) Math.round((y - this.displayY) * (double) getRange() / this.height));
         }
     }
 
     public void clickMove(final int y) {
-        if (this.getRange() == 0 || !isLatestClickOnScrollbar) {
+        final int travel = this.height - THUMB_HEIGHT;
+        if (this.getRange() == 0 || travel <= 0 || !isLatestClickOnScrollbar) {
             return;
         }
-        if (y >= this.displayY && y <= this.displayY + this.height) {
-            this.currentScroll = (y - this.displayY);
-            this.currentScroll = this.minScroll + ((this.currentScroll * 2 * this.getRange() / this.height));
-            this.currentScroll = (this.currentScroll + 1) >> 1;
-            this.applyRange();
+        final int thumbTop = y - grabOffset;
+        if (thumbTop != getThumbTop()) {
+            final int offset = Math.max(0, Math.min(travel, thumbTop - this.displayY));
+            setCurrentScroll(this.minScroll + (int) Math.round(offset * (double) getRange() / travel));
         }
     }
 
