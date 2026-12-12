@@ -14,6 +14,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import appeng.api.crafting.IPatternTargetKey;
+
 public interface IGT {
 
     boolean isGTMachine(TileEntity te);
@@ -21,4 +23,6 @@ public interface IGT {
     int getGTMachineHash(TileEntity te);
 
     boolean removeColor(EntityPlayer player, int x, int y, int z, ForgeDirection side);
+
+    IPatternTargetKey getTaggedPatternTarget(String name);
 }
