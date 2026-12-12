@@ -11,6 +11,24 @@ import org.junit.Test;
 public class OreFilteredListTest {
 
     @Test
+    public void acceptsEmptyFilter() {
+        assertTrue(OreFilteredList.parse("").isSuccess());
+        org.junit.Assert.assertNull(OreFilteredList.makeFilter(""));
+    }
+
+    @Test
+    public void acceptsOreNames() {
+        assertNotNull(OreFilteredList.makeFilter("ingotIron | ingotGold"));
+    }
+
+    @Test
+    public void reportsMalformedRegex() {
+        OreFilteredList.ParseResult result = OreFilteredList.parse("[");
+        assertFalse(result.isSuccess());
+        assertTrue(result.getError().contains("(0)"));
+    }
+
+    @Test
     public void repeatedConjunctiveOperandIsNotDropped() {
         assertRejectsIronAndGold("!ingotIron&ingotIron");
     }
