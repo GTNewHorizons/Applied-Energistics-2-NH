@@ -12,6 +12,8 @@ import org.jetbrains.annotations.Range;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import appeng.api.stacks.AEKeyType;
+import appeng.api.stacks.AEKeyTypeRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.netty.buffer.ByteBuf;
@@ -20,6 +22,17 @@ import it.unimi.dsi.fastutil.objects.ObjectLongPair;
 public interface IAEStackType<T extends IAEStack> {
 
     String getId();
+
+    /**
+     * The key type for this stack type. Goes away together with {@link IAEStackType}.
+     */
+    default AEKeyType getKeyType() {
+        final AEKeyType type = AEKeyTypeRegistry.get(this.getId());
+        if (type == null) {
+            throw new IllegalStateException("No AE key type is registered for stack type " + this.getId());
+        }
+        return type;
+    }
 
     String getDisplayName();
 
