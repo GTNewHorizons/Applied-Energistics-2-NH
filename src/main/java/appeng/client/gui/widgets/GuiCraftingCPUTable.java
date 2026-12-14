@@ -63,15 +63,16 @@ public class GuiCraftingCPUTable {
     private static final int CPU_NAME_X = 3;
     private static final int CPU_NAME_Y = 3;
     private static final float CPU_NAME_SCALE = 0.8f;
-    private static final int PRIORITY_ICON_RAISED_U = 176;
-    private static final int PRIORITY_ICON_LOWERED_U = 184;
-    private static final int PRIORITY_ICON_FILL_V = 0;
-    private static final int PRIORITY_ICON_OUTLINE_V = 5;
-    private static final int PRIORITY_ICON_WIDTH = 7;
-    private static final int PRIORITY_ICON_HEIGHT = 5;
+    private static final int PRIORITY_ICON_RAISED_U = 177;
+    private static final int PRIORITY_ICON_LOWERED_U = 185;
+    private static final int PRIORITY_ICON_V = 1;
+    private static final int PRIORITY_ICON_WIDTH = 5;
+    private static final int PRIORITY_ICON_HEIGHT = 3;
+    private static final int PRIORITY_ICON_SHADOW = 1;
     private static final int PRIORITY_ICON_GAP = 1;
-    private static final int PRIORITY_NAME_GAP = 2;
+    private static final int PRIORITY_NAME_GAP = 4;
     private static final int JOB_ICON_X = CPU_TABLE_SLOT_WIDTH - 19;
+    private static final int ROW_TEXT_RIGHT = CPU_TABLE_SLOT_WIDTH - 3;
 
     public static final int SLOT_ROW_NORMAL = 0;
     public static final int SLOT_ROW_HOVER = 1;
@@ -194,6 +195,16 @@ public class GuiCraftingCPUTable {
             FontRenderer font = Minecraft.getMinecraft().fontRenderer;
             final CPUPriorityDisplay priorityDisplay = (CPUPriorityDisplay) this.cpuPriorityDisplayButton
                     .getCurrentValue();
+            int leftBadgeColumn = 0;
+            if (priorityDisplay == CPUPriorityDisplay.LEFT) {
+                for (final CraftingCPUStatus cpu : cpus) {
+                    if (cpu != null && cpu.getPriority() != 0) {
+                        leftBadgeColumn = Math.max(
+                                leftBadgeColumn,
+                                priorityWidth(font, String.valueOf(Math.abs(cpu.getPriority()))) + PRIORITY_NAME_GAP);
+                    }
+                }
+            }
             for (int i = firstCpu; i < firstCpu + CPU_TABLE_SLOTS; i++) {
                 if (i < 0 || i >= cpus.size()) {
                     continue;
@@ -222,19 +233,18 @@ public class GuiCraftingCPUTable {
 
                 final int priority = cpu.getPriority();
                 final boolean showPriority = priority != 0 && priorityDisplay != CPUPriorityDisplay.HIDDEN;
-                final int lineRight = cpu.getCrafting() != null ? JOB_ICON_X - 1 : CPU_TABLE_SLOT_WIDTH - 3;
+                final int lineRight = cpu.getCrafting() != null ? JOB_ICON_X - 1 : ROW_TEXT_RIGHT;
 
-                int nameLeft = CPU_NAME_X;
+                final int nameLeft = showPriority ? CPU_NAME_X + leftBadgeColumn : CPU_NAME_X;
                 int nameRight = lineRight;
+                final String digits = showPriority ? String.valueOf(Math.abs(priority)) : null;
+                int rightBadgeLeft = 0;
                 if (showPriority) {
-                    final String digits = String.valueOf(Math.abs(priority));
-                    final int priorityWidth = priorityWidth(font, digits);
                     if (priorityDisplay == CPUPriorityDisplay.RIGHT) {
-                        nameRight -= priorityWidth + PRIORITY_NAME_GAP;
-                        drawPriority(font, x + lineRight - priorityWidth, y + CPU_NAME_Y, priority > 0, digits);
+                        rightBadgeLeft = ROW_TEXT_RIGHT - priorityWidth(font, digits);
+                        nameRight = Math.min(nameRight, rightBadgeLeft - PRIORITY_NAME_GAP);
                     } else {
-                        nameLeft += priorityWidth + PRIORITY_NAME_GAP;
-                        drawPriority(font, x + CPU_NAME_X, y + CPU_NAME_Y, priority > 0, digits);
+                        drawPriority(font, x + CPU_NAME_X, y + CPU_NAME_Y, priority > 0, digits, false);
                     }
                 }
 
@@ -320,6 +330,13 @@ public class GuiCraftingCPUTable {
 
                 }
                 GL11.glPopMatrix();
+
+                if (showPriority && priorityDisplay == CPUPriorityDisplay.RIGHT) {
+                    GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
+                    GL11.glDisable(GL11.GL_DEPTH_TEST);
+                    drawPriority(font, x + rightBadgeLeft, y + CPU_NAME_Y, priority > 0, digits, true);
+                    GL11.glPopAttrib();
+                }
             }
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
@@ -489,41 +506,53 @@ public class GuiCraftingCPUTable {
     }
 
     private static int priorityWidth(FontRenderer font, String digits) {
-        return PRIORITY_ICON_WIDTH + PRIORITY_ICON_GAP + Math.round(font.getStringWidth(digits) * CPU_NAME_SCALE);
+        return PRIORITY_ICON_WIDTH + PRIORITY_ICON_SHADOW
+                + PRIORITY_ICON_GAP
+                + Math.round(font.getStringWidth(digits) * CPU_NAME_SCALE);
     }
 
-    private void drawPriority(FontRenderer font, int left, int top, boolean raised, String digits) {
+    private void drawPriority(FontRenderer font, int left, int top, boolean raised, String digits, boolean arrowLast) {
         final int glyphHeight = font.FONT_HEIGHT - 2;
-        final int iconTop = top + (Math.round(glyphHeight * CPU_NAME_SCALE) - PRIORITY_ICON_HEIGHT) / 2;
+        final int digitsWidth = Math.round(font.getStringWidth(digits) * CPU_NAME_SCALE);
+        final int iconLeft = arrowLast ? left + digitsWidth + PRIORITY_ICON_GAP : left;
+        final int digitsLeft = arrowLast ? left : left + PRIORITY_ICON_WIDTH + PRIORITY_ICON_SHADOW + PRIORITY_ICON_GAP;
+        final int iconTop = top
+                + (Math.round(glyphHeight * CPU_NAME_SCALE) - PRIORITY_ICON_HEIGHT - PRIORITY_ICON_SHADOW) / 2;
         final int iconU = raised ? PRIORITY_ICON_RAISED_U : PRIORITY_ICON_LOWERED_U;
         final int tint = raised ? ColorUtils.craftingStatusCPUPriorityRaised.getColor()
                 : ColorUtils.craftingStatusCPUPriorityLowered.getColor();
+        final int shadow = raised ? ColorUtils.craftingStatusCPUPriorityRaisedShadow.getColor()
+                : ColorUtils.craftingStatusCPUPriorityLoweredShadow.getColor();
         parent.bindTexture("guis/cpu_selector.png");
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        glColorRgb(shadow);
         parent.drawTexturedModalRect(
-                left,
-                iconTop,
+                iconLeft + PRIORITY_ICON_SHADOW,
+                iconTop + PRIORITY_ICON_SHADOW,
                 iconU,
-                PRIORITY_ICON_OUTLINE_V,
+                PRIORITY_ICON_V,
                 PRIORITY_ICON_WIDTH,
                 PRIORITY_ICON_HEIGHT);
-        GL11.glColor4f(((tint >> 16) & 0xFF) / 255.0F, ((tint >> 8) & 0xFF) / 255.0F, (tint & 0xFF) / 255.0F, 1.0F);
+        glColorRgb(tint);
         parent.drawTexturedModalRect(
-                left,
+                iconLeft,
                 iconTop,
                 iconU,
-                PRIORITY_ICON_FILL_V,
+                PRIORITY_ICON_V,
                 PRIORITY_ICON_WIDTH,
                 PRIORITY_ICON_HEIGHT);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
         GL11.glPushMatrix();
-        GL11.glTranslatef(left + PRIORITY_ICON_WIDTH + PRIORITY_ICON_GAP, top, 0);
+        GL11.glTranslatef(digitsLeft, top, 0);
         GL11.glScalef(CPU_NAME_SCALE, CPU_NAME_SCALE, 1.0f);
-        font.drawString(digits, 0, 0, ColorUtils.craftingStatusCPUName.getColor());
+        font.drawString(digits, 0, 0, ColorUtils.craftingStatusCPUPriorityText.getColor());
         GL11.glPopMatrix();
 
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    private static void glColorRgb(int rgb) {
+        GL11.glColor4f(((rgb >> 16) & 0xFF) / 255.0F, ((rgb >> 8) & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F, 1.0F);
     }
 
     private static String truncateToWidth(FontRenderer font, String text, float scale, int maxPixels) {
