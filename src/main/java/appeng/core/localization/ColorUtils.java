@@ -103,8 +103,6 @@ public class ColorUtils {
         craftingStatusCPUAmount             = color.rgb("craftingStatusCPUAmount",              "0x202020"),
         craftingStatusCPUPriorityRaised     = color.rgb("craftingStatusCPUPriorityRaised",      "0xFFAA00"),
         craftingStatusCPUPriorityLowered    = color.rgb("craftingStatusCPUPriorityLowered",     "0xFF5555"),
-        craftingStatusCPUPriorityRaisedShadow = color.rgb("craftingStatusCPUPriorityRaisedShadow", "0x3F2A00"),
-        craftingStatusCPUPriorityLoweredShadow = color.rgb("craftingStatusCPUPriorityLoweredShadow", "0x3F1515"),
         craftingStatusCPUPriorityText       = color.rgb("craftingStatusCPUPriorityText",        "0x202020"),
         craftAmountToCraft                  = color.rgb("craftAmountToCraft",                   "0xFFFFFF"),
         craftConfirmPercent25               = color.rgb("craftConfirmPercent25",                "0x1c4ca6"),

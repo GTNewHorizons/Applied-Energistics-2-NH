@@ -521,25 +521,15 @@ public class GuiCraftingCPUTable {
         final int iconU = raised ? PRIORITY_ICON_RAISED_U : PRIORITY_ICON_LOWERED_U;
         final int tint = raised ? ColorUtils.craftingStatusCPUPriorityRaised.getColor()
                 : ColorUtils.craftingStatusCPUPriorityLowered.getColor();
-        final int shadow = raised ? ColorUtils.craftingStatusCPUPriorityRaisedShadow.getColor()
-                : ColorUtils.craftingStatusCPUPriorityLoweredShadow.getColor();
         parent.bindTexture("guis/cpu_selector.png");
-        glColorRgb(shadow);
-        parent.drawTexturedModalRect(
-                iconLeft + PRIORITY_ICON_SHADOW,
-                iconTop + PRIORITY_ICON_SHADOW,
-                iconU,
-                PRIORITY_ICON_V,
-                PRIORITY_ICON_WIDTH,
-                PRIORITY_ICON_HEIGHT);
         glColorRgb(tint);
         parent.drawTexturedModalRect(
                 iconLeft,
                 iconTop,
                 iconU,
                 PRIORITY_ICON_V,
-                PRIORITY_ICON_WIDTH,
-                PRIORITY_ICON_HEIGHT);
+                PRIORITY_ICON_WIDTH + PRIORITY_ICON_SHADOW,
+                PRIORITY_ICON_HEIGHT + PRIORITY_ICON_SHADOW);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
         GL11.glPushMatrix();
