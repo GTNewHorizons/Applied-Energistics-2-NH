@@ -30,7 +30,6 @@ import org.jspecify.annotations.Nullable;
 import appeng.api.behaviors.ContainerTransfer;
 import appeng.api.behaviors.ItemSlotAccess;
 import appeng.api.config.Actionable;
-import appeng.api.config.PinsRows;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.config.Settings;
@@ -79,11 +78,11 @@ import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketFlowRates;
 import appeng.core.sync.packets.PacketMonitorableTypeFilter;
+import appeng.core.sync.packets.PacketPinsUpdate;
 import appeng.core.sync.packets.PacketValueConfig;
-import appeng.helpers.IPinsHandler;
 import appeng.helpers.MonitorableAction;
 import appeng.helpers.WirelessTerminalGuiObject;
-import appeng.items.contents.PinsHandler;
+import appeng.items.contents.TerminalPins;
 import appeng.items.misc.ItemMEStackPacket;
 import appeng.items.storage.ItemViewCell;
 import appeng.me.cache.ItemFlowGridCache;
@@ -99,8 +98,7 @@ import cpw.mods.fml.common.network.ByteBufUtils;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap.Entry;
 
-public class ContainerMEMonitorable extends AEBaseContainer
-        implements IConfigManagerHost, IConfigurableObject, IPinsHandler {
+public class ContainerMEMonitorable extends AEBaseContainer implements IConfigManagerHost, IConfigurableObject {
 
     private final SlotRestrictedInput[] cellView = new SlotRestrictedInput[5];
 
@@ -112,7 +110,8 @@ public class ContainerMEMonitorable extends AEBaseContainer
     private final ITerminalHost host;
     private Reference2BooleanMap<IAEStackType<?>> typeFilters;
 
-    private PinsHandler pinsHandler = null;
+    private @Nullable TerminalPins pins;
+    private boolean pinsSent;
 
     @GuiSync(99)
     public boolean canAccessViewCells = false;
@@ -151,7 +150,7 @@ public class ContainerMEMonitorable extends AEBaseContainer
 
         if (Platform.isServer()) {
             if (monitorable instanceof ITerminalPins t) {
-                this.pinsHandler = t.getPinsHandler(ip.player);
+                this.pins = t.getPins(ip.player);
             }
 
             this.serverCM = monitorable.getConfigManager();
@@ -261,8 +260,8 @@ public class ContainerMEMonitorable extends AEBaseContainer
                 }
             }
 
-            if (pinsHandler != null) {
-                updatePins(false);
+            if (this.pins != null && !this.pinsSent && !this.crafters.isEmpty()) {
+                this.sendPins();
             }
 
             if (!this.crafters.isEmpty()) {
@@ -487,36 +486,33 @@ public class ContainerMEMonitorable extends AEBaseContainer
         return this.host.getInventory();
     }
 
-    public void updatePins(boolean forceUpdate) {
-        if (pinsHandler == null) return;
-        pinsHandler.update(forceUpdate);
+    private void sendPins() {
+        final TerminalPins pins = this.pins;
+        if (pins == null) return;
+        this.pinsSent = true;
+        try {
+            this.sendToCrafters(new PacketPinsUpdate(pins));
+        } catch (final IOException e) {
+            AELog.debug(e);
+        }
     }
 
-    @Override
-    public void setPin(@Nullable AEKey key, int idx) {
-        if (pinsHandler == null || !(host instanceof ITerminalPins itp)) return;
-
-        pinsHandler.setPin(idx, key);
-        updatePins(true);
+    private void setPlayerPin(int index, @Nullable AEKey key) {
+        if (this.pins == null) return;
+        this.pins.setPlayerPin(index, key);
+        this.sendPins();
     }
 
-    @Override
-    public void setPinsRows(PinsRows craftingRows, PinsRows playerRows) {
-        if (pinsHandler == null) return;
-        pinsHandler.setPinsRows(craftingRows, playerRows);
-        updatePins(true);
+    private void removeCraftingPin(int index) {
+        if (this.pins == null) return;
+        this.pins.removeCraftingPin(index);
+        this.sendPins();
     }
 
-    public PinsRows getCraftingPinsRows() {
-        return pinsHandler != null ? pinsHandler.getCraftingPinsRows() : PinsRows.DISABLED;
-    }
-
-    public PinsRows getPlayerPinsRows() {
-        return pinsHandler != null ? pinsHandler.getPlayerPinsRows() : PinsRows.DISABLED;
-    }
-
-    public PinsHandler getPinsHandler() {
-        return pinsHandler;
+    public void setPinRows(int craftingRows, int playerRows) {
+        if (this.pins == null) return;
+        this.pins.setRows(craftingRows, playerRows);
+        this.sendPins();
     }
 
     private boolean isVisible(AEKeyType keyType) {
@@ -560,11 +556,10 @@ public class ContainerMEMonitorable extends AEBaseContainer
             case SET_PIN -> {
                 IAEStack<?> targetStack = getTargetStack();
                 if (targetStack == null) return;
-                this.setPin(targetStack.getKey(), custom);
+                this.setPlayerPin(custom, targetStack.getKey());
             }
-            case UNSET_PIN -> {
-                this.setPin(null, custom);
-            }
+            case UNSET_PIN -> this.setPlayerPin(custom, null);
+            case REMOVE_CRAFTING_PIN -> this.removeCraftingPin(custom);
             case SHIFT_CLICK -> { // shift left click
                 if (this.getPowerSource() == null || slotKey == null) {
                     return;

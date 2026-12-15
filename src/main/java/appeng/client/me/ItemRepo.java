@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -47,7 +48,7 @@ import appeng.client.gui.widgets.ISortSource;
 import appeng.container.implementations.TerminalInventoryEntry;
 import appeng.core.AEConfig;
 import appeng.integration.modules.NEI;
-import appeng.items.contents.PinList;
+import appeng.items.contents.TerminalPins;
 import appeng.items.storage.ItemViewCell;
 import appeng.me.cache.ItemFlowGridCache.FlowRate;
 import appeng.util.ItemSorters;
@@ -67,7 +68,8 @@ public class ItemRepo implements IDisplayRepo {
 
     private final IItemList<IAEStack<?>> list = AEApi.instance().storage().createAEStackList();
     private final Long2ObjectMap<AEKey> keysBySerial = new Long2ObjectOpenHashMap<>();
-    private AEKey[] pinsRepo = new AEKey[0];
+    private List<AEKey> craftingPins = Collections.emptyList();
+    private @Nullable AEKey[] playerPins = new AEKey[TerminalPins.PLAYER_SLOTS];
     private int visibleCraftingRows = 0;
     private int visiblePlayerRows = 0;
     private final ArrayList<IAEStack<?>> view = new ArrayList<>();
@@ -96,11 +98,12 @@ public class ItemRepo implements IDisplayRepo {
     }
 
     @Override
-    public void setAEPins(AEKey[] newPins) {
+    public void setPins(List<AEKey> craftingPins, @Nullable AEKey[] playerPins) {
         for (AEKey pin : getVisiblePins(true, true)) {
             list.add(pin.toAEStack(0));
         }
-        pinsRepo = newPins.clone();
+        this.craftingPins = craftingPins;
+        this.playerPins = playerPins;
         updateView();
     }
 
@@ -118,17 +121,14 @@ public class ItemRepo implements IDisplayRepo {
         final Set<AEKey> visiblePins = new ObjectOpenHashSet<>();
 
         if (includeCrafting) {
-            int craftLimit = Math.min(visibleCraftingRows * 9, pinsRepo.length);
-            for (int i = 0; i < craftLimit; i++) {
-                if (pinsRepo[i] != null) visiblePins.add(pinsRepo[i]);
-            }
+            visiblePins
+                    .addAll(this.craftingPins.subList(0, Math.min(visibleCraftingRows * 9, this.craftingPins.size())));
         }
 
         if (includePlayer) {
-            int playerStart = PinList.PLAYER_OFFSET;
-            int playerLimit = Math.min(playerStart + visiblePlayerRows * 9, pinsRepo.length);
-            for (int i = playerStart; i < playerLimit; i++) {
-                if (pinsRepo[i] != null) visiblePins.add(pinsRepo[i]);
+            for (int i = 0; i < Math.min(visiblePlayerRows * 9, this.playerPins.length); i++) {
+                final AEKey pin = this.playerPins[i];
+                if (pin != null) visiblePins.add(pin);
             }
         }
 
@@ -136,9 +136,19 @@ public class ItemRepo implements IDisplayRepo {
     }
 
     @Override
-    public IAEStack<?> getAEPin(int idx) {
-        if (idx < 0 || idx >= pinsRepo.length || pinsRepo[idx] == null) return null;
-        final IAEStack<?> pin = pinsRepo[idx].toAEStack(0);
+    public @Nullable IAEStack<?> getCraftingPin(int index) {
+        return index >= 0 && index < this.craftingPins.size() ? this.pinStack(this.craftingPins.get(index)) : null;
+    }
+
+    @Override
+    public @Nullable IAEStack<?> getPlayerPin(int index) {
+        if (index < 0 || index >= this.playerPins.length) return null;
+        final AEKey pin = this.playerPins[index];
+        return pin == null ? null : this.pinStack(pin);
+    }
+
+    private IAEStack<?> pinStack(AEKey key) {
+        final IAEStack<?> pin = key.toAEStack(0);
         final IAEStack<?> stored = list.findPrecise(pin);
         return stored != null ? stored : pin;
     }

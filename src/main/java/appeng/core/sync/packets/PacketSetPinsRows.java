@@ -4,43 +4,38 @@ import net.minecraft.entity.player.EntityPlayer;
 
 import org.jspecify.annotations.NullMarked;
 
-import appeng.api.config.PinsRows;
+import appeng.container.implementations.ContainerMEMonitorable;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
-import appeng.helpers.IPinsHandler;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
 @NullMarked
 public class PacketSetPinsRows extends AppEngPacket {
 
-    private final int craftingRowsOrdinal;
-    private final int playerRowsOrdinal;
+    private final int craftingRows;
+    private final int playerRows;
 
     public PacketSetPinsRows(final ByteBuf stream) {
-        this.craftingRowsOrdinal = stream.readInt();
-        this.playerRowsOrdinal = stream.readInt();
+        this.craftingRows = stream.readByte();
+        this.playerRows = stream.readByte();
     }
 
-    public PacketSetPinsRows(PinsRows craftingRows, PinsRows playerRows) {
-        this.craftingRowsOrdinal = craftingRows.ordinal();
-        this.playerRowsOrdinal = playerRows.ordinal();
+    public PacketSetPinsRows(int craftingRows, int playerRows) {
+        this.craftingRows = craftingRows;
+        this.playerRows = playerRows;
 
         final ByteBuf data = Unpooled.buffer();
         data.writeInt(this.getPacketID());
-        data.writeInt(this.craftingRowsOrdinal);
-        data.writeInt(this.playerRowsOrdinal);
+        data.writeByte(craftingRows);
+        data.writeByte(playerRows);
         this.configureWrite(data);
     }
 
     @Override
     public void serverPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        if (player.openContainer instanceof IPinsHandler container) {
-            container.setPinsRows(rowsOf(this.craftingRowsOrdinal), rowsOf(this.playerRowsOrdinal));
+        if (player.openContainer instanceof ContainerMEMonitorable container) {
+            container.setPinRows(this.craftingRows, this.playerRows);
         }
-    }
-
-    static PinsRows rowsOf(int ordinal) {
-        return PinsRows.values()[Math.max(0, Math.min(ordinal, PinsRows.values().length - 1))];
     }
 }

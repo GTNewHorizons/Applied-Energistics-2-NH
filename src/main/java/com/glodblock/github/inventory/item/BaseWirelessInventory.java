@@ -25,8 +25,8 @@ import appeng.api.storage.ITerminalPins;
 import appeng.api.storage.MEMonitorHandler;
 import appeng.api.storage.StorageChannel;
 import appeng.api.util.AECableType;
-import appeng.items.contents.PinsHandler;
 import appeng.items.contents.PinsHolder;
+import appeng.items.contents.TerminalPins;
 import appeng.items.tools.powered.ToolWirelessTerminal;
 import appeng.me.storage.NullInventory;
 import appeng.util.Platform;
@@ -44,7 +44,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
     protected WirelessMagnet.Mode magnetMode = WirelessMagnet.Mode.Off;
     protected EntityPlayer player;
     protected boolean restock;
-    private final PinsHolder pinsInv;
+    private final PinsHolder pins;
 
     @SuppressWarnings("unchecked")
     public BaseWirelessInventory(final ItemStack is, final int slot, IGridNode gridNode, EntityPlayer player,
@@ -57,7 +57,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
         this.inventorySlot = slot;
         this.channel = channel;
         this.source = new PlayerSource(player, this);
-        pinsInv = new PinsHolder(is);
+        this.pins = PinsHolder.ofStack(is);
         this.readFromNBT();
     }
 
@@ -72,7 +72,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
         this.inventorySlot = slot;
         this.channel = channel;
         this.source = new PlayerSource(player, this);
-        pinsInv = new PinsHolder(is);
+        this.pins = PinsHolder.ofStack(is);
         this.readFromNBT();
     }
 
@@ -168,8 +168,8 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
     }
 
     @Override
-    public PinsHandler getPinsHandler(EntityPlayer player) {
-        return pinsInv.getHandler(player);
+    public TerminalPins getPins(EntityPlayer player) {
+        return this.pins.getPins(player);
     }
 
     @Override

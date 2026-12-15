@@ -40,7 +40,6 @@ import org.lwjgl.input.Mouse;
 import appeng.api.config.ActionItems;
 import appeng.api.config.CraftingStatus;
 import appeng.api.config.PinSectionOrder;
-import appeng.api.config.PinsRows;
 import appeng.api.config.SaveSearchMode;
 import appeng.api.config.SearchBoxFocusPriority;
 import appeng.api.config.SearchBoxMode;
@@ -95,7 +94,6 @@ import appeng.core.sync.packets.PacketMonitorableTypeFilter;
 import appeng.core.sync.packets.PacketSetPinsRows;
 import appeng.core.sync.packets.PacketSwitchGuis;
 import appeng.core.sync.packets.PacketValueConfig;
-import appeng.helpers.IPinsHandler;
 import appeng.helpers.InventoryAction;
 import appeng.helpers.MonitorableAction;
 import appeng.integration.IntegrationRegistry;
@@ -110,8 +108,7 @@ import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import it.unimi.dsi.fastutil.objects.Reference2BooleanMap;
 
-public class GuiMEMonitorable extends AEBaseGui
-        implements ISortSource, IConfigManagerHost, IDropToFillTextField, IPinsHandler {
+public class GuiMEMonitorable extends AEBaseGui implements ISortSource, IConfigManagerHost, IDropToFillTextField {
 
     public static int craftingGridOffsetX;
     public static int craftingGridOffsetY;
@@ -152,8 +149,10 @@ public class GuiMEMonitorable extends AEBaseGui
     private boolean isAutoFocused = false;
     protected int currentMouseX = 0;
     protected int currentMouseY = 0;
-    private PinsRows craftingPinsRows;
-    private PinsRows playerPinsRows;
+    private int craftingPinRows;
+    private int playerPinRows;
+    private int visibleCraftingPinRows;
+    private int visiblePlayerPinRows;
     public final boolean hasPinHost;
     private boolean enableShiftPause = true;
     private boolean needsViewUpdate = false;
@@ -183,9 +182,6 @@ public class GuiMEMonitorable extends AEBaseGui
         this.standardSize = this.xSize;
 
         this.configSrc = ((IConfigurableObject) this.inventorySlots).getConfigManager();
-
-        craftingPinsRows = PinsRows.DISABLED;
-        playerPinsRows = PinsRows.DISABLED;
 
         (this.monitorableContainer = (ContainerMEMonitorable) this.inventorySlots).setGui(this);
 
@@ -244,7 +240,7 @@ public class GuiMEMonitorable extends AEBaseGui
     private void setScrollBar() {
         this.scrollBarRepoSize = this.repo.size();
         this.getScrollBar().setTop(this.offsetRepoY).setLeft(166 + this.offsetRepoX).setHeight(this.rows * 18 - 2);
-        int totalPinRows = craftingPinsRows.ordinal() + playerPinsRows.ordinal();
+        int totalPinRows = this.visibleCraftingPinRows + this.visiblePlayerPinRows;
         this.getScrollBar().setRange(
                 0,
                 (this.repo.size() + totalPinRows * 9 + this.perRow - 1) / this.perRow - this.rows,
@@ -283,8 +279,8 @@ public class GuiMEMonitorable extends AEBaseGui
             boolean ctrl = GuiScreen.isCtrlKeyDown();
             int maxC = AEConfig.instance.maxCraftingPinRows;
             int maxP = AEConfig.instance.maxPlayerPinRows;
-            int c = Math.min(craftingPinsRows.ordinal(), maxC);
-            int p = Math.min(playerPinsRows.ordinal(), maxP);
+            int c = this.visibleCraftingPinRows;
+            int p = this.visiblePlayerPinRows;
             if (ctrl) {
                 if (rmb) c = Math.max(0, c - 1);
                 else c = Math.min(maxC, c + 1);
@@ -292,10 +288,8 @@ public class GuiMEMonitorable extends AEBaseGui
                 if (rmb) p = Math.max(0, p - 1);
                 else p = Math.min(maxP, p + 1);
             }
-            if (c + p >= rows) return;
-            NetworkHandler.instance
-                    .sendToServer(new PacketSetPinsRows(PinsRows.fromOrdinal(c), PinsRows.fromOrdinal(p)));
-            reinitalize();
+            if (c + p >= rows || (c == this.craftingPinRows && p == this.playerPinRows)) return;
+            NetworkHandler.instance.sendToServer(new PacketSetPinsRows(c, p));
             return;
         }
 
@@ -334,14 +328,13 @@ public class GuiMEMonitorable extends AEBaseGui
     }
 
     private int createPinSection(int slotIdx, int sectionRows, int pinsPerRow, int rowOffset, boolean isCrafting) {
-        int baseIndex = isCrafting ? 0 : appeng.items.contents.PinList.PLAYER_OFFSET;
         for (int y = 0; y < sectionRows; y++) {
             for (int x = 0; x < pinsPerRow; x++) {
                 VirtualMEPinSlot slot = new VirtualMEPinSlot(
                         this.offsetRepoX + x * 18,
                         (rowOffset + y) * 18 + this.offsetRepoY,
                         this.repo,
-                        baseIndex + y * pinsPerRow + x,
+                        y * pinsPerRow + x,
                         this::checkTypeFilter,
                         isCrafting);
                 this.pinSlots[slotIdx++] = slot;
@@ -351,21 +344,20 @@ public class GuiMEMonitorable extends AEBaseGui
         return slotIdx;
     }
 
-    private void adjustPinsSize() {
-        final int pinMaxSize = rows - 1;
-        int craft = Math.min(craftingPinsRows.ordinal(), AEConfig.instance.maxCraftingPinRows);
-        int player = Math.min(playerPinsRows.ordinal(), AEConfig.instance.maxPlayerPinRows);
-        int totalPinRows = craft + player;
-        if (totalPinRows <= pinMaxSize) return;
-
-        if (player > pinMaxSize) {
-            player = pinMaxSize;
-            craft = 0;
-        } else {
-            craft = Math.min(craft, pinMaxSize - player);
+    private void updateVisiblePinRows() {
+        final int pinMaxSize = Math.max(0, this.rows - 1);
+        int craftingRows = Math.min(this.craftingPinRows, AEConfig.instance.maxCraftingPinRows);
+        int playerRows = Math.min(this.playerPinRows, AEConfig.instance.maxPlayerPinRows);
+        if (craftingRows + playerRows > pinMaxSize) {
+            if (playerRows > pinMaxSize) {
+                playerRows = pinMaxSize;
+                craftingRows = 0;
+            } else {
+                craftingRows = Math.min(craftingRows, pinMaxSize - playerRows);
+            }
         }
-        NetworkHandler.instance
-                .sendToServer(new PacketSetPinsRows(PinsRows.fromOrdinal(craft), PinsRows.fromOrdinal(player)));
+        this.visibleCraftingPinRows = craftingRows;
+        this.visiblePlayerPinRows = playerRows;
     }
 
     @Override
@@ -386,25 +378,12 @@ public class GuiMEMonitorable extends AEBaseGui
                 : 9 + ((this.width - this.standardSize) / 18);
         this.rows = calculateRowsCount();
 
-        // make sure we have space at least for one row of normal slots, because pins not adjusted by scroll bar
-        adjustPinsSize();
+        this.updateVisiblePinRows();
 
         super.initGui();
 
-        int maxCrafting = AEConfig.instance.maxCraftingPinRows;
-        int maxPlayer = AEConfig.instance.maxPlayerPinRows;
-        int craftingRows = Math.min(craftingPinsRows.ordinal(), maxCrafting);
-        int playerRows = Math.min(playerPinsRows.ordinal(), maxPlayer);
-        int pinMaxSize = Math.max(0, this.rows - 1);
-        int totalRequested = craftingRows + playerRows;
-        if (totalRequested > pinMaxSize) {
-            if (playerRows > pinMaxSize) {
-                playerRows = pinMaxSize;
-                craftingRows = 0;
-            } else {
-                craftingRows = Math.min(craftingRows, pinMaxSize - playerRows);
-            }
-        }
+        final int craftingRows = this.visibleCraftingPinRows;
+        final int playerRows = this.visiblePlayerPinRows;
         int pinsRows = craftingRows + playerRows;
         final int pinsPerRow = 9;
         this.pinSlots = new VirtualMEPinSlot[craftingRows * pinsPerRow + playerRows * pinsPerRow];
@@ -535,7 +514,7 @@ public class GuiMEMonitorable extends AEBaseGui
                             getPinButtonY(),
                             Settings.ACTIONS,
                             ActionItems.PINS));
-            this.repo.setVisiblePinRows(this.craftingPinsRows.ordinal(), this.playerPinsRows.ordinal());
+            this.repo.setVisiblePinRows(this.visibleCraftingPinRows, this.visiblePlayerPinRows);
         }
 
         // Enum setting = AEConfig.INSTANCE.getSetting( "Terminal", SearchBoxMode.class, SearchBoxMode.AUTOSEARCH );
@@ -764,7 +743,11 @@ public class GuiMEMonitorable extends AEBaseGui
             case 1 -> { // right click
                 if (slot instanceof VirtualMEPinSlot pinSlot) {
                     if (isLShiftDown && player.inventory.getItemStack() == null) {
-                        this.sendAction(MonitorableAction.UNSET_PIN, null, slot.getSlotIndex());
+                        this.sendAction(
+                                pinSlot.isCraftingSlot() ? MonitorableAction.REMOVE_CRAFTING_PIN
+                                        : MonitorableAction.UNSET_PIN,
+                                null,
+                                slot.getSlotIndex());
                         return true;
                     }
 
@@ -1205,17 +1188,15 @@ public class GuiMEMonitorable extends AEBaseGui
         return false;
     }
 
-    @Override
-    public void setAEPins(@Nullable AEKey[] pins) {
-        repo.setAEPins(pins);
+    public void setPins(List<AEKey> craftingPins, @Nullable AEKey[] playerPins) {
+        repo.setPins(craftingPins, playerPins);
     }
 
-    @Override
-    public void setPinsRows(PinsRows craftingRows, PinsRows playerRows) {
+    public void setPinRows(int craftingRows, int playerRows) {
         if (this.pinsStateButton != null) {
-            if (craftingRows != craftingPinsRows || playerRows != playerPinsRows) {
-                craftingPinsRows = craftingRows;
-                playerPinsRows = playerRows;
+            if (craftingRows != this.craftingPinRows || playerRows != this.playerPinRows) {
+                this.craftingPinRows = craftingRows;
+                this.playerPinRows = playerRows;
                 reinitalize();
             }
         }
@@ -1247,7 +1228,7 @@ public class GuiMEMonitorable extends AEBaseGui
 
                     if (stackInContainer == null) return true;
 
-                    this.sendAction(MonitorableAction.SET_PIN, stackInContainer, pinSlot.getSlotIndex());
+                    this.sendSetPin(pinSlot, stackInContainer);
                     return true;
                 }
             }
@@ -1257,8 +1238,14 @@ public class GuiMEMonitorable extends AEBaseGui
             if (isRealItem && stackInSlot instanceof IAEItemStack ais && ais.getItemStack().isItemEqual(itemStack)) {
                 return false;
             }
-            this.sendAction(MonitorableAction.SET_PIN, AEItemStack.create(itemStack), pinSlot.getSlotIndex());
+            this.sendSetPin(pinSlot, AEItemStack.create(itemStack));
             return true;
+        }
+    }
+
+    private void sendSetPin(VirtualMEPinSlot pinSlot, IAEStack<?> stack) {
+        if (!pinSlot.isCraftingSlot()) {
+            this.sendAction(MonitorableAction.SET_PIN, stack, pinSlot.getSlotIndex());
         }
     }
 

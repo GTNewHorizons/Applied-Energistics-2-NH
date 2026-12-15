@@ -1,6 +1,7 @@
 package appeng.core.sync.packets;
 
 import java.io.IOException;
+import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
@@ -8,48 +9,63 @@ import net.minecraft.entity.player.EntityPlayer;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import appeng.api.config.PinsRows;
 import appeng.api.stacks.AEKey;
+import appeng.client.gui.implementations.GuiMEMonitorable;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
-import appeng.helpers.IPinsHandler;
-import appeng.items.contents.PinList;
+import appeng.items.contents.TerminalPins;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 @NullMarked
 public class PacketPinsUpdate extends AppEngPacket {
 
-    private final @Nullable AEKey[] list;
-    private final int craftingRowsOrdinal;
-    private final int playerRowsOrdinal;
+    private final List<AEKey> craftingPins;
+    private final @Nullable AEKey[] playerPins;
+    private final int craftingRows;
+    private final int playerRows;
 
     public PacketPinsUpdate(final ByteBuf stream) throws IOException {
-        final int length = stream.readInt();
-        if (length < 0 || length > PinList.TOTAL_SLOTS) {
-            throw new IOException("Invalid pin count " + length);
+        this.craftingRows = TerminalPins.clampRows(stream.readByte());
+        this.playerRows = TerminalPins.clampRows(stream.readByte());
+        final int craftingCount = stream.readShort();
+        if (craftingCount < 0 || craftingCount > TerminalPins.CRAFTING_SLOTS) {
+            throw new IOException("Invalid crafting pin count " + craftingCount);
         }
-        this.craftingRowsOrdinal = stream.readInt();
-        this.playerRowsOrdinal = stream.readInt();
-        this.list = new AEKey[length];
-        for (int i = 0; i < length; i++) {
-            this.list[i] = AEKey.readKey(stream);
+        this.craftingPins = new ObjectArrayList<>(craftingCount);
+        for (int i = 0; i < craftingCount; i++) {
+            final AEKey key = AEKey.readKey(stream);
+            if (key != null) {
+                this.craftingPins.add(key);
+            }
+        }
+        this.playerPins = new AEKey[TerminalPins.PLAYER_SLOTS];
+        for (int i = 0; i < TerminalPins.PLAYER_SLOTS; i++) {
+            this.playerPins[i] = AEKey.readKey(stream);
         }
     }
 
-    public PacketPinsUpdate(@Nullable AEKey[] list, PinsRows craftingRows, PinsRows playerRows) throws IOException {
-        this.list = list;
-        this.craftingRowsOrdinal = craftingRows.ordinal();
-        this.playerRowsOrdinal = playerRows.ordinal();
+    public PacketPinsUpdate(TerminalPins pins) throws IOException {
+        this.craftingPins = pins.getCraftingPins();
+        this.playerPins = new AEKey[TerminalPins.PLAYER_SLOTS];
+        for (int i = 0; i < TerminalPins.PLAYER_SLOTS; i++) {
+            this.playerPins[i] = pins.getPlayerPin(i);
+        }
+        this.craftingRows = pins.getCraftingRows();
+        this.playerRows = pins.getPlayerRows();
 
         final ByteBuf data = Unpooled.buffer();
         data.writeInt(this.getPacketID());
-        data.writeInt(list.length);
-        data.writeInt(this.craftingRowsOrdinal);
-        data.writeInt(this.playerRowsOrdinal);
-        for (AEKey key : list) {
+        data.writeByte(this.craftingRows);
+        data.writeByte(this.playerRows);
+        data.writeShort(this.craftingPins.size());
+        for (AEKey key : this.craftingPins) {
+            AEKey.writeKey(data, key);
+        }
+        for (AEKey key : this.playerPins) {
             AEKey.writeKey(data, key);
         }
         this.configureWrite(data);
@@ -58,11 +74,9 @@ public class PacketPinsUpdate extends AppEngPacket {
     @Override
     @SideOnly(Side.CLIENT)
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        if (Minecraft.getMinecraft().currentScreen instanceof IPinsHandler iph) {
-            iph.setPinsRows(
-                    PacketSetPinsRows.rowsOf(this.craftingRowsOrdinal),
-                    PacketSetPinsRows.rowsOf(this.playerRowsOrdinal));
-            iph.setAEPins(this.list);
+        if (Minecraft.getMinecraft().currentScreen instanceof GuiMEMonitorable gui) {
+            gui.setPinRows(this.craftingRows, this.playerRows);
+            gui.setPins(this.craftingPins, this.playerPins);
         }
     }
 }
