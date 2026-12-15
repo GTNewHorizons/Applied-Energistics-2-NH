@@ -60,18 +60,13 @@ public class LiquidLogged implements IIntegrationModule, ILiquidLogged {
     public void postInit() {}
 
     @Override
-    public boolean shouldDeferPlacement(final World world, final int x, final int y, final int z) {
-        return LiquidLoggedAPI.shouldDeferPlacement(world, x, y, z);
+    public boolean shouldDeferPlacement(final World world, final int x, final int y, final int z, final Block block) {
+        return LiquidLoggedAPI.shouldDeferPlacement(world, x, y, z, block);
     }
 
     @Override
     public void finishPlacement(final World world, final BlockSnapshot replaced) {
         LiquidLoggedAPI.finishPlacement(world, replaced);
-    }
-
-    @Override
-    public boolean hasWater(final World world, final int x, final int y, final int z) {
-        return LiquidLoggedAPI.getFluid(world, x, y, z) == FluidRegistry.WATER;
     }
 
     @Override

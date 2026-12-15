@@ -272,23 +272,14 @@ public class PartPlacement {
             // No host, try to replace the block with cable host
             final Optional<ItemBlock> maybeMultiPartItemBlock = multiPart.maybeItemBlock();
             if (!maybeMultiPartItemBlock.isPresent()) return false;
-            if (!maybeMultiPartItemBlock.get().field_150939_a.canPlaceBlockAt(world, x, y, z)) return false;
-            if (liquidLogged != null && liquidLogged.shouldDeferPlacement(world, x, y, z)) {
+            final ItemBlock item = maybeMultiPartItemBlock.get();
+            final Block block = item.field_150939_a;
+            if (!block.canPlaceBlockAt(world, x, y, z)) return false;
+            if (liquidLogged != null && liquidLogged.shouldDeferPlacement(world, x, y, z, block)) {
                 player.swingItem();
                 return true;
             }
-            maybeMultiPartItemBlock.get().placeBlockAt(
-                    new ItemStack(maybeMultiPartItemBlock.get()),
-                    player,
-                    world,
-                    x,
-                    y,
-                    z,
-                    side.ordinal(),
-                    0.5f,
-                    0.5f,
-                    0.5f,
-                    0);
+            item.placeBlockAt(new ItemStack(item), player, world, x, y, z, side.ordinal(), 0.5f, 0.5f, 0.5f, 0);
             host = getExistingHost(world.getTileEntity(x, y, z));
             if (host == null) return false;
         }
