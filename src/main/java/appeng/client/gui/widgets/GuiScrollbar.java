@@ -37,8 +37,10 @@ public class GuiScrollbar implements IScrollSource {
     private int minScroll = 0;
     private int currentScroll = 0;
     private boolean visible = true;
-    private boolean isLatestClickOnScrollbar;
-    private int grabOffset;
+    private boolean dragging;
+    private int dragStartY;
+    private int dragStartScroll;
+    private int dragStartThumbTop;
 
     public void setTexture(final String base, final String file, final int shiftX, final int shiftY) {
         txtBase = base;
@@ -155,34 +157,41 @@ public class GuiScrollbar implements IScrollSource {
     }
 
     public void click(final int x, final int y) {
-        isLatestClickOnScrollbar = false;
+        dragging = false;
         if (this.getRange() <= 0 || this.height <= 0 || !this.contains(x, y)) {
             return;
         }
         final int thumbTop = getThumbTop();
-        if (this.height > THUMB_HEIGHT && y >= thumbTop && y < thumbTop + THUMB_HEIGHT) {
-            grabOffset = y - thumbTop;
-            isLatestClickOnScrollbar = true;
-        } else {
+        if (this.height <= THUMB_HEIGHT || y < thumbTop || y >= thumbTop + THUMB_HEIGHT) {
             setCurrentScroll(
                     this.minScroll + (int) Math.round((y - this.displayY) * (double) getRange() / this.height));
+        }
+        if (this.height > THUMB_HEIGHT) {
+            dragging = true;
+            dragStartY = y;
+            dragStartScroll = this.currentScroll;
+            dragStartThumbTop = getThumbTop();
         }
     }
 
     public void clickMove(final int y) {
         final int travel = this.height - THUMB_HEIGHT;
-        if (this.getRange() == 0 || travel <= 0 || !isLatestClickOnScrollbar) {
+        if (this.getRange() == 0 || travel <= 0 || !dragging) {
             return;
         }
-        final int thumbTop = y - grabOffset;
-        if (thumbTop != getThumbTop()) {
-            final int offset = Math.max(0, Math.min(travel, thumbTop - this.displayY));
-            setCurrentScroll(this.minScroll + (int) Math.round(offset * (double) getRange() / travel));
+        final int deltaY = y - dragStartY;
+        final int thumbTop = dragStartThumbTop + deltaY;
+        if (deltaY < 0 && thumbTop <= this.displayY) {
+            setCurrentScroll(this.minScroll);
+        } else if (deltaY > 0 && thumbTop >= this.displayY + travel) {
+            setCurrentScroll(this.maxScroll);
+        } else {
+            setCurrentScroll(dragStartScroll + (int) Math.round(deltaY * (double) getRange() / travel));
         }
     }
 
     public void release() {
-        this.isLatestClickOnScrollbar = false;
+        dragging = false;
     }
 
     public void wheel(int delta) {
