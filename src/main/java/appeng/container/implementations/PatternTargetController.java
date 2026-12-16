@@ -28,6 +28,8 @@ import appeng.api.util.DimensionalCoord;
 import appeng.api.util.IInterfaceViewable;
 import appeng.crafting.target.PatternTargetList;
 import appeng.crafting.target.PatternTargetQuery;
+import appeng.crafting.target.SubnetPatternTarget;
+import appeng.helpers.ICustomNameObject;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 
@@ -144,16 +146,26 @@ final class PatternTargetController {
         for (int i = 0; i < shown.size(); i++) {
             final PatternTargetQuery.Entry entry = shown.get(i);
             final IInterfaceViewable provider = entry.provider;
-            final ItemStack displayRep = provider.getDisplayRep();
+            final SubnetPatternTarget.Display display = entry.subnetDisplay;
+            final ItemStack displayRep = display == null ? provider.getDisplayRep() : display.icon().copy();
             final ItemStack icon = displayRep != null ? displayRep : provider.getSelfRep();
+            String rawName = provider.getRawName();
+            if (display != null) {
+                if (provider instanceof ICustomNameObject named && named.hasCustomName()) {
+                    icon.setStackDisplayName(named.getCustomName());
+                } else {
+                    rawName = icon.getUnlocalizedName();
+                }
+            }
             final DimensionalCoord location = provider.getLocation();
             entries.add(
                     new PatternTargetList.Entry(
                             i,
                             icon,
-                            provider.getRawName(),
-                            ContainerInterfaceTerminal.serializeSuffix(provider.getPatternTargetSuffix()),
-                            provider.getMachineConfigIcons(),
+                            rawName,
+                            ContainerInterfaceTerminal.serializeSuffix(
+                                    display == null ? provider.getPatternTargetSuffix() : display.suffix()),
+                            display == null ? provider.getMachineConfigIcons() : display.configIcons(),
                             location.x,
                             location.y,
                             location.z,

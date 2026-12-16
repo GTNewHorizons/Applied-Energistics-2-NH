@@ -16,6 +16,10 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.jspecify.annotations.Nullable;
+
+import com.github.bsideup.jabel.Desugar;
+
 import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.crafting.IPatternTargetKey;
@@ -31,6 +35,7 @@ import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.IInterfaceViewable;
 import appeng.core.AELog;
+import appeng.crafting.target.SubnetPatternTarget.Display;
 import appeng.helpers.DualityInterface;
 import appeng.helpers.IInterfaceHost;
 import appeng.me.GridAccessException;
@@ -44,16 +49,26 @@ import appeng.util.Platform;
  */
 public final class PatternTargetQuery {
 
+    @Desugar
+    record Match(PatternMatch status, @Nullable Display display) {
+
+        Match(PatternMatch status) {
+            this(status, null);
+        }
+    }
+
     public static final class Entry {
 
         public final IInterfaceViewable provider;
         public final PatternMatch match;
+        public final @Nullable Display subnetDisplay;
         public final int freeSlots;
         public final int totalSlots;
 
-        private Entry(IInterfaceViewable provider, PatternMatch match, int freeSlots, int totalSlots) {
+        private Entry(IInterfaceViewable provider, Match match, int freeSlots, int totalSlots) {
             this.provider = provider;
-            this.match = match;
+            this.match = match.status();
+            this.subnetDisplay = match.display();
             this.freeSlots = freeSlots;
             this.totalSlots = totalSlots;
         }
@@ -84,7 +99,7 @@ public final class PatternTargetQuery {
         final Set<IAEStackType<?>> neededTypes = neededStackTypes(pattern);
 
         final List<Entry> entries = new ArrayList<>();
-        final Map<IPatternTargetKey, PatternMatch> results = new HashMap<>();
+        final Map<IPatternTargetKey, Match> results = new HashMap<>();
         final Set<IInterfaceViewable> visited = new HashSet<>();
         final Set<Class<? extends IInterfaceViewable>> supported = AEApi.instance().registries().interfaceTerminal()
                 .getSupportedClasses();
@@ -100,7 +115,7 @@ public final class PatternTargetQuery {
                         continue;
                     }
 
-                    final PatternMatch match = matchProvider(machine, pattern, results, neededTypes);
+                    final Match match = matchProvider(machine, pattern, results, neededTypes);
                     entries.add(buildEntry(machine, match));
                 }
             }
@@ -114,7 +129,7 @@ public final class PatternTargetQuery {
         if (isLinkedTunnelOutput(provider) || !provider.shouldDisplay()) {
             return PatternMatch.NO_MATCH;
         }
-        return matchProvider(provider, pattern, new HashMap<>(), neededStackTypes(pattern));
+        return matchProvider(provider, pattern, new HashMap<>(), neededStackTypes(pattern)).status();
     }
 
     private static Set<IAEStackType<?>> neededStackTypes(ICraftingPatternDetails pattern) {
@@ -177,21 +192,24 @@ public final class PatternTargetQuery {
         return false;
     }
 
-    private static PatternMatch matchProvider(IInterfaceViewable provider, ICraftingPatternDetails pattern,
-            Map<IPatternTargetKey, PatternMatch> results, Set<IAEStackType<?>> neededTypes) {
+    private static Match matchProvider(IInterfaceViewable provider, ICraftingPatternDetails pattern,
+            Map<IPatternTargetKey, Match> results, Set<IAEStackType<?>> neededTypes) {
         if (!supportsAll(provider.getSupportedStackTypes(), neededTypes)) {
-            return PatternMatch.NO_MATCH;
+            return new Match(PatternMatch.NO_MATCH);
         }
         final List<IInterfaceViewable> members = pushingMembers(provider);
         if (members.isEmpty()) {
-            return PatternMatch.UNKNOWN;
+            return new Match(PatternMatch.UNKNOWN);
+        }
+        if (members.size() == 1) {
+            return matchFaces(members.get(0).getPatternTargetKeys(), pattern, results);
         }
         boolean notReady = false;
         boolean unknown = false;
         for (IInterfaceViewable member : members) {
-            switch (matchFaces(member.getPatternTargetKeys(), pattern, results)) {
+            switch (matchFaces(member.getPatternTargetKeys(), pattern, results).status()) {
                 case NO_MATCH:
-                    return PatternMatch.NO_MATCH;
+                    return new Match(PatternMatch.NO_MATCH);
                 case NOT_READY:
                     notReady = true;
                     break;
@@ -203,20 +221,21 @@ public final class PatternTargetQuery {
             }
         }
         if (notReady) {
-            return PatternMatch.NOT_READY;
+            return new Match(PatternMatch.NOT_READY);
         }
-        return unknown ? PatternMatch.UNKNOWN : PatternMatch.MATCH;
+        return new Match(unknown ? PatternMatch.UNKNOWN : PatternMatch.MATCH);
     }
 
-    private static PatternMatch matchFaces(List<IPatternTargetKey> keys, ICraftingPatternDetails pattern,
-            Map<IPatternTargetKey, PatternMatch> results) {
+    private static Match matchFaces(List<IPatternTargetKey> keys, ICraftingPatternDetails pattern,
+            Map<IPatternTargetKey, Match> results) {
         boolean unknown = keys.isEmpty();
         boolean notReady = false;
         // A provider can use any of its faces, but each P2P member must be checked separately.
         for (IPatternTargetKey key : keys) {
-            switch (results.computeIfAbsent(key, k -> matchKey(k, pattern))) {
+            final Match match = results.computeIfAbsent(key, k -> matchKey(k, pattern));
+            switch (match.status()) {
                 case MATCH:
-                    return PatternMatch.MATCH;
+                    return match;
                 case UNKNOWN:
                     unknown = true;
                     break;
@@ -228,19 +247,20 @@ public final class PatternTargetQuery {
             }
         }
         if (unknown) {
-            return PatternMatch.UNKNOWN;
+            return new Match(PatternMatch.UNKNOWN);
         }
-        return notReady ? PatternMatch.NOT_READY : PatternMatch.NO_MATCH;
+        return new Match(notReady ? PatternMatch.NOT_READY : PatternMatch.NO_MATCH);
     }
 
-    private static PatternMatch matchKey(IPatternTargetKey key, ICraftingPatternDetails pattern) {
+    private static Match matchKey(IPatternTargetKey key, ICraftingPatternDetails pattern) {
         // A broken key from another mod must not take the query down with it.
         try {
+            if (key instanceof SubnetPatternTarget subnet) return subnet.matchWithDisplay(pattern);
             final PatternMatch match = key.match(pattern);
-            return match == null ? PatternMatch.UNKNOWN : match;
+            return new Match(match == null ? PatternMatch.UNKNOWN : match);
         } catch (RuntimeException e) {
             AELog.error(e, "Pattern target key " + key.getClass().getName() + " failed");
-            return PatternMatch.UNKNOWN;
+            return new Match(PatternMatch.UNKNOWN);
         }
     }
 
@@ -260,7 +280,7 @@ public final class PatternTargetQuery {
         return true;
     }
 
-    private static Entry buildEntry(IInterfaceViewable provider, PatternMatch match) {
+    private static Entry buildEntry(IInterfaceViewable provider, Match match) {
         final IInventory patterns = provider.getPatterns();
         if (patterns == null) {
             return new Entry(provider, match, 0, 0);

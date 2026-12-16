@@ -110,6 +110,7 @@ import appeng.api.util.IConfigManager;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
+import appeng.crafting.target.SubnetPatternTarget;
 import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
 import appeng.integration.abstraction.IGT;
@@ -1740,6 +1741,9 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             if (tagged != null) return Collections.singletonList(tagged);
         }
 
+        if (keys.stream().filter(key -> key != EXCLUDED_PATTERN_TARGET).limit(2).count() > 1) {
+            keys.replaceAll(key -> key instanceof SubnetPatternTarget ? UNKNOWN_PATTERN_TARGET : key);
+        }
         return keys;
     }
 
@@ -1755,7 +1759,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         final DualityInterface destination = host.getInterfaceDuality();
         try {
             if (destination.getProxy().isActive() && !destination.sameGrid(this.gridProxy.getGrid())) {
-                return UNKNOWN_PATTERN_TARGET;
+                return new SubnetPatternTarget(destination);
             }
         } catch (GridAccessException ignored) {}
         return EXCLUDED_PATTERN_TARGET;
