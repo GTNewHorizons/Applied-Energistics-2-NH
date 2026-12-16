@@ -76,6 +76,8 @@ public class GuiPatternTargetPanel {
 
     private PatternTargetList list = PatternTargetList.EMPTY;
     private final List<PatternTargetList.Entry> entries = new ArrayList<>();
+    private boolean hasUnconfirmed;
+    private boolean showUnconfirmed;
     private ItemStack patternIcon;
 
     private int x;
@@ -110,8 +112,20 @@ public class GuiPatternTargetPanel {
             return;
         }
         this.list = list;
+        this.hasUnconfirmed = list.entries.stream().anyMatch(entry -> entry.match == PatternMatch.UNKNOWN);
+        if (!list.hasPattern) {
+            this.showUnconfirmed = false;
+        }
+        this.updateEntries();
+    }
+
+    private void updateEntries() {
         this.entries.clear();
-        this.entries.addAll(list.entries);
+        for (PatternTargetList.Entry entry : this.list.entries) {
+            if (this.isVisibleMatch(entry.match)) {
+                this.entries.add(entry);
+            }
+        }
         // Within a status, interfaces that already hold the same pattern or need a card go last.
         this.entries.sort(
                 Comparator.comparingInt((PatternTargetList.Entry e) -> statusOrder(e.match))
@@ -119,6 +133,13 @@ public class GuiPatternTargetPanel {
                         .thenComparingInt(e -> e.cardSource == PatternTargetList.CardSource.NONE ? 0 : 1)
                         .thenComparing(GuiPatternTargetPanel::displayName));
         this.scrollbar.setCurrentScroll(0);
+        this.dragging = false;
+        this.layoutList = null;
+    }
+
+    private boolean isVisibleMatch(PatternMatch match) {
+        return match == PatternMatch.MATCH || match == PatternMatch.NOT_READY
+                || this.showUnconfirmed && match == PatternMatch.UNKNOWN;
     }
 
     public void setPatternIcon(ItemStack patternIcon) {
@@ -143,15 +164,16 @@ public class GuiPatternTargetPanel {
         int conflictHeight = this.conflictHeight();
         // A tall button column, as on wireless terminals, can leave no room under it; then the panel goes beside it.
         final int minListHeight = this.maxCardWindowHeight(1) + 2;
-        if (availableHeight < HEADER_HEIGHT + minListHeight + PADDING + conflictHeight) {
+        final int headerHeight = HEADER_HEIGHT + (this.hasUnconfirmed ? BUTTON_HEIGHT + BUTTON_GAP : 0);
+        if (availableHeight < headerHeight + minListHeight + PADDING + conflictHeight) {
             this.place(guiLeft, guiTop, guiHeight, screenHeight, 0, BESIDE_BUTTONS_GAP, blocked);
             availableHeight = this.height;
             conflictHeight = this.conflictHeight();
         }
-        availableHeight = Math.max(HEADER_HEIGHT + minListHeight + PADDING, availableHeight);
+        availableHeight = Math.max(headerHeight + minListHeight + PADDING, availableHeight);
 
-        this.listTop = this.y + HEADER_HEIGHT;
-        final int maxListHeight = availableHeight - HEADER_HEIGHT - conflictHeight - PADDING;
+        this.listTop = this.y + headerHeight;
+        final int maxListHeight = availableHeight - headerHeight - conflictHeight - PADDING;
         this.visibleCards = Math.max(1, Math.min(MAX_VISIBLE_CARDS, this.entries.size()));
         while (this.visibleCards > 1 && this.maxCardWindowHeight(this.visibleCards) + 2 > maxListHeight) {
             this.visibleCards--;
@@ -261,6 +283,20 @@ public class GuiPatternTargetPanel {
         }
 
         this.drawHeader(font);
+        if (this.hasUnconfirmed) {
+            final int buttonX = this.x + PADDING;
+            final int buttonY = this.y + HEADER_HEIGHT;
+            final int buttonWidth = this.width - 2 * PADDING;
+            this.drawCard(buttonX, buttonY, buttonWidth, BUTTON_HEIGHT, this.overUnconfirmedButton(mouseX, mouseY));
+            this.drawText(
+                    font,
+                    (this.showUnconfirmed ? GuiText.PatternTargetsHideUnconfirmed
+                            : GuiText.PatternTargetsShowUnconfirmed).getLocal(),
+                    buttonX + 4,
+                    buttonY + 2,
+                    buttonWidth - 8,
+                    ColorUtils.guiTextColorBlack.getColor());
+        }
 
         if (this.entries.isEmpty()) {
             int textY = this.listTop + 4;
@@ -348,6 +384,11 @@ public class GuiPatternTargetPanel {
         if (button != 0) {
             return true;
         }
+        if (this.overUnconfirmedButton(mouseX, mouseY)) {
+            this.showUnconfirmed = !this.showUnconfirmed;
+            this.updateEntries();
+            return true;
+        }
         if (this.scrollable && this.scrollbar.contains(mouseX, mouseY)) {
             this.scrollbar.click(this.gui, mouseX, mouseY);
             this.dragging = true;
@@ -415,6 +456,16 @@ public class GuiPatternTargetPanel {
                 && rx + rw > this.x
                 && ry < this.y + this.height
                 && ry + rh > this.y;
+    }
+
+    private boolean overUnconfirmedButton(int mouseX, int mouseY) {
+        return this.hasUnconfirmed && this.isOver(
+                mouseX,
+                mouseY,
+                this.x + PADDING,
+                this.y + HEADER_HEIGHT,
+                this.width - 2 * PADDING,
+                BUTTON_HEIGHT);
     }
 
     private void drawHeader(FontRenderer font) {
@@ -608,9 +659,7 @@ public class GuiPatternTargetPanel {
         for (int i = 0; i < Math.min(CONFLICT_ROWS, count); i++) {
             final PatternTargetList.Conflict conflict = this.list.conflicts.get(i);
             final int cardY = this.conflictCardY(i);
-            GL11.glColor4f(1.0F, 0.85F, 0.75F, 1.0F);
-            this.drawNineSlice(LIST_TEXTURE, cardX, cardY, cardWidth, CONFLICT_CARD_HEIGHT, 100, 0, 67, 23, 1);
-            ScreenColor.resetGuiColor();
+            this.drawSlotCard(cardX, cardY, cardWidth, CONFLICT_CARD_HEIGHT, GuiCraftingCPUTable.SLOT_ROW_CONFLICT);
             Gui.drawRect(
                     cardX + 1,
                     cardY + 1,
@@ -662,14 +711,34 @@ public class GuiPatternTargetPanel {
         return this.textWidth(font, GuiText.PatternTargetsExtract.getLocal()) + 8;
     }
 
-    // Raised card from the CPU table texture; hovered cards get AE2's light blue tint.
+    // Raised card from the CPU table texture; hovered cards use the CPU table's hover row.
     private void drawCard(int cardX, int cardY, int cardWidth, int cardHeight, boolean hover) {
-        if (hover) {
-            GL11.glColor4f(0.65F, 0.9F, 1.0F, 1.0F);
-        } else {
+        this.drawSlotCard(
+                cardX,
+                cardY,
+                cardWidth,
+                cardHeight,
+                hover ? GuiCraftingCPUTable.SLOT_ROW_HOVER : GuiCraftingCPUTable.SLOT_ROW_NORMAL);
+    }
+
+    // Stretches one row of the CPU slot texture to the card size.
+    private void drawSlotCard(int cardX, int cardY, int cardWidth, int cardHeight, int slotRow) {
+        if (slotRow == GuiCraftingCPUTable.SLOT_ROW_NORMAL) {
             ScreenColor.setGuiColor();
+        } else {
+            ScreenColor.resetGuiColor();
         }
-        this.drawNineSlice(LIST_TEXTURE, cardX, cardY, cardWidth, cardHeight, 100, 0, 67, 23, 1);
+        this.drawNineSlice(
+                LIST_TEXTURE,
+                cardX,
+                cardY,
+                cardWidth,
+                cardHeight,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_XOFF,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_YOFF + slotRow * GuiCraftingCPUTable.CPU_TABLE_SLOT_HEIGHT,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_WIDTH,
+                GuiCraftingCPUTable.CPU_TABLE_SLOT_HEIGHT,
+                1);
         ScreenColor.resetGuiColor();
     }
 

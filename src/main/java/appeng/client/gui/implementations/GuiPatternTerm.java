@@ -25,6 +25,7 @@ import net.minecraft.util.EnumChatFormatting;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
 
 import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.options.FormatOptions;
@@ -356,15 +357,34 @@ public class GuiPatternTerm extends GuiMEMonitorable {
                 IntegrationRegistry.INSTANCE.isEnabled(IntegrationType.NEI) ? NEIWidgetBounds.controls()
                         : Collections.emptyList());
         this.targetPanel.draw(mouseX, mouseY);
-        final ItemStack icon = this.targetPanel.hoveredSuffixIcon(mouseX, mouseY);
-        if (icon != null) {
-            this.renderToolTip(icon, mouseX, mouseY);
+    }
+
+    @Override
+    public void drawScreen(final int mouseX, final int mouseY, final float btn) {
+        super.drawScreen(mouseX, mouseY, btn);
+        if (!this.targetPanel.isVisible()) {
             return;
         }
-        final List<String> tooltip = this.targetPanel.getTooltip(mouseX, mouseY);
-        if (tooltip != null) {
+
+        final int panelMouseX = mouseX - this.guiLeft;
+        final int panelMouseY = mouseY - this.guiTop;
+        final ItemStack targetIcon = this.targetPanel.hoveredSuffixIcon(panelMouseX, panelMouseY);
+        final List<String> tooltip = targetIcon == null ? this.targetPanel.getTooltip(panelMouseX, panelMouseY) : null;
+        if (targetIcon == null && tooltip == null) {
+            return;
+        }
+
+        // Same approach as the Interface Terminal: save every GL setting and restore it after the tooltip.
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        if (targetIcon != null) {
+            this.renderToolTip(targetIcon, mouseX, mouseY);
+        } else {
             this.drawHoveringText(tooltip, mouseX, mouseY, this.fontRendererObj);
         }
+        GL11.glPopAttrib();
     }
 
     // Addons add their own buttons to the left column, so its height is read from the buttons themselves.

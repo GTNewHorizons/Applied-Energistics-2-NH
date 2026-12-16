@@ -94,6 +94,7 @@ import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IStorageBus;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IStorageMonitorable;
@@ -109,6 +110,9 @@ import appeng.api.util.IConfigManager;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
+import appeng.integration.IntegrationRegistry;
+import appeng.integration.IntegrationType;
+import appeng.integration.abstraction.IGT;
 import appeng.me.GridAccessException;
 import appeng.me.cache.NetworkMonitor;
 import appeng.me.helpers.AENetworkProxy;
@@ -116,6 +120,7 @@ import appeng.me.helpers.IGridProxyable;
 import appeng.me.storage.MEMonitorIInventory;
 import appeng.me.storage.MEMonitorPassThrough;
 import appeng.me.storage.NullInventory;
+import appeng.parts.automation.PartSharedItemBus;
 import appeng.parts.automation.StackUpgradeInventory;
 import appeng.parts.automation.UpgradeInventory;
 import appeng.tile.inventory.AppEngInternalAEInventory;
@@ -152,6 +157,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     private static final Collection<Block> BAD_BLOCKS = new HashSet<>(100);
     private static final IPatternTargetKey UNKNOWN_PATTERN_TARGET = pattern -> PatternMatch.UNKNOWN;
+    private static final IPatternTargetKey EXCLUDED_PATTERN_TARGET = pattern -> PatternMatch.NO_MATCH;
     private final int[] sides = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
     private final IAEItemStack[] requireWork = { null, null, null, null, null, null, null, null, null };
     private final MultiCraftingTracker craftingTracker;
@@ -1683,6 +1689,8 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         final TileEntity hostTile = this.iHost.getTileEntity();
         final World hostWorld = hostTile.getWorldObj();
         final List<IPatternTargetKey> keys = new ArrayList<>();
+        boolean hasKnownTarget = false;
+        boolean hasPlaceholderTarget = false;
 
         for (final ForgeDirection direction : this.iHost.getTargets()) {
             final TileEntity directedTile = Platform.getLoadedTileEntity(
@@ -1695,17 +1703,62 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             }
 
             final ForgeDirection face = direction.getOpposite();
+            final IPart part = Platform.getPartFromTE(directedTile, face);
+            final IInterfaceHost adjacentInterface = directedTile instanceof IInterfaceHost host ? host
+                    : part instanceof IInterfaceHost host ? host : null;
+            if (adjacentInterface != null) {
+                keys.add(this.getAdjacentInterfaceTarget(adjacentInterface));
+                hasPlaceholderTarget = true;
+                continue;
+            }
+            if (part instanceof IStorageBus || part instanceof PartSharedItemBus) {
+                keys.add(EXCLUDED_PATTERN_TARGET);
+                hasPlaceholderTarget = true;
+                continue;
+            }
+
             final IPatternTargetKeyProvider target = getCapability(directedTile, IPatternTargetKeyProvider.class, face);
             if (target != null) {
                 final IPatternTargetKey key = target.getTargetKey();
-                keys.add(key == null ? UNKNOWN_PATTERN_TARGET : key);
+                if (key == null) {
+                    keys.add(UNKNOWN_PATTERN_TARGET);
+                    hasPlaceholderTarget = true;
+                } else {
+                    keys.add(key);
+                    hasKnownTarget = true;
+                }
             } else if (directedTile instanceof ICraftingMachine
                     || InventoryAdaptor.getAdaptor(directedTile, face) != null) {
                         keys.add(UNKNOWN_PATTERN_TARGET);
+                        hasPlaceholderTarget = true;
                     }
         }
 
+        // A tag only fills in a destination that the face scan could not confirm.
+        if (!hasKnownTarget && hasPlaceholderTarget) {
+            final IPatternTargetKey tagged = this.getTaggedPatternTarget();
+            if (tagged != null) return Collections.singletonList(tagged);
+        }
+
         return keys;
+    }
+
+    private IPatternTargetKey getTaggedPatternTarget() {
+        if (this.iHost instanceof ICustomNameObject named && named.hasCustomName()) {
+            final IGT gt = IntegrationRegistry.INSTANCE.getInstanceIfEnabled(IntegrationType.GT);
+            if (gt != null) return gt.getTaggedPatternTarget(named.getCustomName());
+        }
+        return null;
+    }
+
+    private IPatternTargetKey getAdjacentInterfaceTarget(IInterfaceHost host) {
+        final DualityInterface destination = host.getInterfaceDuality();
+        try {
+            if (destination.getProxy().isActive() && !destination.sameGrid(this.gridProxy.getGrid())) {
+                return UNKNOWN_PATTERN_TARGET;
+            }
+        } catch (GridAccessException ignored) {}
+        return EXCLUDED_PATTERN_TARGET;
     }
 
     @Override
