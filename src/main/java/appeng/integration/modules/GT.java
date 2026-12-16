@@ -34,7 +34,7 @@ import gregtech.crossmod.ae2.PatternTargetKey;
 public class GT implements IIntegrationModule, IGT {
 
     private static final Pattern MACHINE_TAG = Pattern
-            .compile("^\\[(LCR|EBF)(?: ([A-Z][A-Z0-9+]*))?(?: ([0-9]{1,2}))?\\]");
+            .compile("^\\[(LCR|EBF)(?: ([A-Z][A-Z0-9+]*))?(?: ([0-9]{1,2}))?(?: ([0-9]+))?\\]");
 
     @Reflected
     public static GT instance;
@@ -82,6 +82,7 @@ public class GT implements IIntegrationModule, IGT {
         final Matcher tag = MACHINE_TAG.matcher(name.toUpperCase(Locale.ROOT));
         if (!tag.find()) return null;
 
+        final String machine = tag.group(1);
         final String tier = tag.group(2);
         long maxRecipeEUt = Long.MAX_VALUE;
         if (tier != null) {
@@ -103,15 +104,23 @@ public class GT implements IIntegrationModule, IGT {
             extraInputs = Collections.singletonList(GTUtility.getIntegratedCircuit(circuit));
         }
 
-        final RecipeMap<?> map = tag.group(1).equals("LCR") ? RecipeMaps.multiblockChemicalReactorRecipes
-                : RecipeMaps.blastFurnaceRecipes;
+        final String heatText = tag.group(4);
+        final boolean blastFurnace = machine.equals("EBF");
+        if (blastFurnace ? heatText == null : heatText != null) return null;
+        if (heatText != null && heatText.length() > 9) return null;
+
+        final RecipeMap<?> map = blastFurnace ? RecipeMaps.blastFurnaceRecipes
+                : RecipeMaps.multiblockChemicalReactorRecipes;
         try {
+            final PatternTargetKey.MaxSpecialValue heatFilter = blastFurnace
+                    ? new PatternTargetKey.MaxSpecialValue(Long.parseLong(heatText))
+                    : null;
             return PatternTargetKey.ofSets(
                     Collections.singletonList(map),
                     maxRecipeEUt,
                     Collections.singletonList(extraInputs),
                     null,
-                    null);
+                    heatFilter);
         } catch (NoClassDefFoundError ignored) {
             return null;
         }

@@ -1686,17 +1686,11 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     /** Returns the target keys for the faces this interface can push to. */
     public List<IPatternTargetKey> getPatternTargetKeys() {
-        if (this.iHost instanceof ICustomNameObject named && named.hasCustomName()) {
-            final IGT gt = IntegrationRegistry.INSTANCE.getInstanceIfEnabled(IntegrationType.GT);
-            if (gt != null) {
-                final IPatternTargetKey key = gt.getTaggedPatternTarget(named.getCustomName());
-                if (key != null) return Collections.singletonList(key);
-            }
-        }
-
         final TileEntity hostTile = this.iHost.getTileEntity();
         final World hostWorld = hostTile.getWorldObj();
         final List<IPatternTargetKey> keys = new ArrayList<>();
+        boolean hasKnownTarget = false;
+        boolean hasPlaceholderTarget = false;
 
         for (final ForgeDirection direction : this.iHost.getTargets()) {
             final TileEntity directedTile = Platform.getLoadedTileEntity(
@@ -1714,24 +1708,47 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                     : part instanceof IInterfaceHost host ? host : null;
             if (adjacentInterface != null) {
                 keys.add(this.getAdjacentInterfaceTarget(adjacentInterface));
+                hasPlaceholderTarget = true;
                 continue;
             }
             if (part instanceof IStorageBus || part instanceof PartSharedItemBus) {
                 keys.add(EXCLUDED_PATTERN_TARGET);
+                hasPlaceholderTarget = true;
                 continue;
             }
 
             final IPatternTargetKeyProvider target = getCapability(directedTile, IPatternTargetKeyProvider.class, face);
             if (target != null) {
                 final IPatternTargetKey key = target.getTargetKey();
-                keys.add(key == null ? UNKNOWN_PATTERN_TARGET : key);
+                if (key == null) {
+                    keys.add(UNKNOWN_PATTERN_TARGET);
+                    hasPlaceholderTarget = true;
+                } else {
+                    keys.add(key);
+                    hasKnownTarget = true;
+                }
             } else if (directedTile instanceof ICraftingMachine
                     || InventoryAdaptor.getAdaptor(directedTile, face) != null) {
                         keys.add(UNKNOWN_PATTERN_TARGET);
+                        hasPlaceholderTarget = true;
                     }
         }
 
+        // A tag only fills in a destination that the face scan could not confirm.
+        if (!hasKnownTarget && hasPlaceholderTarget) {
+            final IPatternTargetKey tagged = this.getTaggedPatternTarget();
+            if (tagged != null) return Collections.singletonList(tagged);
+        }
+
         return keys;
+    }
+
+    private IPatternTargetKey getTaggedPatternTarget() {
+        if (this.iHost instanceof ICustomNameObject named && named.hasCustomName()) {
+            final IGT gt = IntegrationRegistry.INSTANCE.getInstanceIfEnabled(IntegrationType.GT);
+            if (gt != null) return gt.getTaggedPatternTarget(named.getCustomName());
+        }
+        return null;
     }
 
     private IPatternTargetKey getAdjacentInterfaceTarget(IInterfaceHost host) {
