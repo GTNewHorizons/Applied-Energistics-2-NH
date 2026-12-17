@@ -145,6 +145,10 @@ public class TileSpatialLinkChamber extends AENetworkInvTile {
     }
 
     public void teleportOutside(EntityPlayerMP playerMP) {
+        if (isInvalid() || playerMP.worldObj == worldObj
+                || getStorageDimFromCell(inv.getStackInSlot(0)) != playerMP.dimension) {
+            return;
+        }
         StorageHelper.getInstance().teleportEntity(
                 playerMP,
                 new TelDestination(this.worldObj, this.xCoord, this.yCoord + 1.5d, this.zCoord));
