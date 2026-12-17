@@ -3,8 +3,10 @@ package appeng.crafting.target;
 import static com.gtnewhorizon.gtnhlib.capability.Capabilities.getCapability;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.item.ItemStack;
@@ -17,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import com.github.bsideup.jabel.Desugar;
 
 import appeng.api.config.AccessRestriction;
+import appeng.api.config.Actionable;
 import appeng.api.crafting.ICraftingIconProvider;
 import appeng.api.crafting.IPatternTargetKey;
 import appeng.api.crafting.IPatternTargetKeyProvider;
@@ -55,6 +58,23 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
         return new Display(icon, suffix, configIcons);
     }
 
+    static boolean sameDisplay(@Nullable Display first, @Nullable Display second) {
+        if (first == second) return true;
+        if (first == null || second == null) return false;
+        if (!ItemStack.areItemStacksEqual(first.icon(), second.icon())) return false;
+        final IChatComponent firstSuffix = first.suffix();
+        final IChatComponent secondSuffix = second.suffix();
+        if (firstSuffix == null ? secondSuffix != null
+                : secondSuffix == null || !firstSuffix.getUnformattedText().equals(secondSuffix.getUnformattedText())) {
+            return false;
+        }
+        if (first.configIcons().size() != second.configIcons().size()) return false;
+        for (int i = 0; i < first.configIcons().size(); i++) {
+            if (!ItemStack.areItemStacksEqual(first.configIcons().get(i), second.configIcons().get(i))) return false;
+        }
+        return true;
+    }
+
     private final DualityInterface destination;
 
     public SubnetPatternTarget(DualityInterface destination) {
@@ -63,10 +83,11 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
 
     @Override
     public PatternMatch match(ICraftingPatternDetails pattern) {
-        return matchWithDisplay(pattern).status();
+        return matchWithDisplay(pattern, new HashMap<>()).status();
     }
 
-    PatternTargetQuery.Match matchWithDisplay(ICraftingPatternDetails pattern) {
+    PatternTargetQuery.Match matchWithDisplay(ICraftingPatternDetails pattern,
+            Map<IPatternTargetKey, PatternTargetQuery.Match> results) {
         final PatternTargetQuery.Match unknown = new PatternTargetQuery.Match(PatternMatch.UNKNOWN);
         if (pattern.isCraftable() || pattern.canSubstitute()) return unknown;
         final Set<IPatternTargetKeyProvider> targets = new LinkedHashSet<>();
@@ -77,6 +98,7 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
                     || !(monitor.getHandler() instanceof NetworkInventoryHandler<?>network)) {
                 return unknown;
             }
+            if (monitor.isIntercepted(input)) return unknown;
             final List<StorageBusInventoryHandler<?>> buses = findStorageBusTargets(network, input);
             if (buses == null || buses.isEmpty()) return unknown;
             for (StorageBusInventoryHandler<?> bus : buses) {
@@ -93,9 +115,10 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
         if (targets.isEmpty()) return unknown;
         final IPatternTargetKey key = targets.iterator().next().getSubnetTargetKey(targets);
         if (key == null) return unknown;
-        final PatternMatch status = key.match(pattern);
-        if (status == null) return unknown;
-        return new PatternTargetQuery.Match(status, status == PatternMatch.MATCH ? describe(inputTiles) : null);
+        final PatternTargetQuery.Match match = results
+                .computeIfAbsent(key, k -> PatternTargetQuery.matchKey(k, pattern, results));
+        if (match.status() != PatternMatch.MATCH) return match;
+        return new PatternTargetQuery.Match(PatternMatch.MATCH, describe(inputTiles));
     }
 
     @Nullable
@@ -120,12 +143,20 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
         for (IMEInventoryHandler handler : network.getHandlers()) {
             if (!handler.getAccess().hasPermission(AccessRestriction.WRITE)) continue;
             if (handler instanceof StorageBusInventoryHandler<?>bus) {
-                if (handler.canAccept(input)) buses.add(bus);
-            } else if (!handler.isAutoCraftingInventory() || handler.canAccept(input)) {
+                if (canInsert(handler, input)) buses.add(bus);
+            } else if (!handler.isAutoCraftingInventory() || canInsert(handler, input)) {
                 // A fallback inventory may receive the batch when the storage bus fills up.
                 return null;
             }
         }
         return buses;
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static boolean canInsert(IMEInventoryHandler handler, IAEStack input) {
+        if (!handler.canAccept(input)) return false;
+        // MEMonitorIInventory and MEMonitorIFluidHandler accept any input, so simulate the insert to check the target.
+        if (input == null) return true;
+        return handler.injectItems(input.copy(), Actionable.SIMULATE, null) == null;
     }
 }

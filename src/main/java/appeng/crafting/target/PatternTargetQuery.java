@@ -206,8 +206,11 @@ public final class PatternTargetQuery {
         }
         boolean notReady = false;
         boolean unknown = false;
+        Match display = null;
+        boolean sameDisplay = true;
         for (IInterfaceViewable member : members) {
-            switch (matchFaces(member.getPatternTargetKeys(), pattern, results).status()) {
+            final Match memberMatch = matchFaces(member.getPatternTargetKeys(), pattern, results);
+            switch (memberMatch.status()) {
                 case NO_MATCH:
                     return new Match(PatternMatch.NO_MATCH);
                 case NOT_READY:
@@ -216,6 +219,13 @@ public final class PatternTargetQuery {
                 case UNKNOWN:
                     unknown = true;
                     break;
+                case MATCH:
+                    if (display == null) {
+                        display = memberMatch;
+                    } else if (!SubnetPatternTarget.sameDisplay(display.display(), memberMatch.display())) {
+                        sameDisplay = false;
+                    }
+                    break;
                 default:
                     break;
             }
@@ -223,7 +233,10 @@ public final class PatternTargetQuery {
         if (notReady) {
             return new Match(PatternMatch.NOT_READY);
         }
-        return new Match(unknown ? PatternMatch.UNKNOWN : PatternMatch.MATCH);
+        if (unknown) {
+            return new Match(PatternMatch.UNKNOWN);
+        }
+        return new Match(PatternMatch.MATCH, sameDisplay && display != null ? display.display() : null);
     }
 
     private static Match matchFaces(List<IPatternTargetKey> keys, ICraftingPatternDetails pattern,
@@ -232,7 +245,7 @@ public final class PatternTargetQuery {
         boolean notReady = false;
         // A provider can use any of its faces, but each P2P member must be checked separately.
         for (IPatternTargetKey key : keys) {
-            final Match match = results.computeIfAbsent(key, k -> matchKey(k, pattern));
+            final Match match = results.computeIfAbsent(key, k -> matchKey(k, pattern, results));
             switch (match.status()) {
                 case MATCH:
                     return match;
@@ -252,10 +265,11 @@ public final class PatternTargetQuery {
         return new Match(notReady ? PatternMatch.NOT_READY : PatternMatch.NO_MATCH);
     }
 
-    private static Match matchKey(IPatternTargetKey key, ICraftingPatternDetails pattern) {
+    static Match matchKey(IPatternTargetKey key, ICraftingPatternDetails pattern,
+            Map<IPatternTargetKey, Match> results) {
         // A broken key from another mod must not take the query down with it.
         try {
-            if (key instanceof SubnetPatternTarget subnet) return subnet.matchWithDisplay(pattern);
+            if (key instanceof SubnetPatternTarget subnet) return subnet.matchWithDisplay(pattern, results);
             final PatternMatch match = key.match(pattern);
             return new Match(match == null ? PatternMatch.UNKNOWN : match);
         } catch (RuntimeException e) {

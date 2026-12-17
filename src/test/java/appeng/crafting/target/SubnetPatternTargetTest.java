@@ -15,7 +15,9 @@ import net.minecraft.util.IChatComponent;
 import org.junit.Test;
 
 import appeng.api.config.AccessRestriction;
+import appeng.api.config.Actionable;
 import appeng.api.interfaces.IInterfaceNameProvider;
+import appeng.api.networking.security.BaseActionSource;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.me.storage.NetworkInventoryHandler;
 import appeng.me.storage.NullInventory;
@@ -39,19 +41,46 @@ public class SubnetPatternTargetTest {
 
     @Test
     public void findsWritableStorageBus() {
+        final IAEItemStack input = null;
         network.addNewStorage(bus);
         network.addNewStorage(new NullInventory<>());
 
-        assertEquals(Collections.singletonList(bus), SubnetPatternTarget.findStorageBusTargets(network, null));
+        assertEquals(Collections.singletonList(bus), SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 
     @Test
     public void rejectsFallbackStorageEvenAtLowerPriority() {
+        final IAEItemStack input = null;
         bus.setPriority(100);
         network.addNewStorage(bus);
         network.addNewStorage(new WritableInventory());
 
-        assertNull(SubnetPatternTarget.findStorageBusTargets(network, null));
+        assertNull(SubnetPatternTarget.findStorageBusTargets(network, input));
+    }
+
+    @Test
+    public void rejectsStorageBusThatRejectsTheInput() {
+        final IAEItemStack input = null;
+        network.addNewStorage(new StorageBusInventoryHandler<>(new NullInventory<IAEItemStack>() {
+
+            @Override
+            public AccessRestriction getAccess() {
+                return AccessRestriction.READ_WRITE;
+            }
+
+            @Override
+            public boolean canAccept(IAEItemStack input) {
+                return false;
+            }
+        }, null, () -> AccessRestriction.READ_WRITE, null, null) {
+
+            @Override
+            public boolean isValid() {
+                return true;
+            }
+        });
+
+        assertEquals(Collections.emptyList(), SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 
     @Test
@@ -89,6 +118,19 @@ public class SubnetPatternTargetTest {
         @Override
         public boolean canAccept(IAEItemStack input) {
             return true;
+        }
+
+        @Override
+        public IAEItemStack injectItems(IAEItemStack input, Actionable mode, BaseActionSource src) {
+            return null;
+        }
+    }
+
+    private static class RejectingInventory extends WritableInventory {
+
+        @Override
+        public IAEItemStack injectItems(IAEItemStack input, Actionable mode, BaseActionSource src) {
+            return input;
         }
     }
 }
