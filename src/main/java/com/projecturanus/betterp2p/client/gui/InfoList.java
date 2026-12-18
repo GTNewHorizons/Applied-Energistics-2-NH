@@ -13,8 +13,9 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 import com.projecturanus.betterp2p.client.gui.InfoFilter.Filter;
-import com.projecturanus.betterp2p.client.gui.widget.WidgetScrollBar;
 import com.projecturanus.betterp2p.network.data.P2PLocation;
+
+import appeng.client.gui.widgets.GuiScrollbar;
 
 public class InfoList {
 
@@ -133,17 +134,17 @@ public class InfoList {
         refilter();
     }
 
-    public void rebuild(Collection<InfoWrapper> updateList, WidgetScrollBar scrollbar, int numEntries) {
+    public void rebuild(Collection<InfoWrapper> updateList, GuiScrollbar scrollbar, int numEntries) {
         masterMap.clear();
         update(updateList, scrollbar, numEntries);
     }
 
-    public void update(Collection<InfoWrapper> updateList, WidgetScrollBar scrollbar, int numEntries) {
+    public void update(Collection<InfoWrapper> updateList, GuiScrollbar scrollbar, int numEntries) {
         for (InfoWrapper info : updateList) {
             masterMap.put(info.loc, info);
         }
         refresh();
-        scrollbar.setRange(0, Math.max(0, masterMap.size() - numEntries));
+        scrollbar.setRange(0, Math.max(0, masterMap.size() - numEntries), 1);
     }
 
     public void select(@Nullable P2PLocation which) {

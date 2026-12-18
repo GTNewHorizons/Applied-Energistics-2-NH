@@ -227,6 +227,20 @@ public class MEMonitorIFluidHandler implements IStorageBusMonitor<IAEFluidStack>
         return true;
     }
 
+    /** Returns whether the target accepts this fluid type, regardless of its current free space. */
+    public boolean canAcceptStructurally(IAEFluidStack input) {
+        if (input == null) return true;
+        if (this.handler.canFill(this.side, input.getFluid())) return true;
+        // A full tank rejects canFill in handlers that simulate a fill; the same fluid tank is still compatible.
+        final FluidTankInfo[] tanks = this.handler.getTankInfo(this.side);
+        if (tanks == null) return false;
+        for (FluidTankInfo tank : tanks) {
+            if (tank == null || tank.capacity <= 0 || tank.fluid == null) continue;
+            if (tank.fluid.getFluid() == input.getFluid() && tank.fluid.amount >= tank.capacity) return true;
+        }
+        return false;
+    }
+
     public int getPriority() {
         return 0;
     }
