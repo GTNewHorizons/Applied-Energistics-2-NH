@@ -3,17 +3,23 @@ package appeng.util.inv;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 
+import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.ISidedInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.google.common.collect.Iterators;
 import com.gtnewhorizon.gtnhlib.capability.item.ItemIO;
+import com.gtnewhorizon.gtnhlib.capability.item.ItemSink;
 import com.gtnewhorizon.gtnhlib.item.FastImmutableItemStack;
 import com.gtnewhorizon.gtnhlib.item.ImmutableItemStack;
 import com.gtnewhorizon.gtnhlib.item.InsertionItemStack;
+import com.gtnewhorizon.gtnhlib.item.InventoryItemSink;
 import com.gtnewhorizon.gtnhlib.item.InventoryIterator;
+import com.gtnewhorizon.gtnhlib.item.WrappedItemIO;
 import com.gtnewhorizon.gtnhlib.util.ItemUtil;
 
 import appeng.api.config.FuzzyMode;
@@ -24,9 +30,15 @@ import appeng.util.Platform;
 public class AdaptorItemIO extends InventoryAdaptor {
 
     private final ItemIO itemIO;
+    private final @Nullable ForgeDirection side;
 
     public AdaptorItemIO(ItemIO itemIO) {
+        this(itemIO, null);
+    }
+
+    public AdaptorItemIO(ItemIO itemIO, @Nullable ForgeDirection side) {
         this.itemIO = itemIO;
+        this.side = side;
     }
 
     @Override
@@ -166,6 +178,35 @@ public class AdaptorItemIO extends InventoryAdaptor {
         }
 
         return out;
+    }
+
+    @Override
+    public boolean canAcceptStructurally(ItemStack stack) {
+        if (stack == null) return true;
+        final ItemSink sink = this.itemIO instanceof WrappedItemIO wrapped ? wrapped.sink : null;
+        if (sink instanceof InventoryItemSink inventorySink) {
+            final IInventory inventory = inventorySink.inv;
+            final ItemStack test = stack.copy();
+            test.stackSize = 1;
+            if (inventory instanceof ISidedInventory sided && this.side != null
+                    && this.side != ForgeDirection.UNKNOWN) {
+                final int ordinal = this.side.ordinal();
+                final int[] slots = sided.getAccessibleSlotsFromSide(ordinal);
+                if (slots != null) {
+                    for (int slot : slots) {
+                        if (sided.isItemValidForSlot(slot, test) && sided.canInsertItem(slot, test, ordinal)) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+            for (int slot = 0; slot < inventory.getSizeInventory(); slot++) {
+                if (inventory.isItemValidForSlot(slot, test)) return true;
+            }
+            return false;
+        }
+        return super.canAcceptStructurally(stack);
     }
 
     @Override
