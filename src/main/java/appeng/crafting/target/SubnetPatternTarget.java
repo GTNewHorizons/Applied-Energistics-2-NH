@@ -26,10 +26,15 @@ import appeng.api.crafting.IPatternTargetKeyProvider;
 import appeng.api.crafting.PatternMatch;
 import appeng.api.interfaces.IInterfaceNameProvider;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
+import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEInventoryHandler;
+import appeng.api.storage.data.IAEFluidStack;
+import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.helpers.DualityInterface;
 import appeng.me.cache.NetworkMonitor;
+import appeng.me.storage.MEMonitorIFluidHandler;
+import appeng.me.storage.MEMonitorIInventory;
 import appeng.me.storage.MEMonitorPassThrough;
 import appeng.me.storage.NetworkInventoryHandler;
 import appeng.me.storage.StorageBusInventoryHandler;
@@ -115,8 +120,7 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
         if (targets.isEmpty()) return unknown;
         final IPatternTargetKey key = targets.iterator().next().getSubnetTargetKey(targets);
         if (key == null) return unknown;
-        final PatternTargetQuery.Match match = results
-                .computeIfAbsent(key, k -> PatternTargetQuery.matchKey(k, pattern, results));
+        final PatternTargetQuery.Match match = PatternTargetQuery.cachedMatch(results, key, pattern);
         if (match.status() != PatternMatch.MATCH) return match;
         return new PatternTargetQuery.Match(PatternMatch.MATCH, describe(inputTiles));
     }
@@ -143,7 +147,7 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
         for (IMEInventoryHandler handler : network.getHandlers()) {
             if (!handler.getAccess().hasPermission(AccessRestriction.WRITE)) continue;
             if (handler instanceof StorageBusInventoryHandler<?>bus) {
-                if (canInsert(handler, input)) buses.add(bus);
+                if (canInsert(bus, input)) buses.add(bus);
             } else if (!handler.isAutoCraftingInventory() || canInsert(handler, input)) {
                 // A fallback inventory may receive the batch when the storage bus fills up.
                 return null;
@@ -152,11 +156,25 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
         return buses;
     }
 
+    private static boolean canInsert(StorageBusInventoryHandler<?> bus, IAEStack<?> input) {
+        if (!((IMEInventoryHandler) bus).canAccept(input)) return false;
+        if (input == null) return true;
+        final IMEInventory<?> inventory = bus.getInventory();
+        if (inventory instanceof MEMonitorIInventory items && input instanceof IAEItemStack item) {
+            return items.canAcceptStructurally(item);
+        }
+        if (inventory instanceof MEMonitorIFluidHandler fluids && input instanceof IAEFluidStack fluid) {
+            return fluids.canAcceptStructurally(fluid);
+        }
+        return canInsert((IMEInventoryHandler) bus, input);
+    }
+
     @SuppressWarnings({ "rawtypes", "unchecked" })
     private static boolean canInsert(IMEInventoryHandler handler, IAEStack input) {
         if (!handler.canAccept(input)) return false;
-        // MEMonitorIInventory and MEMonitorIFluidHandler accept any input, so simulate the insert to check the target.
         if (input == null) return true;
-        return handler.injectItems(input.copy(), Actionable.SIMULATE, null) == null;
+        // MEMonitorIInventory and MEMonitorIFluidHandler accept any input, so simulate the insert to check the target.
+        final IAEStack remainder = handler.injectItems(input.copy(), Actionable.SIMULATE, null);
+        return remainder == null || remainder.getStackSize() < input.getStackSize();
     }
 }

@@ -262,6 +262,11 @@ public class MEMonitorIInventory implements IStorageBusMonitor<IAEItemStack> {
         return true;
     }
 
+    /** Returns whether the target accepts this item type, regardless of its current free space. */
+    public boolean canAcceptStructurally(final IAEItemStack input) {
+        return input == null || this.adaptor.canAcceptStructurally(input.getItemStack());
+    }
+
     @Override
     public int getPriority() {
         return 0;

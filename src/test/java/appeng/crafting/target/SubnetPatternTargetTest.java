@@ -5,7 +5,9 @@ import static org.junit.Assert.assertNull;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -16,6 +18,8 @@ import org.junit.Test;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
+import appeng.api.crafting.IPatternTargetKey;
+import appeng.api.crafting.PatternMatch;
 import appeng.api.interfaces.IInterfaceNameProvider;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.storage.data.IAEItemStack;
@@ -106,6 +110,25 @@ public class SubnetPatternTargetTest {
         assertEquals(furnace, display.icon());
         assertEquals(" [1]", display.suffix().getUnformattedText());
         assertEquals(Collections.singletonList(circuit), display.configIcons());
+    }
+
+    @Test
+    public void cachesNestedMatchesWithoutReentrantMapUpdate() {
+        final Map<IPatternTargetKey, PatternTargetQuery.Match> results = new HashMap<>();
+        final int[] innerCalls = { 0 };
+        final IPatternTargetKey inner = pattern -> {
+            innerCalls[0]++;
+            return PatternMatch.MATCH;
+        };
+        final IPatternTargetKey outer = pattern -> PatternTargetQuery.cachedMatch(results, inner, pattern).status()
+                == PatternMatch.MATCH ? PatternMatch.MATCH : PatternMatch.NO_MATCH;
+
+        final PatternTargetQuery.Match first = PatternTargetQuery.cachedMatch(results, outer, null);
+        final PatternTargetQuery.Match second = PatternTargetQuery.cachedMatch(results, outer, null);
+
+        assertEquals(PatternMatch.MATCH, first.status());
+        assertEquals(PatternMatch.MATCH, second.status());
+        assertEquals(1, innerCalls[0]);
     }
 
     private static class WritableInventory extends NullInventory<IAEItemStack> {

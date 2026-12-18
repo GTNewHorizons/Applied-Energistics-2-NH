@@ -80,6 +80,13 @@ public class AdaptorMEChest extends AdaptorIInventory {
     }
 
     @Override
+    public boolean canAcceptStructurally(ItemStack stack) {
+        if (stack == null) return true;
+        if (this.meChest.getItemInventory() != null) return true;
+        return CellInventory.isCell(stack);
+    }
+
+    @Override
     public boolean containsItems() {
         for (IAEStackType<?> type : AEStackTypeRegistry.getAllTypes()) {
             final IMEMonitor<?> monitor = meChest.getMEMonitor(type);

@@ -245,7 +245,7 @@ public final class PatternTargetQuery {
         boolean notReady = false;
         // A provider can use any of its faces, but each P2P member must be checked separately.
         for (IPatternTargetKey key : keys) {
-            final Match match = results.computeIfAbsent(key, k -> matchKey(k, pattern, results));
+            final Match match = cachedMatch(results, key, pattern);
             switch (match.status()) {
                 case MATCH:
                     return match;
@@ -276,6 +276,18 @@ public final class PatternTargetQuery {
             AELog.error(e, "Pattern target key " + key.getClass().getName() + " failed");
             return new Match(PatternMatch.UNKNOWN);
         }
+    }
+
+    static Match cachedMatch(Map<IPatternTargetKey, Match> results, IPatternTargetKey key,
+            ICraftingPatternDetails pattern) {
+        Match match = results.get(key);
+        if (match != null) return match;
+        // The subnet path resolves another key while this one is being evaluated, so avoid computeIfAbsent's
+        // modification check. The placeholder also breaks a key that resolves to itself.
+        results.put(key, new Match(PatternMatch.UNKNOWN));
+        match = matchKey(key, pattern, results);
+        results.put(key, match);
+        return match;
     }
 
     private static boolean supportsAll(IAEStackType<?>[] supportedTypes, Set<IAEStackType<?>> neededTypes) {
