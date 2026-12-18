@@ -42,6 +42,18 @@ public class StorageWorldProvider extends WorldProvider {
         this.hasNoSky = true;
     }
 
+    public void teleportInside(EntityPlayerMP player) {
+        WorldCoord size = getStoredSize();
+        if (size == null) return;
+
+        double x = StorageHelper.MIN_X + Math.min(1, size.x / 2.0);
+        double y = StorageHelper.MIN_Y + (player.height + 1 <= size.y ? 1 : 0);
+        double z = StorageHelper.MIN_Z + Math.min(1, size.z / 2.0);
+        if (StorageHelper.containsPlayer(size, x, y, z, player.width, player.height)) {
+            StorageHelper.getInstance().teleportEntity(player, new StorageHelper.TelDestination(worldObj, x, y, z));
+        }
+    }
+
     public void checkPlayers() {
         if (worldObj.playerEntities.isEmpty()) return;
         WorldCoord size = getStoredSize();
