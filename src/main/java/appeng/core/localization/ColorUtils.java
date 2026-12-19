@@ -101,6 +101,9 @@ public class ColorUtils {
         craftingStatusCPUName               = color.rgb("craftingStatusCPUName",                "0x202020"),
         craftingStatusCPUStorage            = color.rgb("craftingStatusCPUStorage",             "0x202020"),
         craftingStatusCPUAmount             = color.rgb("craftingStatusCPUAmount",              "0x202020"),
+        craftingStatusCPUPriorityRaised     = color.rgb("craftingStatusCPUPriorityRaised",      "0xC97A16"),
+        craftingStatusCPUPriorityLowered    = color.rgb("craftingStatusCPUPriorityLowered",     "0x3C6280"),
+        craftingStatusCPUPriorityText       = color.rgb("craftingStatusCPUPriorityText",        "0xFFF4E0"),
         craftAmountToCraft                  = color.rgb("craftAmountToCraft",                   "0xFFFFFF"),
         craftConfirmPercent25               = color.rgb("craftConfirmPercent25",                "0x1c4ca6"),
         craftConfirmPercent50               = color.rgb("craftConfirmPercent50",                "0x1a751e"),
@@ -130,6 +133,11 @@ public class ColorUtils {
         craftingTreeRequest                 = color.rgb("craftingTreeRequest",                  "0xAAAAAA"),
         craftingTreeTask                    = color.rgb("craftingTreeTask",                     "0x777777"),
         craftingTreeNegativeCount           = color.rgb("craftingTreeNegativeCount",            "0xFF0000"),
+        patternTargetTextMatch              = color.rgb("patternTargetTextMatch",               "0x2E7D32"),
+        patternTargetTextUnknown            = color.rgb("patternTargetTextUnknown",             "0x8A6D00"),
+        patternTargetTextDim                = color.rgb("patternTargetTextDim",                 "0x606060"),
+        patternTargetTextHasSame            = color.rgb("patternTargetTextHasSame",             "0xB07000"),
+        patternTargetTextConflict           = color.rgb("patternTargetTextConflict",            "0x9A1010"),
 
         searchboxFocused                    = color.argb("searchboxFocused",                    "0x6E000000"),
         searchboxUnfocused                  = color.argb("searchboxUnfocused",                  "0x00000000"),
@@ -141,12 +149,6 @@ public class ColorUtils {
         craftingTreeBlocked                 = color.argb("craftingTreeBlocked",                 "0xFFFFD54A"),
         craftingTreeLine                    = color.argb("craftingTreeLine",                    "0xFFDDDDDD"),
         craftingTreeScrollbar               = color.argb("craftingTreeScrollbar",               "0xFFDDDDDD"),
-        craftingCPUActive                   = color.argb("craftingCPUActive",                   "0x5A45A021"),
-        craftingCPUInactive                 = color.argb("craftingCPUInactive",                 "0x5AFFF7AA"),
-        craftingCPUUnsupportedStack         = color.argb("craftingCPUUnsupportedStack",         "0x5AE07070"),
-        craftingCPUSameNetwork              = color.argb("craftingCPUSameNetwork",              "0x5AE07070"),
-        craftingCPUSomethingStuck           = color.argb("craftingCPUSomethingStuck",           "0x5AC9A53A"),
-        craftingCPUNoTarget                 = color.argb("craftingCPUNoTarget",                 "0x5AE07070"),
         craftingPinSlotBackground           = color.argb("craftingPinSlotBackground",           "0x38E6731A"),
         playerPinSlotBackground             = color.argb("playerPinSlotBackground",             "0x00000000"),
         craftingDiagnosticTerminalLine      = color.argb("craftingDiagnosticTerminalLine",      "0x668C8C8C"),
@@ -182,6 +184,11 @@ public class ColorUtils {
         networkVisualiserLinkDefault        = color.argb("networkVisualiserLinkDefault",        "0xff0000ff"),
         contextMenuBackground               = color.argb("contextMenuBackground",               "0xFFCDCDCD"),
         contextMenuBackgroundHover          = color.argb("contextMenuBackgroundHover",          "0xFFA0A0A0"),
-        contextMenuBorder                   = color.argb("contextMenuBorder",                   "0xFF404040");
+        contextMenuBorder                   = color.argb("contextMenuBorder",                   "0xFF404040"),
+        patternTargetStripeMatch            = color.argb("patternTargetStripeMatch",            "0xFF2E9E2E"),
+        patternTargetStripeUnknown          = color.argb("patternTargetStripeUnknown",          "0xFFC8A000"),
+        patternTargetStripeNotReady         = color.argb("patternTargetStripeNotReady",         "0xFF8B8B8B"),
+        patternTargetStripeConflict         = color.argb("patternTargetStripeConflict",         "0xFFD08A1E"),
+        patternTargetStripeConflictOther    = color.argb("patternTargetStripeConflictOther",    "0xFFB02020");
     // spotless:on
 }

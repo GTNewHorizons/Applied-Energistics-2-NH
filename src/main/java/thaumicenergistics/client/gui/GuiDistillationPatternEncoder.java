@@ -45,6 +45,9 @@ public class GuiDistillationPatternEncoder extends AEBaseGui {
             "thaumcraft",
             "textures/aspects/_unknown.png");
 
+    private static final ResourceLocation SOUND_ON = new ResourceLocation("thaumcraft", "hhon");
+    private static final ResourceLocation SOUND_OFF = new ResourceLocation("thaumcraft", "hhoff");
+
     /**
      * Gui size.
      */
@@ -274,12 +277,10 @@ public class GuiDistillationPatternEncoder extends AEBaseGui {
 
         if (isItemScanned) {
             unknownAspect = false;
-            // Play the on sound
-            ThEUtils.playClientSound(null, "thaumcraft:hhon");
+            ThEUtils.playLocalSound(SOUND_ON);
         } else {
             unknownAspect = true;
-            // Play the off sound
-            ThEUtils.playClientSound(null, "thaumcraft:hhoff");
+            ThEUtils.playLocalSound(SOUND_OFF);
         }
     }
 
@@ -297,7 +298,6 @@ public class GuiDistillationPatternEncoder extends AEBaseGui {
         }
     }
 
-    @SuppressWarnings("unchecked")
     @Override
     public void initGui() {
         // Call super

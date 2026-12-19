@@ -332,6 +332,8 @@ public enum GuiText implements Localization {
     CPUOnlyAllowNonPlayer,
     CPUOnlyAllowPlayer,
     CPUSourcePlayer,
+    CPUPriority,
+    CPUPriorityHint,
     CPUSourceMachineRequested,
 
     ReshuffleTooltipDesc1,
@@ -429,7 +431,29 @@ public enum GuiText implements Localization {
 
     UpgradesInstalled,
     FakeUpgrade,
-    InterfaceUpgrades;
+    InterfaceUpgrades,
+
+    PatternTargetsTitle,
+    PatternTargetsMatch,
+    PatternTargetsUnknown,
+    PatternTargetsNotReady,
+    PatternTargetsNone,
+    PatternTargetsShowUnconfirmed,
+    PatternTargetsHideUnconfirmed,
+    PatternTargetsFreeSlots,
+    PatternTargetsCardFromInventory,
+    PatternTargetsCardFromNetwork,
+    PatternTargetsClick,
+    PatternTargetsNeedsCard,
+    PatternTargetsConflictTitle,
+    PatternTargetsConflictOutput,
+    PatternTargetsSameRecipe,
+    PatternTargetsOtherRecipe,
+    PatternTargetsExtract,
+    PatternTargetsExtractTooltip,
+    PatternTargetsMore,
+    PatternTargetsHasSame,
+    PatternTargetsHasSameTooltip;
 
     private final String root;
 

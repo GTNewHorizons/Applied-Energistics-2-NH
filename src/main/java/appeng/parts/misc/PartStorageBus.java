@@ -710,7 +710,8 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
                             inv,
                             this.getStackType(),
                             this::getReshuffleAccess,
-                            targetReference);
+                            targetReference,
+                            this.getSide().getOpposite());
 
                     AccessRestriction currentAccess = (AccessRestriction) this.getConfigManager()
                             .getSetting(Settings.ACCESS);
