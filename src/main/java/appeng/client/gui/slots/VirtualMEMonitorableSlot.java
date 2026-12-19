@@ -6,7 +6,6 @@ import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.Nullable;
@@ -15,6 +14,7 @@ import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IDisplayRepo;
+import appeng.client.input.KeyBindingHelper;
 import appeng.core.AEConfig;
 import appeng.core.localization.ButtonToolTips;
 import it.unimi.dsi.fastutil.objects.ObjectLongPair;
@@ -69,8 +69,8 @@ public class VirtualMEMonitorableSlot extends VirtualMESlot {
                             ButtonToolTips.ExtractFromNetworkToContainer
                                     .getLocal(
                                             this.typeFilterChecker.check(ITEM_STACK_TYPE)
-                                                    ? GameSettings.getKeyDisplayString(
-                                                            CONTAINER_INTERACTION_KEY.getKeyCode()) + " + "
+                                                    ? KeyBindingHelper.getDisplayName(
+                                                            CONTAINER_INTERACTION_KEY.getKeybinding()) + " + "
                                                     : "",
                                             stackInSlot.getDisplayName()));
                     added = true;
@@ -86,8 +86,8 @@ public class VirtualMEMonitorableSlot extends VirtualMESlot {
                             ButtonToolTips.InsertFromContainerToNetwork
                                     .getLocal(
                                             this.typeFilterChecker.check(ITEM_STACK_TYPE)
-                                                    ? GameSettings.getKeyDisplayString(
-                                                            CONTAINER_INTERACTION_KEY.getKeyCode()) + " + "
+                                                    ? KeyBindingHelper.getDisplayName(
+                                                            CONTAINER_INTERACTION_KEY.getKeybinding()) + " + "
                                                     : "",
                                             stack.getDisplayName()));
                     added = true;

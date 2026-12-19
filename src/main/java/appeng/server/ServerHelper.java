@@ -173,7 +173,7 @@ public class ServerHelper extends CommonHelper {
     }
 
     @Override
-    public boolean isActionKey(ActionKey key, int pressedKeyCode) {
+    public boolean isActionKey(ActionKey key, int inputCode) {
         return false;
     }
 }

@@ -71,6 +71,7 @@ import appeng.client.gui.widgets.IDropToFillTextField;
 import appeng.client.gui.widgets.ISortSource;
 import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.client.gui.widgets.TypeToggleButton;
+import appeng.client.input.KeyBindingHelper;
 import appeng.client.me.ItemRepo;
 import appeng.container.AEBaseContainer;
 import appeng.container.implementations.ContainerMEMonitorable;
@@ -669,12 +670,59 @@ public class GuiMEMonitorable extends AEBaseGui
 
     @Override
     protected void mouseClicked(final int xCoord, final int yCoord, final int btn) {
+        if (this.handleActionInput(KeyBindingHelper.toInputCode(btn))) return;
+
         searchField.mouseClicked(xCoord, yCoord, btn);
         isAutoFocused = false;
 
         if (handleViewCellClick(xCoord, yCoord, btn)) return;
 
         super.mouseClicked(xCoord, yCoord, btn);
+    }
+
+    private boolean handleActionInput(int inputCode) {
+        final boolean hasNeiSearchField = NEI.searchField.existsSearchField();
+        final boolean isNeiSearchFieldFocused = hasNeiSearchField && NEI.searchField.focused();
+
+        if (CommonHelper.proxy.isActionKey(ActionKey.TOGGLE_FOCUS, inputCode)) {
+            if (!searchField.isFocused() && !isNeiSearchFieldFocused) {
+                searchField.setFocused(true);
+                isAutoFocused = false;
+                return true;
+            }
+            if (hasNeiSearchField) {
+                final boolean focused = searchField.isFocused();
+                searchField.setFocused(!focused);
+                NEI.searchField.setFocus(focused);
+                isAutoFocused = false;
+                return true;
+            }
+            return false;
+        }
+
+        if (!hasNeiSearchField || isNeiSearchFieldFocused || searchField.isFocused()) {
+            return false;
+        }
+        if (CommonHelper.proxy.isActionKey(ActionKey.SEARCH_CONNECTED_INVENTORIES, inputCode)
+                && this.sendHoveredStackAction(InventoryAction.FIND_ITEMS)) {
+            return true;
+        }
+        return CommonHelper.proxy.isActionKey(ActionKey.LOCATE_ITEM_FLOW, inputCode)
+                && this.sendHoveredStackAction(InventoryAction.LOCATE_ITEM_FLOW);
+    }
+
+    private boolean sendHoveredStackAction(InventoryAction action) {
+        if (!(this.getVirtualMESlotUnderMouse() instanceof VirtualMEMonitorableSlot monitorableSlot)) {
+            return false;
+        }
+        final IAEStack<?> stack = monitorableSlot.getAEStack();
+        this.monitorableContainer.setTargetStack(stack);
+        if (stack == null) {
+            return false;
+        }
+        NetworkHandler.instance.sendToServer(new PacketInventoryAction(action, this.getInventorySlots().size(), 0));
+        this.closeGui();
+        return true;
     }
 
     private void sendAction(MonitorableAction action, @Nullable IAEStack<?> stack, int custom) {
@@ -925,67 +973,12 @@ public class GuiMEMonitorable extends AEBaseGui
             return;
         }
 
-        if (!searchField.isFocused() && (!NEI.searchField.existsSearchField() || !NEI.searchField.focused())
-                && CommonHelper.proxy.isActionKey(ActionKey.TOGGLE_FOCUS, key)) {
-            searchField.setFocused(true);
-            isAutoFocused = false;
+        if (!Keyboard.isRepeatEvent() && this.handleActionInput(key)) {
             return;
         }
 
-        if (NEI.searchField.existsSearchField()) {
-            if (NEI.searchField.focused() || searchField.isFocused()) {
-
-                if (CommonHelper.proxy.isActionKey(ActionKey.TOGGLE_FOCUS, key)) {
-                    final boolean focused = searchField.isFocused();
-                    searchField.setFocused(!focused);
-                    NEI.searchField.setFocus(focused);
-                    isAutoFocused = false;
-                    return;
-                }
-
-                if (NEI.searchField.focused()) {
-                    return;
-                }
-
-            } else {
-
-                if (CommonHelper.proxy.isActionKey(ActionKey.SEARCH_CONNECTED_INVENTORIES, key)) {
-                    final VirtualMESlot slot = this.getVirtualMESlotUnderMouse();
-                    if (slot instanceof VirtualMEMonitorableSlot monitorableSlot) {
-                        IAEStack<?> stack = monitorableSlot.getAEStack();
-                        this.monitorableContainer.setTargetStack(stack);
-                        if (stack != null) {
-                            final PacketInventoryAction p = new PacketInventoryAction(
-                                    InventoryAction.FIND_ITEMS,
-                                    this.getInventorySlots().size(),
-                                    0);
-                            NetworkHandler.instance.sendToServer(p);
-                            this.closeGui();
-                            return;
-                        }
-                    }
-                }
-
-                if (CommonHelper.proxy.isActionKey(ActionKey.LOCATE_ITEM_FLOW, key)) {
-                    final VirtualMESlot slot = this.getVirtualMESlotUnderMouse();
-                    if (slot instanceof VirtualMEMonitorableSlot monitorableSlot) {
-                        IAEStack<?> stack = monitorableSlot.getAEStack();
-                        this.monitorableContainer.setTargetStack(stack);
-
-                        if (stack != null) {
-                            final PacketInventoryAction p = new PacketInventoryAction(
-                                    InventoryAction.LOCATE_ITEM_FLOW,
-                                    this.getInventorySlots().size(),
-                                    0);
-                            NetworkHandler.instance.sendToServer(p);
-                            this.closeGui();
-                            return;
-                        }
-                    }
-                }
-
-            }
-
+        if (NEI.searchField.existsSearchField() && NEI.searchField.focused()) {
+            return;
         }
 
         if (searchField.isFocused() && (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER)) {
