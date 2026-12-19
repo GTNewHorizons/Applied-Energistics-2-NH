@@ -300,7 +300,7 @@ public abstract class InventoryAdaptor implements Iterable<ItemSlot> {
             ItemIO itemIO = ItemUtil.getItemIO(te, d, ioFlags);
 
             if (itemIO != null) {
-                return new AdaptorItemIO(itemIO);
+                return new AdaptorItemIO(itemIO, d);
             }
         }
 
@@ -350,6 +350,15 @@ public abstract class InventoryAdaptor implements Iterable<ItemSlot> {
     }
 
     public abstract ItemStack simulateAdd(ItemStack toBeSimulated);
+
+    /**
+     * Returns whether the inventory can accept this item at all, ignoring its free space.
+     */
+    public boolean canAcceptStructurally(final ItemStack stack) {
+        if (stack == null) return true;
+        final ItemStack remainder = this.simulateAdd(stack.copy());
+        return remainder == null || remainder.stackSize < stack.stackSize;
+    }
 
     /**
      * @param insertionMode advice implementation on how ItemStacks should be inserted. Might not has an effect
