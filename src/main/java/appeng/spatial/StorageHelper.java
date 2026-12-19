@@ -33,9 +33,22 @@ import appeng.util.Platform;
 
 public class StorageHelper {
 
+    public static final int MIN_X = 1;
+    public static final int MIN_Y = 65;
+    public static final int MIN_Z = 1;
+
     private static final int CHUNK_COORDINATE_SHIFT = 4;
 
     private static StorageHelper instance;
+
+    static boolean containsPlayer(WorldCoord size, double x, double y, double z, double width, double height) {
+        double radius = width / 2;
+        return x - radius >= MIN_X && x + radius <= MIN_X + (double) size.x
+                && y >= MIN_Y
+                && y + height <= MIN_Y + (double) size.y
+                && z - radius >= MIN_Z
+                && z + radius <= MIN_Z + (double) size.z;
+    }
 
     public static StorageHelper getInstance() {
         if (instance == null) {

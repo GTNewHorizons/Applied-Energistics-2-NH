@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
@@ -19,6 +20,7 @@ import appeng.api.util.DimensionalCoord;
 import appeng.spatial.SpatialEntangledRegistry;
 import appeng.spatial.StorageHelper;
 import appeng.spatial.StorageHelper.TelDestination;
+import appeng.spatial.StorageWorldProvider;
 import appeng.tile.TileEvent;
 import appeng.tile.events.TileEventType;
 import appeng.tile.grid.AENetworkInvTile;
@@ -139,12 +141,17 @@ public class TileSpatialLinkChamber extends AENetworkInvTile {
 
     public void teleportInside(EntityPlayerMP playerMP) {
         if (cachedStorageDim == 0) return;
-        StorageHelper.getInstance().teleportEntity(
-                playerMP,
-                new TelDestination(playerMP.mcServer.worldServerForDimension(cachedStorageDim), 2, 66, 2));
+        World storage = playerMP.mcServer.worldServerForDimension(cachedStorageDim);
+        if (storage != null && storage.provider instanceof StorageWorldProvider provider) {
+            provider.teleportInside(playerMP);
+        }
     }
 
     public void teleportOutside(EntityPlayerMP playerMP) {
+        if (isInvalid() || playerMP.worldObj == worldObj
+                || getStorageDimFromCell(inv.getStackInSlot(0)) != playerMP.dimension) {
+            return;
+        }
         StorageHelper.getInstance().teleportEntity(
                 playerMP,
                 new TelDestination(this.worldObj, this.xCoord, this.yCoord + 1.5d, this.zCoord));
