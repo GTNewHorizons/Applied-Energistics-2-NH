@@ -992,21 +992,21 @@ public class GuiImgButton extends GuiButton implements ITooltip {
             this.registerApp(
                     16 * 13 + 8,
                     Settings.CPU_PRIORITY_DISPLAY,
-                    CPUPriorityDisplay.BADGE,
+                    CPUPriorityDisplay.LEFT,
                     ButtonToolTips.CPUPriorityDisplay,
-                    ButtonToolTips.CPUPriorityDisplay_Badge);
+                    ButtonToolTips.CPUPriorityDisplay_Left);
             this.registerApp(
                     16 * 13 + 9,
                     Settings.CPU_PRIORITY_DISPLAY,
-                    CPUPriorityDisplay.COMPACT,
+                    CPUPriorityDisplay.RIGHT,
                     ButtonToolTips.CPUPriorityDisplay,
-                    ButtonToolTips.CPUPriorityDisplay_Compact);
+                    ButtonToolTips.CPUPriorityDisplay_Right);
             this.registerApp(
                     16 * 13 + 10,
                     Settings.CPU_PRIORITY_DISPLAY,
-                    CPUPriorityDisplay.OFF,
+                    CPUPriorityDisplay.HIDDEN,
                     ButtonToolTips.CPUPriorityDisplay,
-                    ButtonToolTips.CPUPriorityDisplay_Off);
+                    ButtonToolTips.CPUPriorityDisplay_Hidden);
 
             this.registerApp(64, Settings.CPU_SORT_BY, CPUSortBy.NAME, ButtonToolTips.SortBy, ButtonToolTips.CPUName);
             this.registerApp(
