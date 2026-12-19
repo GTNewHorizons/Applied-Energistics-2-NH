@@ -7,6 +7,7 @@ import java.util.function.IntFunction;
 
 import org.jspecify.annotations.Nullable;
 
+import appeng.api.storage.data.IAEStack;
 import appeng.container.AEBaseContainer;
 import appeng.container.sync.ActionHandler;
 import appeng.container.sync.StreamCodecs;
@@ -48,7 +49,12 @@ public final class StackEditor {
         }
 
         final IStackEditTarget target = this.targets.apply(slot);
-        if (target == null || target.getStack() == null) {
+        if (target == null) {
+            return;
+        }
+
+        final IAEStack<?> stack = target.getStack();
+        if (stack == null || !mode.canEdit(stack)) {
             return;
         }
 

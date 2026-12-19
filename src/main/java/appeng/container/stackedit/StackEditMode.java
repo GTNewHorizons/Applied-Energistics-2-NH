@@ -1,5 +1,7 @@
 package appeng.container.stackedit;
 
+import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IAEStack;
 import appeng.core.sync.GuiBridge;
 
 public enum StackEditMode {
@@ -15,5 +17,9 @@ public enum StackEditMode {
 
     public GuiBridge getGui() {
         return this.gui;
+    }
+
+    public boolean canEdit(final IAEStack<?> stack) {
+        return this != NAME || stack instanceof IAEItemStack;
     }
 }

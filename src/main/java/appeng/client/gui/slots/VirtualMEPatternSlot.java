@@ -6,6 +6,7 @@ import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.Nullable;
 
+import appeng.api.storage.data.IAEStack;
 import appeng.container.stackedit.StackEditMode;
 import appeng.container.stackedit.StackEditor;
 import appeng.container.sync.handlers.AEStackInventorySyncHandler;
@@ -23,8 +24,10 @@ public class VirtualMEPatternSlot extends VirtualMEPhantomSlot {
 
     @Override
     public void handleMouseClicked(@Nullable ItemStack itemStack, boolean isExtraAction, int mouseButton) {
-        if (mouseButton == keyBindPickBlockAction && itemStack == null && this.getAEStack() != null) {
-            this.editor.request(isExtraAction ? StackEditMode.NAME : StackEditMode.AMOUNT, this.getSlotIndex());
+        final IAEStack<?> stack = this.getAEStack();
+        final StackEditMode mode = isExtraAction ? StackEditMode.NAME : StackEditMode.AMOUNT;
+        if (mouseButton == keyBindPickBlockAction && itemStack == null && stack != null && mode.canEdit(stack)) {
+            this.editor.request(mode, this.getSlotIndex());
             return;
         }
 
