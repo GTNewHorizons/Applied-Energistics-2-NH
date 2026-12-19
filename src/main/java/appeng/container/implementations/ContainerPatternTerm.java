@@ -198,7 +198,12 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                 this,
                 sync,
                 "inputsEditor",
-                slot -> IStackEditTarget.of(this.inputs, slot),
+                slot -> IStackEditTarget.of(
+                        this.inputs,
+                        slot,
+                        stack -> this.craftingModeSupport && this.patternTerminal.isCraftingRecipe()
+                                ? stack.setStackSize(1)
+                                : stack),
                 StackEditMode.AMOUNT,
                 StackEditMode.NAME);
         this.outputsEditor = new StackEditor(

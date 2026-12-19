@@ -26,7 +26,10 @@ public class VirtualMEPatternSlot extends VirtualMEPhantomSlot {
     public void handleMouseClicked(@Nullable ItemStack itemStack, boolean isExtraAction, int mouseButton) {
         final IAEStack<?> stack = this.getAEStack();
         final StackEditMode mode = isExtraAction ? StackEditMode.NAME : StackEditMode.AMOUNT;
-        if (mouseButton == keyBindPickBlockAction && itemStack == null && stack != null && mode.canEdit(stack)) {
+        if (mouseButton == keyBindPickBlockAction && itemStack == null
+                && stack != null
+                && mode.canEdit(stack)
+                && (mode != StackEditMode.AMOUNT || this.showAmount)) {
             this.editor.request(mode, this.getSlotIndex());
             return;
         }
