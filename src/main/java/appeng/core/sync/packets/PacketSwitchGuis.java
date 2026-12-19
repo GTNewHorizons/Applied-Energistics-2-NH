@@ -11,12 +11,9 @@
 package appeng.core.sync.packets;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.Container;
 
 import appeng.container.AEBaseContainer;
-import appeng.container.ContainerOpenContext;
 import appeng.container.PrimaryGui;
-import appeng.container.interfaces.IContainerSubGui;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.GuiBridge;
 import appeng.core.sync.network.INetworkInfo;
@@ -63,26 +60,17 @@ public class PacketSwitchGuis extends AppEngPacket {
 
     @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
-        final Container c = player.openContainer;
-        if (c instanceof AEBaseContainer bc) {
-
-            final ContainerOpenContext context = bc.getOpenContext();
-
-            if (context != null) {
-                if (this.newGui != null) {
-                    bc.openSubGui(this.newGui);
-                    return;
-                }
-
-                final PrimaryGui pGui = bc.getPrimaryGui();
-                assert pGui != null;
-                pGui.open(player);
-            }
-
-            if (player.openContainer instanceof IContainerSubGui sg) {
-                final PrimaryGui pGui = bc.createPrimaryGui();
-                sg.setPrimaryGui(pGui);
-            }
+        if (!(player.openContainer instanceof AEBaseContainer bc) || bc.getOpenContext() == null) {
+            return;
         }
+
+        if (this.newGui != null) {
+            bc.openSubGui(this.newGui);
+            return;
+        }
+
+        final PrimaryGui pGui = bc.getPrimaryGui();
+        assert pGui != null;
+        pGui.open(player);
     }
 }
