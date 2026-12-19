@@ -31,7 +31,9 @@ import appeng.client.gui.implementations.GuiCraftAmount;
 import appeng.client.gui.implementations.GuiCraftConfirm;
 import appeng.container.AEBaseContainer;
 import appeng.container.ContainerNull;
+import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.network.NetworkHandler;
+import appeng.core.sync.packets.PacketCraftRequest;
 import appeng.core.sync.packets.PacketInventoryAction;
 import appeng.helpers.InventoryAction;
 import appeng.util.Platform;
@@ -53,6 +55,7 @@ public class NEECraftingPreviewHandler {
     private IngredientTracker tracker = null;
     private boolean isAutoStart = false;
     private boolean isRequesting = false;
+    private IAEStack<?> resultStack = null;
     private long resultStackSize = 0;
     private String modID = "";
 
@@ -63,6 +66,7 @@ public class NEECraftingPreviewHandler {
         final IAEStack<?> aeStack = pStack != null ? ItemUtils.toAEStack(pStack.item) : null;
         this.isAutoStart = NEIClientConfig.isKeyHashDown("nee.nopreview");
         this.modID = getModID(firstGui.inventorySlots);
+        this.resultStack = null;
         this.resultStackSize = 0;
         this.patternCompound = null;
         this.isRequesting = false;
@@ -72,6 +76,7 @@ public class NEECraftingPreviewHandler {
             firstGui.mc.displayGuiScreen(firstGui);
 
             if (aeStack != null) {
+                this.resultStack = aeStack;
                 this.resultStackSize = aeStack.getStackSize();
             }
 
@@ -126,6 +131,7 @@ public class NEECraftingPreviewHandler {
 
                         if (otherStack != null) {
                             IAEStack<?> aeOtherStack = ItemUtils.toAEStack(otherStack.item);
+                            this.resultStack = aeOtherStack;
                             this.resultStackSize = aeOtherStack.getStackSize();
                             openCraftAmount(firstGui, aeOtherStack);
                         } else {
@@ -191,14 +197,26 @@ public class NEECraftingPreviewHandler {
     @SubscribeEvent
     public void onCraftConfirmActionPerformed(GuiScreenEvent.ActionPerformedEvent.Pre event) {
 
-        if ((this.tracker != null || this.patternCompound != null) && event.gui instanceof GuiContainer gui) {
-            final long craftAmount = getCraftAmount(gui, event.button);
+        if ((this.tracker != null || this.patternCompound != null) && event.gui instanceof GuiCraftAmount craftGui
+                && getNextButton(craftGui) == event.button) {
+            long craftAmount = craftGui.getAmountLong();
 
-            if (craftAmount == -1 || this.resultStackSize <= 0) {
+            if (this.resultStackSize <= 0) {
                 return;
             }
 
             if (this.tracker != null) {
+                final long stored = getStoredAmount(this.tracker.getTermGui(), resultStack);
+                craftAmount = PacketCraftRequest.calculateCraftAmount(craftAmount, stored, craftGui.getAmountMode());
+                if (craftAmount <= 0) {
+                    this.tracker = null;
+                    this.isRequesting = false;
+                    event.setCanceled(true);
+                    Minecraft.getMinecraft().thePlayer
+                            .addChatMessage(PlayerMessages.CraftingAmountAlreadyAvailable.toChat());
+                    return;
+                }
+
                 final long craftMultiplier = craftAmount / this.resultStackSize
                         + (craftAmount % this.resultStackSize == 0 ? 0 : 1);
                 this.isAutoStart = this.isAutoStart || GuiScreen.isShiftKeyDown();
@@ -230,6 +248,7 @@ public class NEECraftingPreviewHandler {
                         PacketCraftingRequest.COMMAND_CREATE_PATTERN,
                         this.patternCompound,
                         craftAmount,
+                        craftGui.getAmountMode(),
                         GuiScreen.isShiftKeyDown());
                 NEENetworkHandler.getInstance().sendToServer(craftingRequest);
                 event.setCanceled(true);
@@ -248,6 +267,10 @@ public class NEECraftingPreviewHandler {
         }
     }
 
+    private static GuiButton getNextButton(GuiAmount gui) {
+        return ReflectionHelper.getPrivateValue(GuiAmount.class, gui, "nextBtn");
+    }
+
     private static GuiButton getCancelButton(GuiCraftConfirm gui) {
         return ReflectionHelper.getPrivateValue(GuiCraftConfirm.class, gui, "cancel");
     }
@@ -263,24 +286,6 @@ public class NEECraftingPreviewHandler {
             NEENetworkHandler.getInstance().sendToServer(craftingRequest);
             this.patternCompound = null;
         }
-    }
-
-    private static long getCraftAmount(GuiContainer screen, GuiButton button) {
-
-        try {
-            if (screen instanceof GuiCraftAmount gui) {
-
-                if (ReflectionHelper.getPrivateValue(GuiAmount.class, gui, "nextBtn") == button) {
-                    return (long) ReflectionHelper.findMethod(GuiAmount.class, gui, new String[] { "getAmountLong" })
-                            .invoke(gui);
-                }
-
-            }
-        } catch (Exception ex) {
-            return 1;
-        }
-
-        return -1;
     }
 
     private static String getModID(Container container) {
@@ -386,6 +391,15 @@ public class NEECraftingPreviewHandler {
         }
 
         return null;
+    }
+
+    private long getStoredAmount(GuiContainer termGui, IAEStack<?> stack) {
+        if (stack != null) {
+            return GuiUtils.getStorageStacks(termGui, s -> s.isSameType(stack)).stream()
+                    .mapToLong(IAEStack::getStackSize).sum();
+        } else {
+            return 0;
+        }
     }
 
     public void setIsPatternInterfaceExists(boolean isPatternInterfaceExists) {
