@@ -45,7 +45,6 @@ import thaumicenergistics.common.container.slot.SlotArmor;
 import thaumicenergistics.common.container.slot.SlotWand;
 import thaumicenergistics.common.integration.tc.ArcaneRecipeHelper;
 import thaumicenergistics.common.network.packet.client.Packet_C_ArcaneCraftingTerminal;
-import thaumicenergistics.common.network.packet.client.Packet_C_UpdatePlayerArmor;
 import thaumicenergistics.common.parts.PartArcaneCraftingTerminal;
 
 public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable {
@@ -548,9 +547,6 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
     }
 
     public void swapArmor(EntityPlayer player) {
-
-        Packet_C_UpdatePlayerArmor.send(player, this.terminal.armorInventory);
-
         for (int armorSlot = 0; armorSlot < 4; ++armorSlot) {
             // Get the stored armor
             ItemStack storedArmor = this.terminal.armorInventory.getStackInSlot(armorSlot);
@@ -564,6 +560,7 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
         }
 
         this.detectAndSendChanges();
+        player.inventoryContainer.detectAndSendChanges();
 
         Packet_C_ArcaneCraftingTerminal.updateAspectCost(player);
     }
