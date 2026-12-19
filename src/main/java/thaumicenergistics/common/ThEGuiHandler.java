@@ -6,6 +6,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.parts.IPart;
+import appeng.client.gui.AEBaseGui;
 import appeng.container.AEBaseContainer;
 import appeng.container.ContainerOpenContext;
 import appeng.parts.AEBasePart;
@@ -36,6 +37,8 @@ public class ThEGuiHandler implements IGuiHandler {
 
     // ID's must increase in values of 10
     private static final int ID_STEP_VALUE = 10;
+
+    private static final int GUI_ID_SUB_GUI = 1 << 8;
 
     /**
      * ID of the arcane assembler gui.
@@ -110,20 +113,30 @@ public class ThEGuiHandler implements IGuiHandler {
     }
 
     public static void launchGui(final AEBasePart part, final EntityPlayer player, final World world, final int x,
-            final int y, final int z) {
-        player.openGui(ThaumicEnergistics.INSTANCE, part.getSide().ordinal(), world, x, y, z);
+            final int y, final int z, final boolean subGui) {
+        player.openGui(
+                ThaumicEnergistics.INSTANCE,
+                part.getSide().ordinal() | (subGui ? GUI_ID_SUB_GUI : 0),
+                world,
+                x,
+                y,
+                z);
     }
 
     @Override
     public Object getClientGuiElement(int ID, final EntityPlayer player, final World world, final int x, final int y,
             final int z) {
         // Is the ID a forge direction?
-        ForgeDirection side = ForgeDirection.getOrientation(ID);
+        ForgeDirection side = ForgeDirection.getOrientation(ID & ~GUI_ID_SUB_GUI);
 
         // Do we have a world and side?
         if ((world != null) && (side != ForgeDirection.UNKNOWN)) {
             // This is an AE part, get its gui
-            return ThEGuiHandler.getPartGuiElement(side, player, world, x, y, z, false);
+            final Object gui = ThEGuiHandler.getPartGuiElement(side, player, world, x, y, z, false);
+            if ((ID & GUI_ID_SUB_GUI) != 0 && gui instanceof AEBaseGui aeGui) {
+                aeGui.setSubGui(true);
+            }
+            return gui;
         }
 
         // This is not an AE part, adjust the ID
@@ -151,7 +164,7 @@ public class ThEGuiHandler implements IGuiHandler {
     public Object getServerGuiElement(int ID, final EntityPlayer player, final World world, final int x, final int y,
             final int z) {
         // Is the ID a forge Direction?
-        ForgeDirection side = ForgeDirection.getOrientation(ID);
+        ForgeDirection side = ForgeDirection.getOrientation(ID & ~GUI_ID_SUB_GUI);
 
         // Do we have a world and side?
         if (world != null && side != ForgeDirection.UNKNOWN) {

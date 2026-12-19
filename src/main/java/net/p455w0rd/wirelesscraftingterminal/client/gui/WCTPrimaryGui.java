@@ -19,6 +19,6 @@ public class WCTPrimaryGui extends PrimaryGui {
 
     @Override
     public void open(final EntityPlayer player) {
-        WCTGuiHandler.openTerminalGui(player, this.slotIndex);
+        WCTGuiHandler.openTerminalGui(player, this.slotIndex, true);
     }
 }

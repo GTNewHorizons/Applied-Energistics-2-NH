@@ -23,7 +23,8 @@ public class WCTGuiHandler implements IGuiHandler {
     public void registerRenderers() {}
 
     /**
-     * For {@link Reference#GUI_WCT}, x is the inventory slot index of the terminal, in the same way as AE2 item GUIs.
+     * For {@link Reference#GUI_WCT}, x is the inventory slot index of the terminal, in the same way as AE2 item GUIs,
+     * and y is 1 if the terminal is reopened from its sub-GUI.
      */
     @Override
     public @Nullable Object getServerGuiElement(int guiId, EntityPlayer player, World world, int x, int y, int z) {
@@ -59,7 +60,9 @@ public class WCTGuiHandler implements IGuiHandler {
             if (obj == null) {
                 return null;
             }
-            return new GuiWirelessCraftingTerminal(player.inventory, obj);
+            final GuiWirelessCraftingTerminal gui = new GuiWirelessCraftingTerminal(player.inventory, obj);
+            gui.setSubGui(y == 1);
+            return gui;
         }
         if (guiId == Reference.GUI_MAGNET) {
             return new GuiMagnet(new ContainerMagnet(player, player.inventory));
@@ -76,8 +79,14 @@ public class WCTGuiHandler implements IGuiHandler {
         return ContainerWirelessCraftingTerminal.getGuiObject(terminal, player, world, slotIndex);
     }
 
-    public static void openTerminalGui(final EntityPlayer player, final int slotIndex) {
-        player.openGui(WirelessCraftingTerminal.INSTANCE, Reference.GUI_WCT, player.worldObj, slotIndex, 0, 0);
+    public static void openTerminalGui(final EntityPlayer player, final int slotIndex, final boolean subGui) {
+        player.openGui(
+                WirelessCraftingTerminal.INSTANCE,
+                Reference.GUI_WCT,
+                player.worldObj,
+                slotIndex,
+                subGui ? 1 : 0,
+                0);
     }
 
     public static void launchGui(final int ID, final EntityPlayer player, final World world, final int x, final int y,

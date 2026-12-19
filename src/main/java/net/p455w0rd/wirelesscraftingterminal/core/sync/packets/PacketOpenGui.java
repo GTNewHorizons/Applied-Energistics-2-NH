@@ -35,7 +35,7 @@ public class PacketOpenGui extends WCTPacket {
         if (this.whichGui == Reference.GUI_WCT) {
             final IntObjectPair<ItemStack> terminal = RandomUtils.getWirelessTermWithSlot(player.inventory);
             if (terminal != null) {
-                WCTGuiHandler.openTerminalGui(player, terminal.firstInt());
+                WCTGuiHandler.openTerminalGui(player, terminal.firstInt(), false);
             }
         } else if (player.openContainer instanceof ContainerPlayer) {
             WCTGuiHandler.launchGui(
