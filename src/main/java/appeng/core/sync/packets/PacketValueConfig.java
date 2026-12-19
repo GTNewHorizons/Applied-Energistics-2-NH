@@ -138,6 +138,7 @@ public class PacketValueConfig extends AppEngPacket {
             qk.doublePatterns(Integer.parseInt(this.Value));
         } else if (this.Name.startsWith("TileCrafting.") && c instanceof final ContainerCraftingCPU qk) {
             switch (this.Name) {
+                case "TileCrafting.Graph" -> qk.setGraphOpen(Boolean.parseBoolean(this.Value));
                 case "TileCrafting.Cancel" -> qk.cancelCrafting();
                 case "TileCrafting.Suspend" -> qk.suspendCrafting();
                 case "TileCrafting.Follow" -> qk.togglePlayerFollowStatus(this.Value);

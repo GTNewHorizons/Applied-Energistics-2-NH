@@ -15,6 +15,7 @@ import static appeng.api.config.Settings.SORT_DIRECTION;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -43,6 +44,7 @@ import appeng.client.gui.GuiSub;
 import appeng.client.gui.IGuiTooltipHandler;
 import appeng.client.gui.widgets.GuiAeButton;
 import appeng.client.gui.widgets.GuiCraftingCPUTable;
+import appeng.client.gui.widgets.GuiCraftingDependencyGraph;
 import appeng.client.gui.widgets.GuiCraftingList;
 import appeng.client.gui.widgets.GuiCraftingTree;
 import appeng.client.gui.widgets.GuiImgButton;
@@ -62,6 +64,9 @@ import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketSwitchGuis;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.crafting.v2.CraftingJobV2;
+import appeng.crafting.v2.CraftingPlanGraph;
+import appeng.integration.IntegrationRegistry;
+import appeng.integration.IntegrationType;
 import appeng.integration.modules.NEI;
 import appeng.util.ColorPickHelper;
 import appeng.util.Platform;
@@ -92,12 +97,14 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
     public enum DisplayMode {
 
         LIST,
-        TREE;
+        TREE,
+        GRAPH;
 
         public DisplayMode next() {
             return switch (this) {
                 case LIST -> TREE;
-                case TREE -> LIST;
+                case TREE -> GRAPH;
+                case GRAPH -> LIST;
                 default -> throw new IllegalArgumentException(this.toString());
             };
         }
@@ -124,6 +131,14 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                 this.craftingTree.widgetW = xSize - 35;
                 this.craftingTree.widgetH = ySize - 68;
             }
+            case GRAPH -> {
+                int sidebar = GuiCraftingCPUTable.CPU_TABLE_WIDTH;
+                int margin = Math.min(width / 7, Math.max(0, (width - sidebar - 216) / 2));
+                xSize = Math.min(760, width - sidebar - 2 * margin);
+                ySize = Math.min(366, Math.min(height - 46, Math.max(LIST_VIEW_TEXTURE_HEIGHT, height * 3 / 4)));
+                rows = Math.max(1, (ySize - 46) / LIST_VIEW_TEXTURE_ROW_HEIGHT);
+                graph.fit();
+            }
         }
         GuiCraftingCPUTable.CPU_TABLE_SLOTS = this.rows;
         GuiCraftingCPUTable.CPU_TABLE_HEIGHT = this.rows * LIST_VIEW_TEXTURE_ROW_HEIGHT + 27;
@@ -132,6 +147,8 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
     private final ContainerCraftConfirm ccc;
     private final GuiCraftingCPUTable cpuTable;
     private final GuiCraftingTree craftingTree;
+    private final GuiCraftingDependencyGraph graph = new GuiCraftingDependencyGraph();
+    private CraftingJobV2<?> plannedJob;
 
     private int rows = 5;
 
@@ -195,6 +212,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
     public void initGui() {
         recalculateScreenSize();
         super.initGui();
+        if (displayMode == DisplayMode.GRAPH) guiLeft = (width - xSize + GuiCraftingCPUTable.CPU_TABLE_WIDTH) / 2;
 
         this.setScrollBar();
 
@@ -256,10 +274,15 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                 this.guiLeft + this.xSize - 25,
                 this.guiTop - 4,
                 13 * 16 + 3,
-                GuiText.SwitchCraftingSimulationDisplayMode.getLocal(),
+                (switch (displayMode.next()) {
+                case LIST -> GuiText.GraphListMode;
+                case TREE -> GuiText.GraphTreeMode;
+                case GRAPH -> GuiText.GraphPlanMode;
+                }).getLocal(),
                 itemRender);
         this.switchDisplayMode.setHideEdge(1);
         this.buttonList.add(this.switchDisplayMode);
+        this.takeScreenshot.visible = this.switchTallMode.visible = displayMode != DisplayMode.GRAPH;
 
         this.sortMode = (CraftingSortOrder) AEConfig.instance.settings.getSetting(CRAFTING_SORT_BY);
         this.sortDir = (SortDir) AEConfig.instance.settings.getSetting(SORT_DIRECTION);
@@ -467,16 +490,15 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
     public void drawFG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
         cpuTable.drawFG(offsetX, offsetY, mouseX, mouseY, guiLeft, guiTop);
 
-        final long BytesUsed = this.ccc.getUsedBytes();
-        final String byteUsed = Platform.formatByteDouble(BytesUsed);
+        final long bytesUsed = this.ccc.getUsedBytes();
         final String bannerText;
         final String errorMessage = this.ccc.getErrorMessage();
         if (!errorMessage.isEmpty()) {
             if (errorMessage.equals("java.lang.ArithmeticException: long overflow")) {
                 bannerText = GuiText.CraftingSizeLimitExceeded.getLocal();
             } else bannerText = StatCollector.translateToLocal(errorMessage);
-        } else if (BytesUsed > 0) {
-            bannerText = byteUsed;
+        } else if (bytesUsed >= 0) {
+            bannerText = Platform.formatByteDouble(bytesUsed);
         } else {
             bannerText = GuiText.CalculatingWait.getLocal();
         }
@@ -489,7 +511,45 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
         switch (displayMode) {
             case LIST -> drawListFG();
             case TREE -> drawTreeFG(offsetX, offsetY, mouseX, mouseY);
+            case GRAPH -> drawGraphFG(offsetX, offsetY, mouseX, mouseY);
         }
+    }
+
+    private void drawGraphFG(int left, int top, int mouseX, int mouseY) {
+        hoveredStack = null;
+        if (jobTree == null || jobTree.getOutput() == null) {
+            drawTooltip(
+                    16,
+                    48,
+                    jobTree == null ? GuiText.NoCraftingTreeReceived.getLocal() : GuiText.Nothing.getLocal());
+            return;
+        }
+        if (jobTree.isCancelled() || jobTree.originalRequest.incomplete
+                || jobTree.originalRequest.remainingToProcess > 0) {
+            drawTooltip(16, 48, GuiText.SimulationIncomplete.getLocal());
+            return;
+        }
+        if (plannedJob != jobTree) {
+            graph.apply(CraftingPlanGraph.snapshot(jobTree));
+            plannedJob = jobTree;
+        }
+        GuiCraftingDependencyGraph.Node node = graph
+                .draw(this, left, top, xSize - 16, ySize - 47, mouseX - left, mouseY - top, Collections.emptyMap());
+        if (node != null) {
+            if (IntegrationRegistry.INSTANCE.isEnabled(IntegrationType.NEI))
+                hoveredStack = node.stack.getItemStackForNEI();
+            List<String> lines = new ArrayList<>();
+            lines.add(node.stack.getDisplayName());
+            node.addDetails(lines);
+            drawTooltip(mouseX - left + 10, mouseY - top, lines.toArray(new String[0]));
+        }
+    }
+
+    private boolean inGraph(int x, int y) {
+        return displayMode == DisplayMode.GRAPH && x >= guiLeft + 8
+                && x < guiLeft + xSize - 8
+                && y >= guiTop + 19
+                && y < guiTop + ySize - 28;
     }
 
     private void updateFilteredList() {
@@ -758,7 +818,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                     this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, this.ySize);
                 }
             }
-            case TREE -> {
+            case TREE, GRAPH -> {
                 this.bindTexture("guis/craftingtree.png");
                 this.drawTextured9PatchRect(
                         offsetX,
@@ -771,6 +831,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                         TREE_VIEW_TEXTURE_HEIGHT);
             }
         }
+        if (displayMode == DisplayMode.GRAPH) return;
         this.bindTexture("guis/searchField.png");
         this.drawTexturedModalRect(
                 this.guiLeft + this.xSize - 101,
@@ -792,7 +853,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                 this.getScrollBar().setTop(19).setLeft(218).setHeight(ySize - 92);
                 this.getScrollBar().setRange(0, (size + 2) / 3 - this.rows, 1);
             }
-            case TREE -> {
+            case TREE, GRAPH -> {
                 if (getScrollBar() != null) {
                     setScrollBar(null);
                 }
@@ -902,6 +963,10 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
     @Override
     protected boolean mouseWheelEvent(int x, int y, int wheel) {
+        if (inGraph(x, y)) {
+            graph.zoomAt(x - guiLeft, y - guiTop, wheel);
+            return true;
+        }
         if (displayMode == DisplayMode.TREE && craftingTree != null
                 && craftingTree.isPointInWidget(x - guiLeft, y - guiTop)) {
             craftingTree.onMouseWheel(x - guiLeft, y - guiTop, wheel);
@@ -957,11 +1022,15 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
     @Override
     protected void keyTyped(final char character, final int key) {
+        if (displayMode == DisplayMode.GRAPH && key == Keyboard.KEY_F) {
+            graph.fit();
+            return;
+        }
         if (!this.checkHotbarKeys(key)) {
             if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) {
                 this.triggerActionPerformed(this.start);
             }
-            if (!(this.searchField.textboxKeyTyped(character, key))) {
+            if (displayMode == DisplayMode.GRAPH || !this.searchField.textboxKeyTyped(character, key)) {
                 super.keyTyped(character, key);
             }
         }
@@ -1059,9 +1128,13 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
     @Override
     protected void mouseClicked(int xCoord, int yCoord, int btn) {
-        super.mouseClicked(xCoord, yCoord, btn);
         cpuTable.mouseClicked(xCoord - guiLeft, yCoord - guiTop, btn);
-        this.searchField.mouseClicked(xCoord, yCoord, btn);
+        if (btn == 0 && inGraph(xCoord, yCoord)) {
+            graph.beginDrag(this, xCoord - guiLeft, yCoord - guiTop);
+            return;
+        }
+        super.mouseClicked(xCoord, yCoord, btn);
+        if (displayMode != DisplayMode.GRAPH) this.searchField.mouseClicked(xCoord, yCoord, btn);
         if (displayMode == DisplayMode.TREE && craftingTree != null) {
             craftingTree.mouseClicked(xCoord - guiLeft, yCoord - guiTop, btn);
         }
@@ -1069,8 +1142,12 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
     @Override
     protected void mouseClickMove(int x, int y, int c, long d) {
-        super.mouseClickMove(x, y, c, d);
         cpuTable.mouseClickMove(x - guiLeft, y - guiTop);
+        if (displayMode == DisplayMode.GRAPH && c == 0) {
+            graph.dragScrollbar(y - guiTop);
+            return;
+        }
+        super.mouseClickMove(x, y, c, d);
         if (displayMode == DisplayMode.TREE && c == 0) {
             craftingTree.mouseDragged(x - guiLeft, y - guiTop);
         }
@@ -1078,6 +1155,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
     @Override
     protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
+        if (displayMode == DisplayMode.GRAPH && state == 0) graph.endDrag(mouseX - guiLeft, mouseY - guiTop);
         super.mouseMovedOrUp(mouseX, mouseY, state);
         if (displayMode == DisplayMode.TREE) {
             craftingTree.mouseReleased(mouseX - guiLeft, mouseY - guiTop, state);
@@ -1094,6 +1172,9 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
     public boolean hideItemPanelSlot(int x, int y, int w, int h) {
         if (cpuTable.hideItemPanelSlot(x - guiLeft, y - guiTop, w, h)) return true;
+        if (displayMode == DisplayMode.GRAPH) {
+            return x < guiLeft + xSize && x + w > guiLeft && y < guiTop + ySize && y + h > guiTop - 18;
+        }
         int bruhx = x - guiLeft - this.xSize;
         int bruhy = y - guiTop;
         return bruhx >= -w && bruhx <= 22 && bruhy >= -h && bruhy <= 48;

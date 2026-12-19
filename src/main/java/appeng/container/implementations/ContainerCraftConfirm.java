@@ -66,7 +66,7 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
     private final ITerminalHost host;
 
     @GuiSync(0)
-    public long bytesUsed;
+    public long bytesUsed = -1;
 
     @GuiSync(1)
     public long cpuBytesAvail;
@@ -142,7 +142,7 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
     @Override
     public void detectAndSendChanges() {
         // Wait with CPU selection until job bytes are retrieved
-        if (this.bytesUsed != 0) {
+        if (this.bytesUsed > 0) {
             cpuTable.detectAndSendChanges(getGrid(), crafters);
         }
         if (Platform.isClient()) {
