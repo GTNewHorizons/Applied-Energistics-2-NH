@@ -222,14 +222,18 @@ public class GuiMEMonitorable extends AEBaseGui implements ISortSource, IConfigM
         return this.repo.isCraftable(key);
     }
 
-    public static void postTerminalUpdate(final int windowId, final boolean fullUpdate,
-            final List<TerminalInventoryEntry> entries) {
-        // The terminal may be hidden behind a NEI screen, and the server never repeats the keys it has sent.
+    /**
+     * @return the terminal of the window, also while a NEI screen hides it, since the server does not repeat what it
+     *         has sent
+     */
+    public static @Nullable GuiMEMonitorable forWindow(final int windowId) {
         final GuiMEMonitorable gui = lastOpened.get();
-        if (gui != null && gui.inventorySlots.windowId == windowId) {
-            gui.repo.postTerminalUpdate(fullUpdate, entries);
-            gui.needsViewUpdate = true;
-        }
+        return gui != null && gui.inventorySlots.windowId == windowId ? gui : null;
+    }
+
+    public void postTerminalUpdate(final boolean fullUpdate, final List<TerminalInventoryEntry> entries) {
+        this.repo.postTerminalUpdate(fullUpdate, entries);
+        this.needsViewUpdate = true;
     }
 
     public void updateFlowRates(final Map<AEKey, FlowRate> rates) {
@@ -1197,7 +1201,10 @@ public class GuiMEMonitorable extends AEBaseGui implements ISortSource, IConfigM
             if (craftingRows != this.craftingPinRows || playerRows != this.playerPinRows) {
                 this.craftingPinRows = craftingRows;
                 this.playerPinRows = playerRows;
-                reinitalize();
+                // A terminal hidden behind another screen is re-initialized when it is shown again.
+                if (this.mc.currentScreen == this) {
+                    reinitalize();
+                }
             }
         }
     }

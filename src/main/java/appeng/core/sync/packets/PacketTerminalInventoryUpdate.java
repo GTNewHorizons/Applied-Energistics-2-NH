@@ -96,7 +96,10 @@ public class PacketTerminalInventoryUpdate extends AppEngPacket {
     @Override
     @SideOnly(Side.CLIENT)
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        GuiMEMonitorable.postTerminalUpdate(this.windowId, this.fullUpdate, this.entries);
+        final GuiMEMonitorable gui = GuiMEMonitorable.forWindow(this.windowId);
+        if (gui != null) {
+            gui.postTerminalUpdate(this.fullUpdate, this.entries);
+        }
     }
 
     public static final class Builder {

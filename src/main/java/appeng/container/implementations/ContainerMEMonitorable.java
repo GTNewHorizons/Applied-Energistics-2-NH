@@ -343,12 +343,7 @@ public class ContainerMEMonitorable extends AEBaseContainer implements IConfigMa
         this.lastFlowRatesEmpty = rates.isEmpty();
 
         try {
-            final PacketFlowRates packet = new PacketFlowRates(rates);
-            for (final Object c : this.crafters) {
-                if (c instanceof EntityPlayerMP player) {
-                    NetworkHandler.instance.sendTo(packet, player);
-                }
-            }
+            this.sendToCrafters(new PacketFlowRates(this.windowId, rates));
         } catch (final IOException e) {
             AELog.debug(e);
         }
@@ -491,7 +486,7 @@ public class ContainerMEMonitorable extends AEBaseContainer implements IConfigMa
         if (pins == null) return;
         this.pinsSent = true;
         try {
-            this.sendToCrafters(new PacketPinsUpdate(pins));
+            this.sendToCrafters(new PacketPinsUpdate(this.windowId, pins));
         } catch (final IOException e) {
             AELog.debug(e);
         }

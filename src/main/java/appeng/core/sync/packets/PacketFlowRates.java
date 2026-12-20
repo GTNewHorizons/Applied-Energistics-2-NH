@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 
 import appeng.api.stacks.AEKey;
@@ -19,9 +18,11 @@ import io.netty.buffer.Unpooled;
 
 public class PacketFlowRates extends AppEngPacket {
 
+    private final int windowId;
     private final Map<AEKey, FlowRate> rates;
 
     public PacketFlowRates(final ByteBuf stream) throws IOException {
+        this.windowId = stream.readInt();
         final int size = stream.readInt();
         this.rates = new HashMap<>();
         for (int i = 0; i < size; i++) {
@@ -34,11 +35,13 @@ public class PacketFlowRates extends AppEngPacket {
         }
     }
 
-    public PacketFlowRates(final Map<AEKey, FlowRate> rates) throws IOException {
+    public PacketFlowRates(final int windowId, final Map<AEKey, FlowRate> rates) throws IOException {
+        this.windowId = windowId;
         this.rates = rates;
 
         final ByteBuf buffer = Unpooled.buffer();
         buffer.writeInt(this.getPacketID());
+        buffer.writeInt(windowId);
         buffer.writeInt(rates.size());
         for (final Map.Entry<AEKey, FlowRate> entry : rates.entrySet()) {
             AEKey.writeKey(buffer, entry.getKey());
@@ -52,8 +55,9 @@ public class PacketFlowRates extends AppEngPacket {
     @Override
     @SideOnly(Side.CLIENT)
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        if (Minecraft.getMinecraft().currentScreen instanceof GuiMEMonitorable monitorable) {
-            monitorable.updateFlowRates(this.rates);
+        final GuiMEMonitorable gui = GuiMEMonitorable.forWindow(this.windowId);
+        if (gui != null) {
+            gui.updateFlowRates(this.rates);
         }
     }
 }

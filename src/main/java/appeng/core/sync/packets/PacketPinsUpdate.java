@@ -3,7 +3,6 @@ package appeng.core.sync.packets;
 import java.io.IOException;
 import java.util.List;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 
 import org.jspecify.annotations.NullMarked;
@@ -23,12 +22,14 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 @NullMarked
 public class PacketPinsUpdate extends AppEngPacket {
 
+    private final int windowId;
     private final List<AEKey> craftingPins;
     private final @Nullable AEKey[] playerPins;
     private final int craftingRows;
     private final int playerRows;
 
     public PacketPinsUpdate(final ByteBuf stream) throws IOException {
+        this.windowId = stream.readInt();
         this.craftingRows = TerminalPins.clampRows(stream.readByte());
         this.playerRows = TerminalPins.clampRows(stream.readByte());
         final int craftingCount = stream.readShort();
@@ -48,7 +49,8 @@ public class PacketPinsUpdate extends AppEngPacket {
         }
     }
 
-    public PacketPinsUpdate(TerminalPins pins) throws IOException {
+    public PacketPinsUpdate(int windowId, TerminalPins pins) throws IOException {
+        this.windowId = windowId;
         this.craftingPins = pins.getCraftingPins();
         this.playerPins = new AEKey[TerminalPins.PLAYER_SLOTS];
         for (int i = 0; i < TerminalPins.PLAYER_SLOTS; i++) {
@@ -59,6 +61,7 @@ public class PacketPinsUpdate extends AppEngPacket {
 
         final ByteBuf data = Unpooled.buffer();
         data.writeInt(this.getPacketID());
+        data.writeInt(windowId);
         data.writeByte(this.craftingRows);
         data.writeByte(this.playerRows);
         data.writeShort(this.craftingPins.size());
@@ -74,7 +77,8 @@ public class PacketPinsUpdate extends AppEngPacket {
     @Override
     @SideOnly(Side.CLIENT)
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
-        if (Minecraft.getMinecraft().currentScreen instanceof GuiMEMonitorable gui) {
+        final GuiMEMonitorable gui = GuiMEMonitorable.forWindow(this.windowId);
+        if (gui != null) {
             gui.setPinRows(this.craftingRows, this.playerRows);
             gui.setPins(this.craftingPins, this.playerPins);
         }
