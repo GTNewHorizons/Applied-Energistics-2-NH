@@ -30,13 +30,11 @@ public interface IDisplayRepo {
     @Nullable
     IAEStack<?> getPlayerPin(int index);
 
-    void postUpdate(final IAEStack<?> stack);
+    void postUpdate(AEKey key, long amount, boolean craftable);
 
     void setViewCell(final ItemStack[] filters);
 
     IAEStack<?> getReferenceStack(int idx);
-
-    ItemStack getItem(int idx);
 
     void updateView();
 
