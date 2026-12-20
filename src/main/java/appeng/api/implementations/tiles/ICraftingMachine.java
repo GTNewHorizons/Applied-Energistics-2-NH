@@ -17,6 +17,7 @@ import net.minecraft.inventory.InventoryCrafting;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.networking.crafting.ICraftingPatternDetails;
+import appeng.util.inv.MEInventoryCrafting;
 
 public interface ICraftingMachine {
 
@@ -30,6 +31,15 @@ public interface ICraftingMachine {
      */
     boolean pushPattern(ICraftingPatternDetails patternDetails, InventoryCrafting table,
             ForgeDirection ejectionDirection);
+
+    /**
+     * Implement {@link IPatternProviderBatchTarget} to receive batches. Inputs are already multiplied. Accept the
+     * entire batch or return false without modifying the table or machine.
+     */
+    default boolean pushPattern(ICraftingPatternDetails patternDetails, MEInventoryCrafting table, int multiplier,
+            ForgeDirection ejectionDirection) {
+        return multiplier == 1 && pushPattern(patternDetails, table, ejectionDirection);
+    }
 
     /**
      * check if the crafting machine is accepting pushes via pushPattern, if this is false, all calls to push will fail,

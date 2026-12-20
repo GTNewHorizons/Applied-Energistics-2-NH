@@ -75,6 +75,7 @@ import appeng.api.crafting.PatternMatch;
 import appeng.api.implementations.ICraftingPatternItem;
 import appeng.api.implementations.IUpgradeableHost;
 import appeng.api.implementations.tiles.ICraftingMachine;
+import appeng.api.implementations.tiles.IPatternProviderBatchTarget;
 import appeng.api.interfaces.IInterfaceNameProvider;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGrid;
@@ -110,6 +111,7 @@ import appeng.api.util.IConfigManager;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
+import appeng.crafting.PatternPush;
 import appeng.crafting.target.SubnetPatternTarget;
 import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
@@ -1228,6 +1230,88 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
     }
 
     @Override
+    public boolean canMergePatternPush(final ICraftingPatternDetails patternDetails) {
+        if (!allowsMergedPush(patternDetails)) return false;
+        final TileEntity tile = this.iHost.getTileEntity();
+        for (final ForgeDirection side : this.iHost.getTargets()) {
+            final TileEntity target = getPatternTarget(tile, side);
+            if (target instanceof ICraftingMachine && target instanceof IPatternProviderBatchTarget) return true;
+        }
+        return false;
+    }
+
+    private boolean allowsMergedPush(final ICraftingPatternDetails patternDetails) {
+        final Enum<?> lock = this.cm.getSetting(Settings.LOCK_CRAFTING_MODE);
+        return lock != LockCraftingMode.LOCK_UNTIL_PULSE && lock != LockCraftingMode.LOCK_UNTIL_RESULT
+                && this.getBlockingMode() != BlockingMode.BLOCKING
+                && this.getCraftingLockedReason() == LockCraftingMode.NONE
+                && !this.hasItemsToSend()
+                && this.gridProxy.isActive()
+                && this.craftingList != null
+                && this.craftingList.contains(patternDetails);
+    }
+
+    @Override
+    public int getMaxPatternPushMultiplier(final ICraftingPatternDetails patternDetails, final int maxMultiplier) {
+        if (maxMultiplier <= 0 || !allowsMergedPush(patternDetails)) return 0;
+
+        final TileEntity tile = this.iHost.getTileEntity();
+        int capacity = 0;
+        for (final ForgeDirection side : this.iHost.getTargets()) {
+            final TileEntity target = getPatternTarget(tile, side);
+            if (target == null) continue;
+            if (target instanceof ICraftingMachine machine && target instanceof IPatternProviderBatchTarget batch
+                    && machine.acceptsPlans()) {
+                capacity = Math.max(
+                        capacity,
+                        batch.getMaxPatternPushMultiplier(patternDetails, null, maxMultiplier, side.getOpposite()));
+                if (capacity >= maxMultiplier) return maxMultiplier;
+            } else {
+                capacity = Math.max(capacity, 1);
+            }
+        }
+        return capacity;
+    }
+
+    @Override
+    public boolean pushPattern(final ICraftingPatternDetails patternDetails, final MEInventoryCrafting table,
+            final int multiplier) {
+        if (multiplier == 1) return pushPattern(patternDetails, table);
+        if (multiplier <= 0 || !allowsMergedPush(patternDetails)) return false;
+
+        final TileEntity tile = this.iHost.getTileEntity();
+        for (final ForgeDirection side : this.iHost.getTargets()) {
+            final TileEntity target = getPatternTarget(tile, side);
+            if (!(target instanceof IPatternProviderBatchTarget batch)) continue;
+            if (!(target instanceof ICraftingMachine machine) || !machine.acceptsPlans()) continue;
+
+            final ForgeDirection face = side.getOpposite();
+            final int capacity = batch.getMaxPatternPushMultiplier(patternDetails, table, multiplier, face);
+            if (capacity < multiplier) {
+                if (table instanceof PatternPush push) push.retryMultiplier = Math.max(push.retryMultiplier, capacity);
+                continue;
+            }
+
+            if (machine.pushPattern(patternDetails, table, multiplier, face)) {
+                onPushPatternSuccess(target, face, patternDetails);
+                return true;
+            }
+        }
+        scheduledReason = ScheduledReason.SOMETHING_STUCK;
+        return false;
+    }
+
+    private static TileEntity getPatternTarget(final TileEntity tile, final ForgeDirection side) {
+        final TileEntity target = Platform.getLoadedTileEntity(
+                tile.getWorldObj(),
+                tile.xCoord + side.offsetX,
+                tile.yCoord + side.offsetY,
+                tile.zCoord + side.offsetZ);
+        return target == null || target.getClass().getName().equals("li.cil.oc.common.tileentity.Adapter") ? null
+                : target;
+    }
+
+    @Override
     public boolean pushPattern(final ICraftingPatternDetails patternDetails, final InventoryCrafting table) {
         if (this.hasItemsToSend() || !this.gridProxy.isActive() || !this.craftingList.contains(patternDetails)) {
             scheduledReason = ScheduledReason.SOMETHING_STUCK;
@@ -1277,6 +1361,10 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
             if (te instanceof ICraftingMachine cm) {
                 if (cm.acceptsPlans()) {
+                    if (cm instanceof IPatternProviderBatchTarget batch
+                            && batch.getMaxPatternPushMultiplier(patternDetails, table, 1, s.getOpposite()) <= 0) {
+                        continue;
+                    }
                     if (cm.pushPattern(patternDetails, table, s.getOpposite())) {
                         onPushPatternSuccess(te, s.getOpposite(), patternDetails);
                         return true;
