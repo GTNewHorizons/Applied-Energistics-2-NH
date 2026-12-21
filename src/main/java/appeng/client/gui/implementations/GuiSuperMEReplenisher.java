@@ -7,6 +7,8 @@ import net.minecraft.entity.player.InventoryPlayer;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.input.Keyboard;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.client.gui.AEBaseGui;
@@ -68,13 +70,20 @@ public class GuiSuperMEReplenisher extends AEBaseGui {
                 final long storedSize = stored == null ? 0 : stored.getStackSize();
 
                 this.fontRendererObj.drawString(
-                        GuiText.SuperMEReplenisherTarget.getLocal(fmt(config.getStackSize())),
+                        GuiText.SuperMEReplenisherTarget.getLocal(
+                                config.isFluid() ? NumberFormatUtil.formatFluid(config.getStackSize())
+                                        : NumberFormatUtil.formatNumber(config.getStackSize())),
                         29,
                         65,
                         color);
 
-                this.fontRendererObj
-                        .drawString(GuiText.SuperMEReplenisherStored.getLocal(fmt(storedSize)), 29, 75, color);
+                this.fontRendererObj.drawString(
+                        GuiText.SuperMEReplenisherStored.getLocal(
+                                config.isFluid() ? NumberFormatUtil.formatFluid(storedSize)
+                                        : NumberFormatUtil.formatNumber(storedSize)),
+                        29,
+                        75,
+                        color);
 
                 this.fontRendererObj.drawString(
                         GuiText.SuperMEReplenisherBytesUsed

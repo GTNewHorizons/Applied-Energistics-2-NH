@@ -51,6 +51,8 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.config.ActionItems;
 import appeng.api.config.SaveSearchMode;
@@ -987,13 +989,13 @@ public class GuiInterfaceTerminal extends AEBaseGui
                 tooltip.add(
                         EnumChatFormatting.GRAY + StatCollector.translateToLocal("gui.appliedenergistics2.Priority")
                                 + ": "
-                                + priority);
+                                + NumberFormatUtil.formatNumber(priority));
 
                 if (section.entries.size() > 1) {
                     tooltip.add(
                             EnumChatFormatting.GRAY + StatCollector.translateToLocal("gui.appliedenergistics2.Group")
                                     + ": "
-                                    + section.entries.size());
+                                    + NumberFormatUtil.formatNumber(section.entries.size()));
                 }
 
                 pendingSectionTooltip = tooltip;

@@ -3,6 +3,8 @@ package appeng.client.gui.widgets;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.util.StatCollector;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.core.localization.Localization;
 
 /**
@@ -25,9 +27,9 @@ public class GuiQuantityButton extends GuiButton {
 
     private static String resolveDisplayString(Localization localization, int quantity, String fallbackFormat) {
         if (localization != null && StatCollector.canTranslate(localization.getUnlocalized())) {
-            return localization.getLocal(quantity);
+            return localization.getLocal(NumberFormatUtil.formatNumber(quantity));
         }
 
-        return String.format(fallbackFormat, quantity);
+        return String.format(fallbackFormat, NumberFormatUtil.formatNumber(quantity));
     }
 }

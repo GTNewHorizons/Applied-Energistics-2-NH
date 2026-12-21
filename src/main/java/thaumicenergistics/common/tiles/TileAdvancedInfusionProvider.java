@@ -5,6 +5,8 @@ import java.util.List;
 
 import net.minecraft.item.ItemStack;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.helpers.MultiCraftingTracker;
 import appeng.tile.TileEvent;
 import appeng.tile.events.TileEventType;
@@ -141,7 +143,7 @@ public class TileAdvancedInfusionProvider extends TileInfusionProvider implement
             tooltip.add(
                     String.format(
                             ThEStrings.Tooltip_AdvancedInfusionProviderTotalBind.getLocalized(),
-                            this.matrices.size()));
+                            NumberFormatUtil.formatNumber(this.matrices.size())));
         }
     }
 

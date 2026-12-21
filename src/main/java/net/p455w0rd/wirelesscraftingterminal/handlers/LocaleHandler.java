@@ -44,9 +44,8 @@ public enum LocaleHandler {
     MetaData,
     OreDict,
     FilteredItems,
-    OrPress,
-    Press,
-    ToSwitchMode;
+    OrPressKey,
+    PressKeyToSwitchMode;
 
     private final String root;
 
@@ -60,6 +59,10 @@ public enum LocaleHandler {
 
     public String getLocal() {
         return StatCollector.translateToLocal(this.getUnlocalized());
+    }
+
+    public String getLocal(Object... args) {
+        return StatCollector.translateToLocalFormatted(this.getUnlocalized(), args);
     }
 
     public String getUnlocalized() {

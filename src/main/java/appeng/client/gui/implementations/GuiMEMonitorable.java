@@ -13,11 +13,9 @@ package appeng.client.gui.implementations;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
 import java.io.IOException;
-import java.text.NumberFormat;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
@@ -35,6 +33,8 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.ActionItems;
 import appeng.api.config.CraftingStatus;
@@ -646,14 +646,17 @@ public class GuiMEMonitorable extends AEBaseGui
         final boolean isMonitorableSlot = hoveredSlot instanceof VirtualMEMonitorableSlot;
         if (isMonitorableSlot || hoveredSlot instanceof VirtualMEPatternSlot) {
             IAEStack<?> aes = hoveredSlot.getAEStack();
-            final int threshold = AEConfig.instance.getTerminalFontSize() == TerminalFontSize.SMALL ? 9999 : 999;
-
             if (aes != null) {
+                // Fluid slot amounts stay exact up to 9,999 whatever the font size
+                final int threshold = aes.isFluid() || AEConfig.instance.getTerminalFontSize() == TerminalFontSize.SMALL
+                        ? 9999
+                        : 999;
 
                 if (aes.getStackSize() > threshold) {
                     final String local = isMonitorableSlot ? ButtonToolTips.ItemsStored.getLocal()
                             : ButtonToolTips.ItemCount.getLocal();
-                    final String formattedAmount = NumberFormat.getNumberInstance(Locale.US).format(aes.getStackSize());
+                    final String formattedAmount = aes.isFluid() ? NumberFormatUtil.formatFluid(aes.getStackSize())
+                            : NumberFormatUtil.formatNumber(aes.getStackSize());
                     currentToolTip.add(EnumChatFormatting.GRAY + String.format(local, formattedAmount));
                 }
 

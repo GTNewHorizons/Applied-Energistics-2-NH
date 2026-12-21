@@ -6,10 +6,12 @@ import java.util.Locale;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.projecturanus.betterp2p.BetterP2P;
 import com.projecturanus.betterp2p.network.data.P2PInfo;
 import com.projecturanus.betterp2p.network.data.P2PLocation;
@@ -66,16 +68,20 @@ public class InfoWrapper {
                 p2pType.dispName,
                 output ? I18n.format("gui.advanced_memory_card.p2p_status.output")
                         : I18n.format("gui.advanced_memory_card.p2p_status.input"));
-        channels = info.channels >= 0 ? I18n.format("gui.advanced_memory_card.extra.channel", info.channels) : null;
+        channels = info.channels >= 0
+                ? I18n.format("gui.advanced_memory_card.extra.channel", NumberFormatUtil.formatNumber(info.channels))
+                : null;
 
         hoverInfo = new ArrayList<>();
-        hoverInfo.add("§bP2P - " + p2pType.dispName);
-        hoverInfo.add("§e" + I18n.format("gui.advanced_memory_card.pos", info.posX, info.posY, info.posZ));
-        hoverInfo.add("§e" + I18n.format("gui.advanced_memory_card.side", info.facing.name()));
-        hoverInfo.add("§e" + I18n.format("gui.advanced_memory_card.dim", info.dim));
+        hoverInfo.add(EnumChatFormatting.AQUA + "P2P - " + p2pType.dispName);
+        hoverInfo.add(
+                EnumChatFormatting.YELLOW
+                        + I18n.format("gui.advanced_memory_card.pos", info.posX, info.posY, info.posZ));
+        hoverInfo.add(EnumChatFormatting.YELLOW + I18n.format("gui.advanced_memory_card.side", info.facing.name()));
+        hoverInfo.add(EnumChatFormatting.YELLOW + I18n.format("gui.advanced_memory_card.dim", info.dim));
         hoverInfo.add(getStatusLine());
         if (!info.hasChannel) {
-            hoverInfo.add("§c" + I18n.format("gui.advanced_memory_card.p2p_status.offline"));
+            hoverInfo.add(EnumChatFormatting.RED + I18n.format("gui.advanced_memory_card.p2p_status.offline"));
         }
     }
 
@@ -98,9 +104,9 @@ public class InfoWrapper {
 
     private String getStatusLine() {
         if (error || frequency == 0L) {
-            return "§c" + I18n.format("gui.advanced_memory_card.p2p_status.unbound");
+            return EnumChatFormatting.RED + I18n.format("gui.advanced_memory_card.p2p_status.unbound");
         }
-        return "§a" + I18n.format("gui.advanced_memory_card.p2p_status.bound");
+        return EnumChatFormatting.GREEN + I18n.format("gui.advanced_memory_card.p2p_status.bound");
     }
 
     public String getFreqDisplay() {

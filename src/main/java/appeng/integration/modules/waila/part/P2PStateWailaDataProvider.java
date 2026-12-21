@@ -18,6 +18,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import com.google.common.collect.Iterators;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.parts.IPart;
 import appeng.core.localization.ButtonToolTips;
@@ -126,7 +127,7 @@ public final class P2PStateWailaDataProvider extends BasePartWailaDataProvider {
         if (outputs <= 1) {
             return WailaText.P2PInputOneOutput.getLocal();
         } else {
-            return String.format(WailaText.P2PInputManyOutputs.getLocal(), outputs);
+            return String.format(WailaText.P2PInputManyOutputs.getLocal(), NumberFormatUtil.formatNumber(outputs));
         }
     }
 }

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.MathHelper;
 
 import org.apache.commons.lang3.tuple.ImmutablePair;
@@ -70,7 +71,7 @@ public enum AEPartsEnum {
     private boolean deprecated;
 
     AEPartsEnum(final ThEStrings unlocalizedName, final Class<? extends IPart> partClass, boolean deprecated) {
-        this(unlocalizedName, partClass, null, deprecated ? "§4DEPRECATED!" : "");
+        this(unlocalizedName, partClass, null, deprecated ? EnumChatFormatting.DARK_RED + "DEPRECATED!" : "");
         this.deprecated = true;
     }
 

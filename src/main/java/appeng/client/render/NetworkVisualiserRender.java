@@ -18,6 +18,8 @@ import net.minecraftforge.client.event.RenderWorldLastEvent;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.Settings;
 import appeng.api.util.DimensionalCoord;
 import appeng.core.AEConfig;
@@ -214,7 +216,7 @@ public class NetworkVisualiserRender {
                             + (viewZ - linkZ) * (viewZ - linkZ);
                     if (distSq < 256d) { // 16 blocks
                         renderFloatingText(
-                                String.valueOf(link.channels),
+                                NumberFormatUtil.formatNumber(link.channels),
                                 linkX,
                                 linkY,
                                 linkZ,

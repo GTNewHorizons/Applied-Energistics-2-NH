@@ -12,6 +12,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.storage.data.IAEStack;
 import appeng.core.features.AEFeature;
@@ -34,7 +35,10 @@ public class ItemMEStackPacket extends AEBaseItem {
         lines.add(GuiText.itemMEStackPacketDesc2.getLocal());
 
         final IAEStack<?> aes = toAEStack(stack);
-        if (aes != null) lines.add(aes.getDisplayName() + ": " + aes.getStackSize());
+        if (aes != null) lines.add(
+                aes.getDisplayName() + ": "
+                        + (aes.isFluid() ? NumberFormatUtil.formatFluid(aes.getStackSize())
+                                : NumberFormatUtil.formatNumber(aes.getStackSize())));
     }
 
     @Nullable

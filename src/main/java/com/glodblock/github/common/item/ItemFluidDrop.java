@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import com.glodblock.github.FluidCraft;
 import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.glodblock.github.util.NameConst;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
@@ -71,7 +72,7 @@ public class ItemFluidDrop extends FCBaseItem {
         FluidStack fluid = getFluidStack(stack);
         if (ItemFluidPacket.isDisplay(stack)) return;
         if (fluid != null) {
-            tooltip.add(String.format(EnumChatFormatting.GRAY + "%s, 1 mB", fluid.getLocalizedName()));
+            tooltip.add(EnumChatFormatting.GRAY + fluid.getLocalizedName() + ", " + NumberFormatUtil.formatFluid(1));
         } else {
             tooltip.add(EnumChatFormatting.RED + StatCollector.translateToLocalFormatted(NameConst.TT_INVALID_FLUID));
         }

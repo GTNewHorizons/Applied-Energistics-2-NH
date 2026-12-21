@@ -1,46 +1,42 @@
 package com.glodblock.github.crossmod.waila;
 
-import java.text.NumberFormat;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.I18n;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.glodblock.github.util.NameConst;
 import com.glodblock.github.util.Util;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
+import appeng.api.storage.data.IAEStack;
 
 public class Tooltip {
 
     public static String fluidFormat(String name, long amount) {
-        return String.format("%s: %s mB", name, NumberFormat.getInstance().format(amount));
+        return name + ": " + NumberFormatUtil.formatFluid(amount);
     }
 
     public static String tankWithFluidFormat(String fluidName, long amount, long capacity) {
-        return String.format(
-                "%s: %s mB / %s mB",
-                fluidName,
-                NumberFormat.getInstance().format(amount),
-                NumberFormat.getInstance().format(capacity));
+        return fluidName + ": " + NumberFormatUtil.formatFluid(amount) + " / " + NumberFormatUtil.formatFluid(capacity);
     }
 
     public static String tankEmptyFormat(long capacity) {
-        return String.format("0 mB / %s mB", NumberFormat.getInstance().format(capacity));
+        return NumberFormatUtil.formatFluid(0) + " / " + NumberFormatUtil.formatFluid(capacity);
     }
 
     public static String tileFluidInterfaceFormat(String name, int amount, int face) {
-        return String.format(
-                "%s %s: %s mB",
-                I18n.format(NameConst.GUI_FLUID_INTERFACE + "." + face),
-                name,
-                NumberFormat.getInstance().format(amount));
+        return I18n.format(NameConst.GUI_FLUID_INTERFACE + "." + face) + " "
+                + name
+                + ": "
+                + NumberFormatUtil.formatFluid(amount);
     }
 
-    public static String tileLevelMaintainerFormat(String name, long quantity, long batch, boolean isEnable) {
+    public static String tileLevelMaintainerFormat(IAEStack<?> stack, long quantity, long batch, boolean isEnable) {
         return String.format(
                 "%s: %s / %s %s",
-                name,
-                NumberFormat.getInstance().format(quantity),
-                NumberFormat.getInstance().format(batch),
+                stack.getDisplayName(),
+                stack.isFluid() ? NumberFormatUtil.formatFluid(quantity) : NumberFormatUtil.formatNumber(quantity),
+                stack.isFluid() ? NumberFormatUtil.formatFluid(batch) : NumberFormatUtil.formatNumber(batch),
                 isEnable ? I18n.format(NameConst.WAILA_ENABLE) : I18n.format(NameConst.WAILA_DISABLE));
     }
 

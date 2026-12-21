@@ -1,6 +1,5 @@
 package com.glodblock.github.client.gui;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +21,7 @@ import com.glodblock.github.network.CPacketLevelMaintainer;
 import com.glodblock.github.network.CPacketLevelMaintainer.Action;
 import com.glodblock.github.util.FCGuiColors;
 import com.glodblock.github.util.NameConst;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.features.LevelState;
 import appeng.api.storage.data.IAEStack;
@@ -462,9 +462,11 @@ public class GuiLevelMaintainer extends GuiSub {
         }
 
         public void draw() {
+            final IAEStack<?> stack = component[this.componentIndex].getStack();
             String current = amount != null
                     ? StatCollector.translateToLocal(NameConst.TT_LEVEL_MAINTAINER_CURRENT) + " "
-                            + NumberFormat.getNumberInstance().format(amount)
+                            + (stack != null && stack.isFluid() ? NumberFormatUtil.formatFluid(amount)
+                                    : NumberFormatUtil.formatNumber(amount))
                             + "\n"
                     : "";
             if (isShiftKeyDown()) {

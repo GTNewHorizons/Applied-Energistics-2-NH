@@ -14,6 +14,7 @@ import org.jspecify.annotations.NonNull;
 import com.glodblock.github.common.storage.CellType;
 import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.google.common.base.Optional;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.storage.IMEInventoryHandler;
@@ -22,8 +23,8 @@ import appeng.api.storage.data.IAEStackType;
 import appeng.core.localization.GuiText;
 import appeng.items.AEBaseCell;
 import appeng.me.storage.FluidCellInventoryHandler;
+import appeng.util.AEFormatOptions;
 import appeng.util.IterationCounter;
-import appeng.util.ReadableNumberConverter;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -67,13 +68,11 @@ public abstract class FCBaseItemCell extends AEBaseCell {
                 lines.set(oldLineIndex, EnumChatFormatting.GRAY + GuiText.HoldCtrlForContents.getLocal());
                 return;
             }
-            final String unit = FLUID_STACK_TYPE.getDisplayUnit();
             lines.set(
                     oldLineIndex,
                     "  " + content.getDisplayName()
                             + " x"
-                            + ReadableNumberConverter.INSTANCE.toWideReadableForm(content.getStackSize())
-                            + (unit.isEmpty() ? "" : " " + unit));
+                            + NumberFormatUtil.formatFluidCompact(content.getStackSize(), AEFormatOptions.COMPACT));
         }
     }
 

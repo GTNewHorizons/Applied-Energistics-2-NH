@@ -1,10 +1,10 @@
 package appeng.items;
 
-import java.text.NumberFormat;
+import static appeng.util.item.AEFluidStackType.FLUID_STACK_TYPE;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.IntStream;
 
@@ -22,6 +22,7 @@ import org.jspecify.annotations.NonNull;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
@@ -49,10 +50,10 @@ import appeng.items.storage.ItemBasicStorageCell;
 import appeng.me.storage.CellInventory;
 import appeng.me.storage.CellInventoryHandler;
 import appeng.tile.inventory.IAEStackInventory;
+import appeng.util.AEFormatOptions;
 import appeng.util.InventoryAdaptor;
 import appeng.util.IterationCounter;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -132,29 +133,14 @@ public abstract class AEBaseCell extends AEBaseItem implements IStorageCell, IIt
         }
 
         lines.add(
-                EnumChatFormatting.WHITE + NumberFormat.getInstance(Locale.ENGLISH).format(cellInventory.getUsedBytes())
-                        + EnumChatFormatting.GRAY
-                        + " "
-                        + GuiText.Of.getLocal()
-                        + " "
-                        + EnumChatFormatting.DARK_GREEN
-                        + NumberFormat.getInstance().format(cellInventory.getTotalBytes())
-                        + " "
-                        + EnumChatFormatting.GRAY
-                        + GuiText.BytesUsed.getLocal());
+                GuiText.CellBytesUsed.getLocal(
+                        NumberFormatUtil.formatNumber(cellInventory.getUsedBytes()),
+                        NumberFormatUtil.formatNumber(cellInventory.getTotalBytes())));
 
         lines.add(
-                EnumChatFormatting.WHITE
-                        + NumberFormat.getInstance(Locale.ENGLISH).format(cellInventory.getStoredItemTypes())
-                        + EnumChatFormatting.GRAY
-                        + " "
-                        + GuiText.Of.getLocal()
-                        + " "
-                        + EnumChatFormatting.DARK_GREEN
-                        + NumberFormat.getInstance().format(cellInventory.getMaxTypes())
-                        + " "
-                        + EnumChatFormatting.GRAY
-                        + GuiText.Types.getLocal());
+                GuiText.CellTypesUsed.getLocal(
+                        NumberFormatUtil.formatNumber(cellInventory.getStoredItemTypes()),
+                        NumberFormatUtil.formatNumber(cellInventory.getMaxTypes())));
 
         if (cellInventory.getStoredItemTypes() != 0) {
             IItemList<?> contents = handler.getAvailableItems(
@@ -165,10 +151,10 @@ public abstract class AEBaseCell extends AEBaseItem implements IStorageCell, IIt
                 lines.add(GuiText.Contains.getLocal() + ": " + aes.getDisplayName());
             } else if (GuiScreen.isCtrlKeyDown()) {
                 for (IAEStack<?> aeStack : contents) {
-                    String amount = ReadableNumberConverter.INSTANCE.toWideReadableForm(aeStack.getStackSize());
-                    String unit = cellInventory.getStackType().getDisplayUnit();
-                    String suffix = unit.isEmpty() ? "" : " " + unit;
-                    lines.add("  " + aeStack.getDisplayName() + " x" + amount + suffix);
+                    final String amount = aeStack.isFluid()
+                            ? NumberFormatUtil.formatFluidCompact(aeStack.getStackSize(), AEFormatOptions.COMPACT)
+                            : NumberFormatUtil.formatNumberCompact(aeStack.getStackSize(), AEFormatOptions.COMPACT);
+                    lines.add("  " + aeStack.getDisplayName() + " x" + amount);
                 }
             } else {
                 lines.add(EnumChatFormatting.GRAY + GuiText.HoldCtrlForContents.getLocal());
@@ -198,9 +184,10 @@ public abstract class AEBaseCell extends AEBaseItem implements IStorageCell, IIt
                     }
                     lines.add(
                             GuiText.Filter.getLocal() + " ("
-                                    + usedFilters
+                                    + NumberFormatUtil.formatNumber(usedFilters)
                                     + "/"
-                                    + cellInventory.getConfigAEInventory().getSizeInventory()
+                                    + NumberFormatUtil
+                                            .formatNumber(cellInventory.getConfigAEInventory().getSizeInventory())
                                     + ")"
                                     + ": ");
 
@@ -239,11 +226,13 @@ public abstract class AEBaseCell extends AEBaseItem implements IStorageCell, IIt
         if (cellRestrictionData.restrictionTypes != 0 || cellRestrictionData.restrictionAmount != 0) {
             lines.add(GuiText.Restricted.getLocal());
             if (GuiScreen.isShiftKeyDown()) {
-                final NumberFormat nf = NumberFormat.getNumberInstance();
-                if (cellRestrictionData.restrictionTypes != 0)
-                    lines.add(GuiText.MaxTypes.getLocal(cellRestrictionData.restrictionTypes));
-                if (cellRestrictionData.restrictionAmount != 0)
-                    lines.add(GuiText.MaxItems.getLocal(nf.format(cellRestrictionData.restrictionAmount)));
+                if (cellRestrictionData.restrictionTypes != 0) lines.add(
+                        GuiText.MaxTypes.getLocal(NumberFormatUtil.formatNumber(cellRestrictionData.restrictionTypes)));
+                if (cellRestrictionData.restrictionAmount != 0) lines.add(
+                        GuiText.MaxItems.getLocal(
+                                this.getStackType() == FLUID_STACK_TYPE
+                                        ? NumberFormatUtil.formatFluid(cellRestrictionData.restrictionAmount)
+                                        : NumberFormatUtil.formatNumber(cellRestrictionData.restrictionAmount)));
             }
         }
     }

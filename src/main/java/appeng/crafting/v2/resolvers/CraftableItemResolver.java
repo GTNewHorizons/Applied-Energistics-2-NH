@@ -18,6 +18,8 @@ import net.minecraft.world.World;
 import org.apache.logging.log4j.Level;
 import org.jspecify.annotations.NonNull;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.Actionable;
 import appeng.api.config.CraftingMode;
 import appeng.api.config.FuzzyMode;
@@ -660,7 +662,7 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             return GuiText.Crafting.getLocal() + "\n "
                     + GuiText.Crafts.getLocal()
                     + ": "
-                    + totalCraftsDone
+                    + NumberFormatUtil.formatNumber(totalCraftsDone)
                     + "\n "
                     + GuiText.Interface.getLocal()
                     + ": "

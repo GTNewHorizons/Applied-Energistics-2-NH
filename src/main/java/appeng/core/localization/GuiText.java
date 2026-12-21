@@ -50,6 +50,8 @@ public enum GuiText implements Localization {
     BytesUsed,
     TimeUsed,
     Types,
+    CellBytesUsed,
+    CellTypesUsed,
     QuantumLinkChamber,
     PortableCell,
     CraftName,

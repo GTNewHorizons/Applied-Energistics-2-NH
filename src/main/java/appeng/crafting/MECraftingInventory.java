@@ -12,19 +12,21 @@ package appeng.crafting;
 
 import static appeng.util.Platform.writeAEStackListNBT;
 
-import java.text.NumberFormat;
 import java.util.Collection;
 import java.util.IdentityHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 
 import org.jspecify.annotations.NonNull;
+
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentFluid;
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -377,11 +379,13 @@ public class MECraftingInventory implements IMEInventory<IAEStack> {
             IChatComponent missingItem = expected.getChatComponent();
 
             missingItem.getChatStyle().setColor(EnumChatFormatting.GOLD);
-            String expectedCount = EnumChatFormatting.RED
-                    + NumberFormat.getNumberInstance(Locale.getDefault()).format(expected.getStackSize())
-                    + EnumChatFormatting.RESET;
-            String extractedCount = EnumChatFormatting.RED + NumberFormat.getNumberInstance(Locale.getDefault())
-                    .format(extracted == null ? 0 : extracted.getStackSize()) + EnumChatFormatting.RESET;
+            final IChatComponent expectedCount = (expected.isFluid() ? new ChatComponentFluid(expected.getStackSize())
+                    : new ChatComponentNumber(expected.getStackSize()))
+                            .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED));
+            final IChatComponent extractedCount = (expected.isFluid()
+                    ? new ChatComponentFluid(extracted == null ? 0 : extracted.getStackSize())
+                    : new ChatComponentNumber(extracted == null ? 0 : extracted.getStackSize()))
+                            .setChatStyle(new ChatStyle().setColor(EnumChatFormatting.RED));
 
             player.addChatMessage(
                     new ChatComponentTranslation(

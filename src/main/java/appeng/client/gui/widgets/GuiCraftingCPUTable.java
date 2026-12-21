@@ -1,8 +1,6 @@
 package appeng.client.gui.widgets;
 
 import java.io.IOException;
-import java.text.DecimalFormat;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -25,6 +23,8 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.config.CPUPriorityDisplay;
 import appeng.api.config.CPUSortBy;
@@ -41,8 +41,8 @@ import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketValueConfig;
+import appeng.util.AEFormatOptions;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 
 public class GuiCraftingCPUTable {
 
@@ -98,7 +98,6 @@ public class GuiCraftingCPUTable {
     private @Nullable Map<Integer, Integer> frozenOrder;
 
     private String selectedCPUName = "";
-    private static final DecimalFormat DF = new DecimalFormat("#.##");
 
     private static int processBarStartColorInt = ColorUtils.processBarStartColor.getColor();
     private static final int[] PROCESS_BAR_START_COLOR_INT_ARR = new int[] { (processBarStartColorInt >> 24) & 0xFF,
@@ -238,7 +237,7 @@ public class GuiCraftingCPUTable {
 
                 String name = cpu.getName();
                 if (name == null || name.isEmpty()) {
-                    name = GuiText.CPUs.getLocal() + " #" + NumberFormat.getInstance().format((cpu.getSerial()));
+                    name = GuiText.CPUs.getLocal() + " #" + cpu.getSerial();
                 }
                 name = truncateToWidth(font, name, CPU_NAME_SCALE, nameRight - nameLeft);
 
@@ -261,11 +260,16 @@ public class GuiCraftingCPUTable {
                     GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
                     parent.drawTexturedModalRect(0, 0, uv_x * 16, uv_y * 16, 16, 16);
                     GL11.glTranslatef(18.0f, 2.0f, 0.0f);
-                    String amount = NumberFormat.getInstance().format(craftingStack.getStackSize());
+                    String amount = craftingStack.isFluid() ? NumberFormatUtil.formatFluid(craftingStack.getStackSize())
+                            : NumberFormatUtil.formatNumber(craftingStack.getStackSize());
                     double craftingPercentage = (double) (cpu.getTotalItems() - Math.max(cpu.getRemainingItems(), 0))
                             / (double) cpu.getTotalItems();
                     if (amount.length() > 9) {
-                        amount = ReadableNumberConverter.INSTANCE.toWideReadableForm(craftingStack.getStackSize());
+                        amount = craftingStack.isFluid()
+                                ? NumberFormatUtil
+                                        .formatFluidCompact(craftingStack.getStackSize(), AEFormatOptions.COMPACT)
+                                : NumberFormatUtil
+                                        .formatNumberCompact(craftingStack.getStackSize(), AEFormatOptions.COMPACT);
                     }
                     GL11.glScalef(1.5f, 1.5f, 1.0f);
                     font.drawString(amount, 0, 0, ColorUtils.craftingStatusCPUAmount.getColor());
@@ -351,7 +355,7 @@ public class GuiCraftingCPUTable {
             } else {
                 tooltip.append(GuiText.CPUs.getLocal());
                 tooltip.append(" #");
-                tooltip.append(NumberFormat.getInstance().format(hoveredCpu.getSerial()));
+                tooltip.append(hoveredCpu.getSerial());
                 tooltip.append('\n');
             }
             IAEStack<?> crafting = hoveredCpu.getCrafting();
@@ -375,7 +379,9 @@ public class GuiCraftingCPUTable {
                 tooltip.append(GuiText.Remains.getLocal());
                 tooltip.append(reset);
                 tooltip.append(": ");
-                tooltip.append(NumberFormat.getInstance().format(crafting.getStackSize()));
+                tooltip.append(
+                        crafting.isFluid() ? NumberFormatUtil.formatFluid(crafting.getStackSize())
+                                : NumberFormatUtil.formatNumber(crafting.getStackSize()));
                 tooltip.append('\n');
 
                 tooltip.append(green);
@@ -383,12 +389,12 @@ public class GuiCraftingCPUTable {
                 tooltip.append(reset);
                 tooltip.append(": ");
                 tooltip.append(
-                        NumberFormat.getInstance().format(hoveredCpu.getTotalItems() - hoveredCpu.getRemainingItems()));
+                        NumberFormatUtil.formatNumber(hoveredCpu.getTotalItems() - hoveredCpu.getRemainingItems()));
                 tooltip.append(" / ");
-                tooltip.append(NumberFormat.getInstance().format(hoveredCpu.getTotalItems()));
+                tooltip.append(NumberFormatUtil.formatNumber(hoveredCpu.getTotalItems()));
                 tooltip.append(" (");
                 tooltip.append(gold);
-                tooltip.append(String.format("%02.2f%%", craftingPercentage));
+                tooltip.append(NumberFormatUtil.formatNumber(craftingPercentage)).append('%');
                 tooltip.append(reset);
                 tooltip.append(") ");
                 tooltip.append('\n');
@@ -458,15 +464,16 @@ public class GuiCraftingCPUTable {
             tooltip.append(reset);
             tooltip.append(": ");
             if (hoveredPriority > 0) {
-                tooltip.append(gold).append('+').append(hoveredPriority);
+                tooltip.append(gold).append(priorityLabel(hoveredPriority));
             } else if (hoveredPriority < 0) {
-                tooltip.append(EnumChatFormatting.AQUA).append(hoveredPriority);
+                tooltip.append(EnumChatFormatting.AQUA).append(priorityLabel(hoveredPriority));
             } else {
-                tooltip.append(EnumChatFormatting.GRAY).append(hoveredPriority);
+                tooltip.append(EnumChatFormatting.GRAY).append(priorityLabel(hoveredPriority));
             }
             tooltip.append(reset);
             tooltip.append('\n');
-            tooltip.append(GuiText.CPUPriorityHint.getLocal());
+            tooltip.append(EnumChatFormatting.GRAY)
+                    .append(GuiText.CPUPriorityHint.getLocal(NumberFormatUtil.formatNumber(PRIORITY_STEP_LARGE)));
             tooltip.append('\n');
 
             if (tooltip.length() > 0) {
@@ -504,7 +511,7 @@ public class GuiCraftingCPUTable {
     }
 
     private static String priorityLabel(int priority) {
-        return priority > 0 ? "+" + priority : String.valueOf(priority);
+        return priority > 0 ? "+" + NumberFormatUtil.formatNumber(priority) : NumberFormatUtil.formatNumber(priority);
     }
 
     private static int priorityChipWidth(FontRenderer font, int priority, float scale, int padX) {

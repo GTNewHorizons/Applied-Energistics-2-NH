@@ -47,14 +47,7 @@ public class ItemInfinityBooster extends Item {
     @SideOnly(Side.CLIENT)
     @Override
     public void addInformation(ItemStack is, EntityPlayer player, List list, boolean par4) {
-        String shift = LocaleHandler.PressShift.getLocal().replace(
-                "Shift",
-                EnumChatFormatting.YELLOW + ""
-                        + EnumChatFormatting.BOLD
-                        + ""
-                        + EnumChatFormatting.ITALIC
-                        + "Shift"
-                        + EnumChatFormatting.GRAY);
+        String shift = LocaleHandler.PressShift.getLocal();
         list.add(EnumChatFormatting.AQUA + "==============================");
         if (isShiftKeyDown()) {
             String info = LocaleHandler.InfinityBoosterDesc.getLocal();

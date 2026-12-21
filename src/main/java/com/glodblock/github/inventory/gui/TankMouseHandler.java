@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.glodblock.github.inventory.IAEFluidTank;
 import com.glodblock.github.util.NameConst;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.storage.data.IAEFluidStack;
 
@@ -30,9 +31,8 @@ public class TankMouseHandler implements MouseRegionManager.Handler {
         IAEFluidStack fluid = tank.getFluidInSlot(index);
         return Arrays.asList(
                 fluid != null ? fluid.getFluidStack().getLocalizedName() : I18n.format(NameConst.TT_EMPTY),
-                EnumChatFormatting.GRAY + String.format(
-                        "%,d / %,d mB",
-                        fluid != null ? fluid.getStackSize() : 0L,
-                        tank.getTankInfo(ForgeDirection.UNKNOWN)[index].capacity));
+                EnumChatFormatting.GRAY + NumberFormatUtil.formatFluid(fluid != null ? fluid.getStackSize() : 0L)
+                        + " / "
+                        + NumberFormatUtil.formatFluid(tank.getTankInfo(ForgeDirection.UNKNOWN)[index].capacity));
     }
 }

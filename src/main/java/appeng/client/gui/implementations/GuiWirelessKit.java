@@ -18,6 +18,8 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.config.Settings;
 import appeng.api.config.WirelessToolGroupBy;
@@ -625,7 +627,10 @@ public class GuiWirelessKit extends AEBaseGui implements IConfigManagerHost {
                     indicatorColor = ColorUtils.wirelessKitBad.getColor();
                 }
             }
-            String str = usedSlots + "/" + totalSlots + " | " + data.channels;
+            String str = NumberFormatUtil.formatNumber(usedSlots) + "/"
+                    + NumberFormatUtil.formatNumber(totalSlots)
+                    + " | "
+                    + NumberFormatUtil.formatNumber(data.channels);
             drawSlotsIndicator(str, posY, indicatorColor, mouseX, mouseY, usedSlots, totalSlots, data.channels);
             super.draw(mouseX, mouseY);
         }
@@ -809,14 +814,14 @@ public class GuiWirelessKit extends AEBaseGui implements IConfigManagerHost {
                         ColorUtils.guiTextColorGray.getColor());
             }
             fontRendererObj.drawString(
-                    GuiText.GuiWirelessKitChannelsUsage.getLocal(channels),
+                    GuiText.GuiWirelessKitChannelsUsage.getLocal(NumberFormatUtil.formatNumber(channels)),
                     descPosX,
                     posY * 3 + 38,
                     ColorUtils.guiTextColorGray.getColor());
             GL11.glPopMatrix();
 
             int indicatorColor = ColorUtils.wirelessKitGood.getColor();
-            String str = usedSlots + "/" + slots;
+            String str = NumberFormatUtil.formatNumber(usedSlots) + "/" + NumberFormatUtil.formatNumber(slots);
 
             if (usedSlots > 0) {
                 if (slots == usedSlots) {
@@ -969,8 +974,10 @@ public class GuiWirelessKit extends AEBaseGui implements IConfigManagerHost {
                         localMouseX + 11,
                         Math.max(localMouseY, 15) + 4,
                         new String[] { GuiText.GuiWirelessKitUsageTooltip.getLocal(),
-                                GuiText.GuiWirelessKitUsedSlots.getLocal(usedSlots, totalSlots),
-                                GuiText.GuiWirelessKitChannels.getLocal(channels) });
+                                GuiText.GuiWirelessKitUsedSlots.getLocal(
+                                        NumberFormatUtil.formatNumber(usedSlots),
+                                        NumberFormatUtil.formatNumber(totalSlots)),
+                                GuiText.GuiWirelessKitChannels.getLocal(NumberFormatUtil.formatNumber(channels)) });
             }
         }
 

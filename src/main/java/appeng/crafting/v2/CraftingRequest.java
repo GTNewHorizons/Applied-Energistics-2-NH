@@ -13,6 +13,7 @@ import org.jspecify.annotations.NonNull;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSet.Builder;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.CraftingMode;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
@@ -252,7 +253,7 @@ public class CraftingRequest implements ITreeSerializable {
                 + "\n "
                 + GuiText.BytesUsed.getLocal()
                 + ": "
-                + byteCost
+                + NumberFormatUtil.formatNumber(byteCost)
                 + "\n "
                 + GuiText.Simulation.getLocal()
                 + ": "

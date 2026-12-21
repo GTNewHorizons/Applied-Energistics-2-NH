@@ -1,6 +1,7 @@
 package com.projecturanus.betterp2p.util.p2p;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumChatFormatting;
 
 import appeng.parts.p2p.PartP2PTunnel;
 
@@ -16,6 +17,6 @@ public class TunnelInfo {
         this.stack = stack;
         this.clazz = clazz;
         String[] parts = stack.getItem().getItemStackDisplayName(stack).split(" - ", -1);
-        this.dispName = parts.length > 1 ? parts[1] : "§c<Unknown P2P Type>";
+        this.dispName = parts.length > 1 ? parts[1] : EnumChatFormatting.RED + "<Unknown P2P Type>";
     }
 }

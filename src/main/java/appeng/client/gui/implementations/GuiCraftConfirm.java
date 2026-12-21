@@ -13,7 +13,6 @@ package appeng.client.gui.implementations;
 import static appeng.api.config.Settings.CRAFTING_SORT_BY;
 import static appeng.api.config.Settings.SORT_DIRECTION;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
@@ -31,6 +30,7 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import com.google.common.base.Joiner;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.CraftingSortOrder;
 import appeng.api.config.Settings;
@@ -63,9 +63,9 @@ import appeng.core.sync.packets.PacketSwitchGuis;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.crafting.v2.CraftingJobV2;
 import appeng.integration.modules.NEI;
+import appeng.util.AEFormatOptions;
 import appeng.util.ColorPickHelper;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 import appeng.util.RoundHelper;
 import appeng.util.item.IAEStackList;
 
@@ -519,7 +519,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                             + " : "
                             + GuiText.CoProcessors.getLocal()
                             + ": "
-                            + NumberFormat.getInstance().format(this.ccc.getCpuCoProcessors()))
+                            + NumberFormatUtil.formatNumber(this.ccc.getCpuCoProcessors()))
                     : GuiText.Bytes.getLocal() + ": N/A : " + GuiText.CoProcessors.getLocal() + ": N/A";
         }
 
@@ -588,7 +588,11 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
                 if (stored != null && stored.getStackSize() > 0) {
                     String str = GuiText.FromStorage.getLocal() + ": "
-                            + ReadableNumberConverter.INSTANCE.toWideReadableForm(stored.getStackSize());
+                            + (stored.isFluid()
+                                    ? NumberFormatUtil
+                                            .formatFluidCompact(stored.getStackSize(), AEFormatOptions.COMPACT)
+                                    : NumberFormatUtil
+                                            .formatNumberCompact(stored.getStackSize(), AEFormatOptions.COMPACT));
                     final int w = 4 + this.fontRendererObj.getStringWidth(str);
                     this.fontRendererObj.drawString(
                             str,
@@ -599,7 +603,8 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                     if (this.tooltip == z - viewStart) {
                         lineList.add(
                                 GuiText.FromStorage.getLocal() + ": "
-                                        + NumberFormat.getInstance().format(stored.getStackSize()));
+                                        + (stored.isFluid() ? NumberFormatUtil.formatFluid(stored.getStackSize())
+                                                : NumberFormatUtil.formatNumber(stored.getStackSize())));
                     }
 
                     downY += 5;
@@ -607,7 +612,11 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
                 if (missingStack != null && missingStack.getStackSize() > 0) {
                     String str = GuiText.Missing.getLocal() + ": "
-                            + ReadableNumberConverter.INSTANCE.toWideReadableForm(missingStack.getStackSize());
+                            + (missingStack.isFluid()
+                                    ? NumberFormatUtil
+                                            .formatFluidCompact(missingStack.getStackSize(), AEFormatOptions.COMPACT)
+                                    : NumberFormatUtil
+                                            .formatNumberCompact(missingStack.getStackSize(), AEFormatOptions.COMPACT));
                     final int w = 4 + this.fontRendererObj.getStringWidth(str);
                     this.fontRendererObj.drawString(
                             str,
@@ -618,7 +627,9 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                     if (this.tooltip == z - viewStart) {
                         lineList.add(
                                 GuiText.Missing.getLocal() + ": "
-                                        + NumberFormat.getInstance().format(missingStack.getStackSize()));
+                                        + (missingStack.isFluid()
+                                                ? NumberFormatUtil.formatFluid(missingStack.getStackSize())
+                                                : NumberFormatUtil.formatNumber(missingStack.getStackSize())));
                     }
 
                     downY += 5;
@@ -626,7 +637,11 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
                 if (pendingStack != null && pendingStack.getStackSize() > 0) {
                     String str = GuiText.ToCraft.getLocal() + ": "
-                            + ReadableNumberConverter.INSTANCE.toWideReadableForm(pendingStack.getStackSize());
+                            + (pendingStack.isFluid()
+                                    ? NumberFormatUtil
+                                            .formatFluidCompact(pendingStack.getStackSize(), AEFormatOptions.COMPACT)
+                                    : NumberFormatUtil
+                                            .formatNumberCompact(pendingStack.getStackSize(), AEFormatOptions.COMPACT));
                     int w = 4 + this.fontRendererObj.getStringWidth(str);
                     this.fontRendererObj.drawString(
                             str,
@@ -636,8 +651,9 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
                     downY += 5;
                     str = GuiText.ToCraftRequests.getLocal() + ": "
-                            + ReadableNumberConverter.INSTANCE
-                                    .toWideReadableForm(pendingStack.getCountRequestableCrafts());
+                            + NumberFormatUtil.formatNumberCompact(
+                                    pendingStack.getCountRequestableCrafts(),
+                                    AEFormatOptions.COMPACT);
                     w = 4 + this.fontRendererObj.getStringWidth(str);
                     this.fontRendererObj.drawString(
                             str,
@@ -648,10 +664,12 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                     if (this.tooltip == z - viewStart) {
                         lineList.add(
                                 GuiText.ToCraft.getLocal() + ": "
-                                        + NumberFormat.getInstance().format(pendingStack.getStackSize()));
+                                        + (pendingStack.isFluid()
+                                                ? NumberFormatUtil.formatFluid(pendingStack.getStackSize())
+                                                : NumberFormatUtil.formatNumber(pendingStack.getStackSize())));
                         lineList.add(
                                 GuiText.ToCraftRequests.getLocal() + ": "
-                                        + NumberFormat.getInstance().format(pendingStack.getCountRequestableCrafts()));
+                                        + NumberFormatUtil.formatNumber(pendingStack.getCountRequestableCrafts()));
                     }
                 }
 

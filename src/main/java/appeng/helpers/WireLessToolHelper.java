@@ -16,6 +16,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
+
 import appeng.api.config.AdvancedWirelessToolMode;
 import appeng.api.config.Settings;
 import appeng.api.config.WirelessToolMode;
@@ -372,7 +374,7 @@ public class WireLessToolHelper {
                 locList.add(new DimensionalCoord(target));
                 i++;
             }
-            p.addChatMessage(WirelessMessages.AdvancedQueueingHub.toChat(i));
+            p.addChatMessage(WirelessMessages.AdvancedQueueingHub.toChat(new ChatComponentNumber(i)));
         } else {
             locList.add(new DimensionalCoord(target));
             p.addChatMessage(WirelessMessages.AdvancedQueued.toChat(targetLoc.getGuiTextShortNoDim()));
@@ -502,7 +504,8 @@ public class WireLessToolHelper {
         DimensionalCoord.writeListToNBT(tag, locList);
         tool.getTagCompound().setTag(NbtAdvanced, tag);
 
-        if (bindMultiple) p.addChatMessage(WirelessMessages.AdvancedBindingHub.toChat(boundCount));
+        if (bindMultiple)
+            p.addChatMessage(WirelessMessages.AdvancedBindingHub.toChat(new ChatComponentNumber(boundCount)));
         return success;
     }
 

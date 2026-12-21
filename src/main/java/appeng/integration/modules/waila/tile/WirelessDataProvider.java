@@ -11,6 +11,8 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.WirelessToolMode;
 import appeng.api.util.AEColor;
 import appeng.api.util.DimensionalCoord;
@@ -20,7 +22,7 @@ import appeng.helpers.WireLessToolHelper;
 import appeng.integration.modules.waila.BaseWailaDataProvider;
 import appeng.items.tools.ToolWirelessKit;
 import appeng.tile.networking.TileWirelessBase;
-import appeng.util.Platform;
+import appeng.util.AEFormatOptions;
 import mcp.mobius.waila.api.IWailaConfigHandler;
 import mcp.mobius.waila.api.IWailaDataAccessor;
 
@@ -59,14 +61,19 @@ public class WirelessDataProvider extends BaseWailaDataProvider {
                         }
                         return currentToolTip; // just list connected wireless devices
                     }
-                    currentToolTip.add(WailaText.wireless_connected_multiple.getLocal(locList.size()));
+                    currentToolTip.add(
+                            WailaText.wireless_connected_multiple
+                                    .getLocal(NumberFormatUtil.formatNumber(locList.size())));
                 }
             }
 
-            currentToolTip.add(WailaText.wireless_channels.getLocal(tag.getInteger("channels")));
             currentToolTip.add(
-                    WailaText.wireless_power
-                            .getLocal(Platform.formatNumberDoubleRestrictedByWidth(tag.getDouble("power"), 5)));
+                    WailaText.wireless_channels.getLocal(NumberFormatUtil.formatNumber(tag.getInteger("channels"))));
+            currentToolTip.add(
+                    WailaText.wireless_power.getLocal(
+                            NumberFormatUtil.formatNumberCompact(
+                                    tag.getDouble("power"),
+                                    AEFormatOptions.COMPACT_TWO_DECIMALS)));
         } else {
             currentToolTip.add(WailaText.wireless_notconnected.getLocal());
         }

@@ -25,6 +25,8 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 import appeng.client.gui.AEBaseGui;
@@ -32,8 +34,8 @@ import appeng.core.AELog;
 import appeng.core.AppEng;
 import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
+import appeng.util.AEFormatOptions;
 import appeng.util.ColorPickHelper;
-import appeng.util.ReadableNumberConverter;
 import appeng.util.RoundHelper;
 
 public class GuiCraftingList {
@@ -234,7 +236,9 @@ public class GuiCraftingList {
 
             if (stored != null && stored.getStackSize() > 0) {
                 String str = GuiText.FromStorage.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(stored.getStackSize());
+                        + (stored.isFluid()
+                                ? NumberFormatUtil.formatFluidCompact(stored.getStackSize(), AEFormatOptions.COMPACT)
+                                : NumberFormatUtil.formatNumberCompact(stored.getStackSize(), AEFormatOptions.COMPACT));
                 final int w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,
@@ -246,7 +250,11 @@ public class GuiCraftingList {
 
             if (missingStack != null && missingStack.getStackSize() > 0) {
                 String str = GuiText.Missing.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(missingStack.getStackSize());
+                        + (missingStack.isFluid()
+                                ? NumberFormatUtil
+                                        .formatFluidCompact(missingStack.getStackSize(), AEFormatOptions.COMPACT)
+                                : NumberFormatUtil
+                                        .formatNumberCompact(missingStack.getStackSize(), AEFormatOptions.COMPACT));
                 final int w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,
@@ -259,7 +267,11 @@ public class GuiCraftingList {
 
             if (pendingStack != null && pendingStack.getStackSize() > 0) {
                 String str = GuiText.ToCraft.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(pendingStack.getStackSize());
+                        + (pendingStack.isFluid()
+                                ? NumberFormatUtil
+                                        .formatFluidCompact(pendingStack.getStackSize(), AEFormatOptions.COMPACT)
+                                : NumberFormatUtil
+                                        .formatNumberCompact(pendingStack.getStackSize(), AEFormatOptions.COMPACT));
                 int w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,
@@ -269,7 +281,8 @@ public class GuiCraftingList {
 
                 downY += 5 * 4;
                 str = GuiText.ToCraftRequests.getLocal() + ": "
-                        + ReadableNumberConverter.INSTANCE.toWideReadableForm(pendingStack.getCountRequestableCrafts());
+                        + NumberFormatUtil
+                                .formatNumberCompact(pendingStack.getCountRequestableCrafts(), AEFormatOptions.COMPACT);
                 w = 4 + parent.getFontRenderer().getStringWidth(str);
                 parent.getFontRenderer().drawString(
                         str,

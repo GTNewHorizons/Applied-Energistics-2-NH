@@ -11,6 +11,8 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.parts.IPart;
 import appeng.api.parts.SelectedPart;
 import appeng.tile.networking.TileCableBus;
@@ -211,7 +213,7 @@ public class ModuleWaila implements IWailaDataProvider {
             tooltip.add(
                     String.format(
                             ThEStrings.Waila_VisLinkedDevices.getLocalized(),
-                            info.getInteger(ModuleWaila.NBT_KEY_LINKED_DEVICES)));
+                            NumberFormatUtil.formatNumber(info.getInteger(ModuleWaila.NBT_KEY_LINKED_DEVICES))));
             return;
         }
 

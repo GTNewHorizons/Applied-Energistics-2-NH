@@ -21,13 +21,14 @@ import net.minecraftforge.common.util.ForgeDirection;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.storage.data.IAEStack;
 import appeng.block.crafting.BlockCraftingMonitor;
 import appeng.core.AELog;
 import appeng.tile.crafting.TileCraftingMonitorTile;
-import appeng.util.IWideReadableNumberConverter;
+import appeng.util.AEFormatOptions;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 
 /**
  * @author AlgorithmX2
@@ -37,8 +38,6 @@ import appeng.util.ReadableNumberConverter;
  */
 public class RenderBlockCraftingCPUMonitor
         extends RenderBlockCraftingCPU<BlockCraftingMonitor, TileCraftingMonitorTile> {
-
-    private static final IWideReadableNumberConverter NUMBER_CONVERTER = ReadableNumberConverter.INSTANCE;
 
     public RenderBlockCraftingCPUMonitor() {
         super(true, 20);
@@ -141,7 +140,8 @@ public class RenderBlockCraftingCPUMonitor
         GL11.glScalef(1.0f / 62.0f, 1.0f / 62.0f, 1.0f / 62.0f);
 
         final long stackSize = aes.getStackSize();
-        final String renderedStackSize = NUMBER_CONVERTER.toWideReadableForm(stackSize);
+        final String renderedStackSize = aes.isFluid() ? NumberFormatUtil.formatFluidSlotAmount(stackSize)
+                : NumberFormatUtil.formatNumberCompact(stackSize, AEFormatOptions.COMPACT);
 
         final FontRenderer fr = Minecraft.getMinecraft().fontRenderer;
         final int width = fr.getStringWidth(renderedStackSize);
