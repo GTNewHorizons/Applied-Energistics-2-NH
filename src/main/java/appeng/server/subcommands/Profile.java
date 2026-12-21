@@ -8,6 +8,8 @@ import net.minecraft.util.IChatComponent;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
+
 import appeng.api.networking.IGridHost;
 import appeng.me.Grid;
 import appeng.server.ISubCommand;
@@ -51,7 +53,7 @@ public class Profile implements ISubCommand {
                 grid.startProfiling();
             } else {
                 IChatComponent message = new ChatComponentTranslation("commands.ae2.ProfilerStop");
-                message.appendText(String.format(" %d", grid.stopProfiling()));
+                message.appendText(" ").appendSibling(new ChatComponentNumber(grid.stopProfiling()));
                 sender.addChatMessage(message);
             }
         } catch (NumberFormatException ex) {

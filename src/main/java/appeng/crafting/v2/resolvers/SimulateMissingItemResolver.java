@@ -6,6 +6,8 @@ import java.util.List;
 
 import org.jspecify.annotations.NonNull;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 import appeng.core.localization.GuiText;
@@ -103,7 +105,11 @@ public class SimulateMissingItemResolver implements CraftingRequestResolver {
 
         @Override
         public String getTooltipText() {
-            return GuiText.Simulation.getLocal() + "\n " + GuiText.Missing.getLocal() + ": " + fulfilled;
+            return GuiText.Simulation.getLocal() + "\n "
+                    + GuiText.Missing.getLocal()
+                    + ": "
+                    + (request.stack.isFluid() ? NumberFormatUtil.formatFluid(fulfilled)
+                            : NumberFormatUtil.formatNumber(fulfilled));
         }
     }
 

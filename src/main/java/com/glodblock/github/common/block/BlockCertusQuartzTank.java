@@ -25,6 +25,7 @@ import com.glodblock.github.common.tile.TileCertusQuartzTank;
 import com.glodblock.github.loader.IRegister;
 import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.glodblock.github.util.NameConst;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.implementations.items.IAEWrench;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -213,9 +214,9 @@ public class BlockCertusQuartzTank extends BaseBlockContainer implements IRegist
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean par4) {
         if (stack != null && stack.hasTagCompound()) {
-            if (FluidStack.loadFluidStackFromNBT(stack.getTagCompound().getCompoundTag("tileEntity")) != null) list.add(
-                    FluidStack.loadFluidStackFromNBT(stack.getTagCompound().getCompoundTag("tileEntity")).amount
-                            + "mB");
+            final FluidStack fluid = FluidStack
+                    .loadFluidStackFromNBT(stack.getTagCompound().getCompoundTag("tileEntity"));
+            if (fluid != null) list.add(NumberFormatUtil.formatFluid(fluid.amount));
         }
     }
 

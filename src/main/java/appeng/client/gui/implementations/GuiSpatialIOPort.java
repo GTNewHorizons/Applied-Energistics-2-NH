@@ -15,6 +15,8 @@ import net.minecraft.entity.player.InventoryPlayer;
 
 import org.lwjgl.input.Mouse;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.Settings;
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.widgets.GuiImgButton;
@@ -80,7 +82,9 @@ public class GuiSpatialIOPort extends AEBaseGui {
                 78,
                 ColorUtils.guiTextColorGray.getColor());
         this.fontRendererObj.drawString(
-                GuiText.Efficiency.getLocal() + ": " + (((float) this.container.getEfficency()) / 100) + '%',
+                GuiText.Efficiency.getLocal() + ": "
+                        + NumberFormatUtil.formatNumber(this.container.getEfficency() / 100.0)
+                        + '%',
                 13,
                 88,
                 ColorUtils.guiTextColorGray.getColor());

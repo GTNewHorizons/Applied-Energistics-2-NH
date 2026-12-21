@@ -10,10 +10,7 @@
 
 package appeng.items.tools.powered.powersink;
 
-import java.text.MessageFormat;
-import java.text.NumberFormat;
 import java.util.List;
-import java.util.Locale;
 
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
@@ -24,6 +21,7 @@ import net.minecraft.util.EnumChatFormatting;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.PowerUnits;
@@ -61,11 +59,12 @@ public abstract class AERootPoweredItem extends AEBaseItem implements IAEItemPow
         lines.add(
                 GuiText.StoredEnergy.getLocal() + ": "
                         + EnumChatFormatting.GREEN
-                        + NumberFormat.getNumberInstance(Locale.US).format(internalCurrentPower)
+                        + NumberFormatUtil.formatNumber(internalCurrentPower)
                         + " "
                         + PowerUnits.AE.getLocal()
                         + " - "
-                        + MessageFormat.format("{0,number,#.##%} ", percent)
+                        + NumberFormatUtil.formatNumber(percent * 100)
+                        + "% "
                         + EnumChatFormatting.RESET);
     }
 

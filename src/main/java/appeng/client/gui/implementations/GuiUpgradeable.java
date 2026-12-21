@@ -20,6 +20,8 @@ import net.minecraft.item.ItemStack;
 
 import org.lwjgl.input.Mouse;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.ActionItems;
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.RedstoneMode;
@@ -209,7 +211,7 @@ public abstract class GuiUpgradeable extends AEBaseGui {
             }
 
             final String cardName = cardStack.getDisplayName();
-            tooltip.add("- " + cardName + (max > 1 ? " (" + max + ")" : ""));
+            tooltip.add("- " + cardName + (max > 1 ? " (" + NumberFormatUtil.formatNumber(max) + ")" : ""));
         }
 
         if (tooltip.size() <= 1) {

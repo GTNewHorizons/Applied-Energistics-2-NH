@@ -4,7 +4,6 @@ import static appeng.parts.reporting.PartPatternTerminalEx.exPatternOutputPages;
 import static appeng.parts.reporting.PartPatternTerminalEx.exPatternOutputsHeigh;
 import static net.minecraft.util.EnumChatFormatting.GRAY;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -20,11 +19,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
-import appeng.api.config.TerminalFontSize;
 import appeng.api.implementations.ICraftingPatternItem;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.storage.data.IAEStack;
-import appeng.client.render.StackSizeRenderer;
 import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.integration.modules.NEIHelpers.NEICellViewHandler.ViewItemStack;
@@ -303,19 +300,7 @@ public class NEIPatternViewHandler implements IUsageHandler {
     }
 
     private ViewItemStack createViewItemStack(IAEStack<?> aeStack, int x, int y, boolean saveStackSize) {
-
-        if (aeStack.isFluid() || saveStackSize) {
-            final ItemStack stack = aeStack.getItemStackForNEI();
-            return stack != null ? new ViewItemStack(createPositionedStack(stack, x, y), 0) : null;
-        } else {
-            final ItemStack stack = aeStack.getItemStackForNEI(1);
-            return stack != null ? new ViewItemStack(createPositionedStack(stack, x, y), aeStack.getStackSize()) : null;
-        }
-
-    }
-
-    public PositionedStack createPositionedStack(ItemStack stack, int x, int y) {
-        return new PositionedStack(stack.copy(), x, y, false);
+        return NEICellViewHandler.createViewItemStack(aeStack, x, y, saveStackSize);
     }
 
     public void drawInputSlots(Tessellator tess) {
@@ -394,22 +379,12 @@ public class NEIPatternViewHandler implements IUsageHandler {
 
     public void drawStackSize(List<ViewItemStack> stacks) {
         for (ViewItemStack s : stacks) {
-            if (s.stackSize == 0) continue;
-            StackSizeRenderer.drawStackSize(
-                    s.stack.relx,
-                    s.stack.rely,
-                    s.stackSize,
-                    Minecraft.getMinecraft().fontRenderer,
-                    TerminalFontSize.SMALL);
+            s.drawAmount(Minecraft.getMinecraft().fontRenderer);
         }
     }
 
     public void drawStackSizeTooltip(List<ViewItemStack> stacks, ItemStack cur, List<String> tip) {
-        stacks.stream().filter(s -> NEIClientUtils.areStacksSameType(s.stack.item, cur)).findFirst().ifPresent(
-                s -> tip.add(
-                        1,
-                        GRAY + GuiText.Stored.getLocal()
-                                + ": "
-                                + NumberFormat.getNumberInstance().format(s.stackSize)));
+        stacks.stream().filter(s -> NEIClientUtils.areStacksSameType(s.stack.item, cur)).findFirst()
+                .ifPresent(s -> tip.add(1, GRAY + GuiText.Stored.getLocal() + ": " + s.formatAmount()));
     }
 }

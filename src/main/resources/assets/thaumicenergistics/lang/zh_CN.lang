@@ -54,8 +54,8 @@ thaumicenergistics.item.cell.microscope.name=元件显微镜
 #Tooltips
 thaumicenergistics.tooltip.itemstack.details=按住§eshift§f查看详细信息.
 thaumicenergistics.tooltip.essentia.cell.contains=包含
-thaumicenergistics.tooltip.essentia.cell.bytes=%s / %s 字节已使用.
-thaumicenergistics.tooltip.essentia.cell.types=%s / %s 源质类型储存.
+thaumicenergistics.tooltip.essentia.cell.bytes=§f%s§7 / §2%s §7字节已使用.
+thaumicenergistics.tooltip.essentia.cell.types=§f%s§7 / §2%s §7源质类型储存.
 thaumicenergistics.tooltip.button.void=允许清空
 thaumicenergistics.tooltip.button.void.disabled=不清空源质
 thaumicenergistics.tooltip.button.void.allowed=罐子溢满时清空源质
@@ -73,7 +73,7 @@ thaumicenergistics.tooltip.button.reset.aspect.description=重置左侧源质表
 thaumicenergistics.tooltip.advanced.infusion.provider.working.on=工作模式
 thaumicenergistics.tooltip.advanced.infusion.provider.normal=普通供应器
 thaumicenergistics.tooltip.advanced.infusion.provider.advanced=进阶供应器
-thaumicenergistics.tooltip.advanced.infusion.provider.totalbind=已绑定 %d 个矩阵
+thaumicenergistics.tooltip.advanced.infusion.provider.totalbind=已绑定 %s 个矩阵
 
 #GUI
 thaumicenergistics.gui.arcane.assembler.title=奥术装配室
@@ -83,7 +83,7 @@ thaumicenergistics.gui.distillation.encoder.title=蒸馏编码台
 thaumicenergistics.gui.selected.amount=数量
 thaumicenergistics.gui.selected.aspect=要素
 thaumicenergistics.gui.digivis.source.name=数位魔力源
-thaumicenergistics.gui.vibration.chamber.stored=存储：%d %s
+thaumicenergistics.gui.vibration.chamber.stored=存储：%s %s
 thaumicenergistics.gui.vibration.chamber.processing=正在处理：%s
 
 #Research Tab

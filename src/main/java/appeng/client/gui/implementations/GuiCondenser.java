@@ -15,6 +15,8 @@ import net.minecraft.entity.player.InventoryPlayer;
 
 import org.lwjgl.input.Mouse;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.Settings;
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.widgets.GuiImgButton;
@@ -90,7 +92,7 @@ public class GuiCondenser extends AEBaseGui {
                 ColorUtils.guiTextColorGray.getColor());
 
         this.mode.set(this.cvc.getOutput());
-        this.mode.setFillVar(String.valueOf(this.cvc.getOutput().requiredPower));
+        this.mode.setFillVar(NumberFormatUtil.formatNumber(this.cvc.getOutput().requiredPower));
     }
 
     @Override

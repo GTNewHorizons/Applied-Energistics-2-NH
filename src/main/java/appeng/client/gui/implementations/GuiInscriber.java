@@ -12,6 +12,8 @@ package appeng.client.gui.implementations;
 
 import net.minecraft.entity.player.InventoryPlayer;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.widgets.GuiProgressBar;
 import appeng.client.gui.widgets.GuiProgressBar.Direction;
@@ -51,7 +53,8 @@ public class GuiInscriber extends AEBaseGui {
 
     @Override
     public void drawFG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
-        this.pb.setFullMsg(this.cvc.getCurrentProgress() * 100 / this.cvc.getMaxProgress() + "%");
+        this.pb.setFullMsg(
+                NumberFormatUtil.formatNumber(this.cvc.getCurrentProgress() * 100 / this.cvc.getMaxProgress()) + "%");
 
         this.fontRendererObj.drawString(
                 this.getGuiDisplayName(GuiText.Inscriber.getLocal()),

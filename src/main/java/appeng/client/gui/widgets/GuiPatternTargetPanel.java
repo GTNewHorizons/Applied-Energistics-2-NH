@@ -14,6 +14,8 @@ import net.minecraft.item.ItemStack;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.crafting.PatternMatch;
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.ScreenColor;
@@ -346,7 +348,7 @@ public class GuiPatternTargetPanel {
             } else if (entry.cardSource == PatternTargetList.CardSource.NETWORK) {
                 lines.add(GuiText.PatternTargetsCardFromNetwork.getLocal());
             } else {
-                lines.add(GuiText.PatternTargetsFreeSlots.getLocal(entry.freeSlots));
+                lines.add(GuiText.PatternTargetsFreeSlots.getLocal(NumberFormatUtil.formatNumber(entry.freeSlots)));
             }
             if (entry.hasSamePattern) {
                 lines.add(GuiText.PatternTargetsHasSameTooltip.getLocal());
@@ -478,7 +480,10 @@ public class GuiPatternTargetPanel {
         if (this.scrollable) {
             final int first = this.scrollbar.getCurrentScroll() + 1;
             final int last = Math.min(this.entries.size(), first + this.visibleCards - 1);
-            counter = first + "-" + last + "/" + this.entries.size();
+            counter = NumberFormatUtil.formatNumber(first) + "-"
+                    + NumberFormatUtil.formatNumber(last)
+                    + "/"
+                    + NumberFormatUtil.formatNumber(this.entries.size());
         }
         final int counterWidth = this.textWidth(font, counter);
         final int titleWidth = this.x + this.width - PADDING - counterWidth - 4 - titleX;
@@ -593,7 +598,8 @@ public class GuiPatternTargetPanel {
     private static String roomLabel(PatternTargetList.Entry entry) {
         if (entry.hasSamePattern) return GuiText.PatternTargetsHasSame.getLocal();
         if (entry.cardSource != PatternTargetList.CardSource.NONE) return GuiText.PatternTargetsNeedsCard.getLocal();
-        return (entry.totalSlots - entry.freeSlots) + "/" + entry.totalSlots;
+        return NumberFormatUtil.formatNumber(entry.totalSlots - entry.freeSlots) + "/"
+                + NumberFormatUtil.formatNumber(entry.totalSlots);
     }
 
     private String statusPrefix(PatternTargetList.Entry entry) {
@@ -695,7 +701,7 @@ public class GuiPatternTargetPanel {
         if (count > CONFLICT_ROWS) {
             this.drawText(
                     font,
-                    GuiText.PatternTargetsMore.getLocal(count - CONFLICT_ROWS),
+                    GuiText.PatternTargetsMore.getLocal(NumberFormatUtil.formatNumber(count - CONFLICT_ROWS)),
                     cardX,
                     this.conflictCardY(CONFLICT_ROWS) + 1,
                     cardWidth,

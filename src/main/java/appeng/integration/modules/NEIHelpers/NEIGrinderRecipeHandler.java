@@ -22,6 +22,8 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.features.IGrinderEntry;
 import appeng.client.gui.implementations.GuiGrinder;
@@ -150,7 +152,9 @@ public class NEIGrinderRecipeHandler extends TemplateRecipeHandler {
             final int optionalChancePercent = (int) (recipe.getOptionalChance() * 100);
             if (optionalOutput != null) {
                 this.hasOptional = true;
-                this.displayChance = String.format(GuiText.OfSecondOutput.getLocal(), optionalChancePercent);
+                this.displayChance = String.format(
+                        GuiText.OfSecondOutput.getLocal(),
+                        NumberFormatUtil.formatNumber(optionalChancePercent));
                 this.ingredients.add(new PositionedStack(optionalOutput, -30 + 107 + 18, 47));
             }
 
@@ -158,8 +162,10 @@ public class NEIGrinderRecipeHandler extends TemplateRecipeHandler {
             final int secondOptionalChancePercent = (int) (recipe.getSecondOptionalChance() * 100);
             if (secondOptionalOutput != null) {
                 this.hasOptional = true;
-                this.displayChance = String
-                        .format(GuiText.MultipleOutputs.getLocal(), optionalChancePercent, secondOptionalChancePercent);
+                this.displayChance = String.format(
+                        GuiText.MultipleOutputs.getLocal(),
+                        NumberFormatUtil.formatNumber(optionalChancePercent),
+                        NumberFormatUtil.formatNumber(secondOptionalChancePercent));
                 this.ingredients.add(new PositionedStack(secondOptionalOutput, -30 + 107 + 18 + 18, 47));
             }
 

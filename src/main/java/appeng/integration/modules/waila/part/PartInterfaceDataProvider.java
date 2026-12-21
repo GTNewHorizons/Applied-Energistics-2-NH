@@ -9,6 +9,8 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants.NBT;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.LockCraftingMode;
 import appeng.api.parts.IPart;
 import appeng.api.storage.data.IAEStack;
@@ -46,7 +48,11 @@ public final class PartInterfaceDataProvider extends BasePartWailaDataProvider {
                                 IAEStack<?> stack = Platform.readStackNBT(stackTag);
 
                                 if (stack != null) {
-                                    currentToolTip.add("> " + stack.getStackSize() + " " + stack.getDisplayName());
+                                    currentToolTip.add(
+                                            "> " + (stack.isFluid() ? NumberFormatUtil.formatFluid(stack.getStackSize())
+                                                    : NumberFormatUtil.formatNumber(stack.getStackSize()))
+                                                    + " "
+                                                    + stack.getDisplayName());
                                 } else {
                                     currentToolTip.add("ERROR");
                                 }

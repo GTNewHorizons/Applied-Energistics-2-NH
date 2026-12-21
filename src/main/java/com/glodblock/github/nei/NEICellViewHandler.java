@@ -2,7 +2,6 @@ package com.glodblock.github.nei;
 
 import static net.minecraft.util.EnumChatFormatting.GRAY;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -22,13 +21,14 @@ import net.minecraftforge.fluids.FluidStack;
 import org.lwjgl.opengl.GL11;
 
 import com.glodblock.github.common.item.ItemFluidDrop;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
-import appeng.api.config.TerminalFontSize;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.render.StackSizeRenderer;
+import appeng.core.AEConfig;
 import appeng.core.localization.GuiText;
 import appeng.me.storage.FluidCellInventoryHandler;
 import appeng.util.Platform;
@@ -131,10 +131,10 @@ public class NEICellViewHandler implements IUsageHandler {
                 INFO_OFFSET_Y,
                 0);
         fontRenderer.drawString(
-                NumberFormat.getInstance().format(cellHandler.getUsedTypes()) + " "
+                NumberFormatUtil.formatNumber(cellHandler.getUsedTypes()) + " "
                         + GuiText.Of.getLocal()
                         + ' '
-                        + NumberFormat.getInstance().format(cellHandler.getTotalTypes())
+                        + NumberFormatUtil.formatNumber(cellHandler.getTotalTypes())
                         + ' '
                         + GuiText.Types.getLocal(),
                 OFFSET_X,
@@ -204,9 +204,9 @@ public class NEICellViewHandler implements IUsageHandler {
             StackSizeRenderer.drawStackSize(
                     viewStack.stack.relx,
                     viewStack.stack.rely,
-                    viewStack.amount,
+                    NumberFormatUtil.formatFluidSlotAmount(viewStack.amount),
                     fontRenderer,
-                    TerminalFontSize.SMALL);
+                    AEConfig.instance.getTerminalFontSize());
         }
     }
 
@@ -260,9 +260,7 @@ public class NEICellViewHandler implements IUsageHandler {
         this.stacks.stream().filter(viewStack -> viewStack.stack.item.equals(stack)).findFirst().ifPresent(
                 viewItemStack -> currenttip.set(
                         1,
-                        GRAY + GuiText.Stored.getLocal()
-                                + ": "
-                                + NumberFormat.getNumberInstance().format(viewItemStack.amount)));
+                        GRAY + GuiText.Stored.getLocal() + ": " + NumberFormatUtil.formatFluid(viewItemStack.amount)));
         return currenttip;
     }
 

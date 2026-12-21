@@ -17,6 +17,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.parts.IPart;
 import appeng.core.localization.WailaText;
 import appeng.parts.networking.IUsedChannelProvider;
@@ -54,8 +56,12 @@ public final class ChannelWailaDataProvider extends BasePartWailaDataProvider {
             final int usedChannels = accessor.getNBTData().getInteger(ID_USED_CHANNELS);
             final int maxChannels = accessor.getNBTData().getInteger(ID_MAX_CHANNELS);
             final String formattedToolTip;
-            if (maxChannels <= 0) formattedToolTip = String.format(WailaText.ChannelsUnbound.getLocal(), usedChannels);
-            else formattedToolTip = String.format(WailaText.Channels.getLocal(), usedChannels, maxChannels);
+            if (maxChannels <= 0) formattedToolTip = String
+                    .format(WailaText.ChannelsUnbound.getLocal(), NumberFormatUtil.formatNumber(usedChannels));
+            else formattedToolTip = String.format(
+                    WailaText.Channels.getLocal(),
+                    NumberFormatUtil.formatNumber(usedChannels),
+                    NumberFormatUtil.formatNumber(maxChannels));
             currentToolTip.add(formattedToolTip);
         }
         return currentToolTip;

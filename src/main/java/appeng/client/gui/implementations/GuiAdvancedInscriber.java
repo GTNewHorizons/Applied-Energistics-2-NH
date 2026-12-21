@@ -10,6 +10,8 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.widgets.GuiProgressBar;
 import appeng.client.gui.widgets.GuiProgressBar.Direction;
@@ -70,7 +72,8 @@ public class GuiAdvancedInscriber extends AEBaseGui {
     @Override
     public void drawFG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
         final int maxProgress = Math.max(1, this.container.getMaxProgress());
-        this.progressBar.setFullMsg(this.container.getCurrentProgress() * 100 / maxProgress + "%");
+        this.progressBar.setFullMsg(
+                NumberFormatUtil.formatNumber(this.container.getCurrentProgress() * 100 / maxProgress) + "%");
 
         this.fontRendererObj.drawString(
                 this.getGuiDisplayName(GuiText.AdvancedInscriber.getLocal()),

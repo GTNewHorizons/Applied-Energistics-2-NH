@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL12;
 import com.glodblock.github.client.textures.FCPartsTexture;
 import com.glodblock.github.common.item.ItemFluidPacket;
 import com.glodblock.github.util.Util;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.implementations.parts.IPartStorageMonitor;
 import appeng.api.networking.security.BaseActionSource;
@@ -43,9 +44,7 @@ import appeng.hooks.TickHandler;
 import appeng.me.GridAccessException;
 import appeng.parts.reporting.AbstractPartDisplay;
 import appeng.parts.reporting.PartPanel;
-import appeng.util.IWideReadableNumberConverter;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 import appeng.util.item.AEFluidStack;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -53,10 +52,8 @@ import io.netty.buffer.ByteBuf;
 
 public abstract class FCPartMonitor extends AbstractPartDisplay implements IPartStorageMonitor, IStackWatcherHost {
 
-    private static final IWideReadableNumberConverter NUMBER_CONVERTER = ReadableNumberConverter.INSTANCE;
-
     private IAEFluidStack configuredFluid;
-    private String lastHumanReadableText;
+    private long lastSyncedDisplayKey = -1;
     private boolean isLocked;
     private IStackWatcher myWatcher;
 
@@ -302,7 +299,7 @@ public abstract class FCPartMonitor extends AbstractPartDisplay implements IPart
             GL11.glScalef(1.0f / 62.0f, 1.0f / 62.0f, 1.0f / 62.0f);
 
             final long stackSize = ais.getStackSize();
-            final String renderedStackSize = NUMBER_CONVERTER.toWideReadableForm(stackSize);
+            final String renderedStackSize = NumberFormatUtil.formatFluidSlotAmount(stackSize);
 
             final FontRenderer fr = Minecraft.getMinecraft().fontRenderer;
             final int width = fr.getStringWidth(renderedStackSize);
@@ -334,11 +331,11 @@ public abstract class FCPartMonitor extends AbstractPartDisplay implements IPart
                 this.configuredFluid.setStackSize(fullStack.getStackSize());
             }
 
-            final long stackSize = this.configuredFluid.getStackSize();
-            final String humanReadableText = NUMBER_CONVERTER.toWideReadableForm(stackSize);
+            // Only resync when the compact count the clients draw could have changed
+            final long displayKey = compactDisplayKey(this.configuredFluid.getStackSize());
 
-            if (!humanReadableText.equals(this.lastHumanReadableText)) {
-                this.lastHumanReadableText = humanReadableText;
+            if (displayKey != this.lastSyncedDisplayKey) {
+                this.lastSyncedDisplayKey = displayKey;
                 this.getHost().markForUpdate();
             }
         }

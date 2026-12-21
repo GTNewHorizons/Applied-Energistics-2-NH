@@ -11,12 +11,9 @@
 package appeng.client.gui.implementations;
 
 import java.io.IOException;
-import java.text.DecimalFormat;
-import java.text.NumberFormat;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
@@ -32,6 +29,7 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import com.gtnewhorizon.gtnhlib.color.ColorResource;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.config.ActionItems;
@@ -68,6 +66,7 @@ import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketClick;
 import appeng.core.sync.packets.PacketNetworkStatusSelected;
 import appeng.core.sync.packets.PacketValueConfig;
+import appeng.util.AEFormatOptions;
 import appeng.util.Platform;
 
 public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
@@ -84,7 +83,6 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
     private GuiImgButton controllerAnimation;
     private final BlockController controllerPreview;
     private int tooltip = -1;
-    private final DecimalFormat df;
     private final boolean isAdvanced;
     private boolean isConsume;
     private double totalBytes;
@@ -101,7 +99,6 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         super(new ContainerNetworkStatus(inventoryPlayer, te));
         final GuiScrollbar scrollbar = new GuiScrollbar();
 
-        this.df = new DecimalFormat("#.##");
         this.setScrollBar(scrollbar);
         this.repo = new ItemRepo(scrollbar, this);
         this.searchField = new MEGuiTextField(64, 12, ButtonToolTips.SearchStringTooltip.getLocal()) {
@@ -546,7 +543,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         // Item byte status
         totalBytes = Double.longBitsToDouble(ns.getItemBytesTotal());
         usedBytes = Double.longBitsToDouble(ns.getItemBytesUsed());
-        tempStr = totalBytes == 0 ? "" : " (" + df.format(usedBytes * 100d / totalBytes) + "%)";
+        tempStr = totalBytes == 0 ? "" : " (" + NumberFormatUtil.formatNumber(usedBytes * 100d / totalBytes) + "%)";
         this.fontRendererObj.drawString(
                 GuiText.Items.getLocal() + ": "
                         + Platform.formatByteDouble(usedBytes)
@@ -560,7 +557,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         // Fluid byte status
         totalBytes = Double.longBitsToDouble(ns.getFluidBytesTotal());
         usedBytes = Double.longBitsToDouble(ns.getFluidBytesUsed());
-        tempStr = totalBytes == 0 ? "" : " (" + df.format(usedBytes * 100d / totalBytes) + "%)";
+        tempStr = totalBytes == 0 ? "" : " (" + NumberFormatUtil.formatNumber(usedBytes * 100d / totalBytes) + "%)";
         this.fontRendererObj.drawString(
                 GuiText.Fluids.getLocal() + ": "
                         + Platform.formatByteDouble(usedBytes)
@@ -574,7 +571,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         // Essential byte status
         totalBytes = Double.longBitsToDouble(ns.getEssentiaBytesTotal());
         usedBytes = Double.longBitsToDouble(ns.getEssentiaBytesUsed());
-        tempStr = totalBytes == 0 ? "" : " (" + df.format(usedBytes * 100d / totalBytes) + "%)";
+        tempStr = totalBytes == 0 ? "" : " (" + NumberFormatUtil.formatNumber(usedBytes * 100d / totalBytes) + "%)";
         this.fontRendererObj.drawString(
                 GuiText.Essentias.getLocal() + ": "
                         + Platform.formatByteDouble(usedBytes)
@@ -608,10 +605,8 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
                 GL11.glPushMatrix();
                 GL11.glScaled(0.5, 0.5, 0.5);
 
-                String str = Long.toString(refStack.getStackSize());
-                if (refStack.getStackSize() >= 10000) {
-                    str = Long.toString(refStack.getStackSize() / 1000) + 'k';
-                }
+                final String str = NumberFormatUtil
+                        .formatNumberCompact(refStack.getStackSize(), AEFormatOptions.COMPACT);
 
                 final int w = this.fontRendererObj.getStringWidth(str);
                 this.fontRendererObj.drawString(
@@ -629,7 +624,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
 
                     toolTip += ('\n' + GuiText.Installed.getLocal()
                             + ": "
-                            + NumberFormat.getNumberInstance(Locale.US).format(refStack.getStackSize()));
+                            + NumberFormatUtil.formatNumber(refStack.getStackSize()));
                     if (refStack.getCountRequestable() > 0) {
                         toolTip += ('\n' + GuiText.EnergyDrain.getLocal()
                                 + ": "
@@ -688,7 +683,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         this.fontRendererObj
                 .drawString(GuiText.NetworkBytesDetails.getLocal(), 8, 6, ColorUtils.guiTextColorGray.getColor());
         this.fontRendererObj.drawString(
-                GuiText.NetworkItemCellCount.getLocal() + " : " + ns.getItemCellCount(),
+                GuiText.NetworkItemCellCount.getLocal() + " : " + NumberFormatUtil.formatNumber(ns.getItemCellCount()),
                 13,
                 18,
                 ColorUtils.guiTextColorGray.getColor());
@@ -699,7 +694,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         totalBytes = Double.longBitsToDouble(ns.getItemBytesTotal());
         usedBytes = Double.longBitsToDouble(ns.getItemBytesUsed());
         tempDouble = usedBytes * 100d / totalBytes;
-        tempStr = totalBytes == 0 ? " (0%)" : " (" + df.format(tempDouble) + "%)";
+        tempStr = totalBytes == 0 ? " (0%)" : " (" + NumberFormatUtil.formatNumber(tempDouble) + "%)";
         this.fontRendererObj.drawString(
                 GuiText.BytesInfo.getLocal() + ": "
                         + Platform.formatByteDouble(usedBytes)
@@ -713,9 +708,12 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
 
         // Item type status
         tempDouble = ns.getItemTypesUsed() * 100d / ns.getItemTypesTotal();
-        tempStr = ns.getItemTypesTotal() == 0 ? " (0%)" : " (" + df.format(tempDouble) + "%)";
+        tempStr = ns.getItemTypesTotal() == 0 ? " (0%)" : " (" + NumberFormatUtil.formatNumber(tempDouble) + "%)";
         this.fontRendererObj.drawString(
-                GuiText.TypesInfo.getLocal() + ": " + ns.getItemTypesUsed() + " / " + ns.getItemTypesTotal(),
+                GuiText.TypesInfo.getLocal() + ": "
+                        + NumberFormatUtil.formatNumber(ns.getItemTypesUsed())
+                        + " / "
+                        + NumberFormatUtil.formatNumber(ns.getItemTypesTotal()),
                 13,
                 143,
                 getCorrespondingColor(tempDouble).getColor());
@@ -732,7 +730,8 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         this.fontRendererObj
                 .drawString(GuiText.NetworkBytesDetails.getLocal(), 8, 6, ColorUtils.guiTextColorGray.getColor());
         this.fontRendererObj.drawString(
-                GuiText.NetworkFluidCellCount.getLocal() + " : " + ns.getFluidCellCount(),
+                GuiText.NetworkFluidCellCount.getLocal() + " : "
+                        + NumberFormatUtil.formatNumber(ns.getFluidCellCount()),
                 13,
                 18,
                 ColorUtils.guiTextColorGray.getColor());
@@ -743,7 +742,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         totalBytes = Double.longBitsToDouble(ns.getFluidBytesTotal());
         usedBytes = Double.longBitsToDouble(ns.getFluidBytesUsed());
         tempDouble = usedBytes * 100d / totalBytes;
-        tempStr = totalBytes == 0 ? " (0%)" : " (" + df.format(tempDouble) + "%)";
+        tempStr = totalBytes == 0 ? " (0%)" : " (" + NumberFormatUtil.formatNumber(tempDouble) + "%)";
         this.fontRendererObj.drawString(
                 GuiText.BytesInfo.getLocal() + ": "
                         + Platform.formatByteDouble(usedBytes)
@@ -757,9 +756,12 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
 
         // Fluid type status
         tempDouble = ns.getFluidTypesUsed() * 100d / ns.getFluidTypesTotal();
-        tempStr = ns.getFluidTypesTotal() == 0 ? " (0%)" : " (" + df.format(tempDouble) + "%)";
+        tempStr = ns.getFluidTypesTotal() == 0 ? " (0%)" : " (" + NumberFormatUtil.formatNumber(tempDouble) + "%)";
         this.fontRendererObj.drawString(
-                GuiText.TypesInfo.getLocal() + ": " + ns.getFluidTypesUsed() + " / " + ns.getFluidTypesTotal(),
+                GuiText.TypesInfo.getLocal() + ": "
+                        + NumberFormatUtil.formatNumber(ns.getFluidTypesUsed())
+                        + " / "
+                        + NumberFormatUtil.formatNumber(ns.getFluidTypesTotal()),
                 13,
                 143,
                 getCorrespondingColor(tempDouble).getColor());
@@ -776,7 +778,8 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         this.fontRendererObj
                 .drawString(GuiText.NetworkBytesDetails.getLocal(), 8, 6, ColorUtils.guiTextColorGray.getColor());
         this.fontRendererObj.drawString(
-                GuiText.NetworkEssentiaCellCount.getLocal() + " : " + ns.getEssentiaCellCount(),
+                GuiText.NetworkEssentiaCellCount.getLocal() + " : "
+                        + NumberFormatUtil.formatNumber(ns.getEssentiaCellCount()),
                 13,
                 18,
                 ColorUtils.guiTextColorGray.getColor());
@@ -791,7 +794,7 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         totalBytes = Double.longBitsToDouble(ns.getEssentiaBytesTotal());
         usedBytes = Double.longBitsToDouble(ns.getEssentiaBytesUsed());
         tempDouble = usedBytes * 100d / totalBytes;
-        tempStr = totalBytes == 0 ? " (0%)" : " (" + df.format(tempDouble) + "%)";
+        tempStr = totalBytes == 0 ? " (0%)" : " (" + NumberFormatUtil.formatNumber(tempDouble) + "%)";
         this.fontRendererObj.drawString(
                 GuiText.BytesInfo.getLocal() + ": "
                         + Platform.formatByteDouble(usedBytes)
@@ -805,9 +808,12 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
 
         // Essentia type status
         tempDouble = ns.getEssentiaTypesUsed() * 100d / ns.getEssentiaTypesTotal();
-        tempStr = ns.getEssentiaTypesTotal() == 0 ? " (0%)" : " (" + df.format(tempDouble) + "%)";
+        tempStr = ns.getEssentiaTypesTotal() == 0 ? " (0%)" : " (" + NumberFormatUtil.formatNumber(tempDouble) + "%)";
         this.fontRendererObj.drawString(
-                GuiText.TypesInfo.getLocal() + ": " + ns.getEssentiaTypesUsed() + " / " + ns.getEssentiaTypesTotal(),
+                GuiText.TypesInfo.getLocal() + ": "
+                        + NumberFormatUtil.formatNumber(ns.getEssentiaTypesUsed())
+                        + " / "
+                        + NumberFormatUtil.formatNumber(ns.getEssentiaTypesTotal()),
                 13,
                 143,
                 getCorrespondingColor(tempDouble).getColor());
@@ -825,22 +831,22 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         int numStartAt = this.fontRendererObj.getStringWidth(GuiText.NetworkCellStatus.getLocal() + ":") + 20;
 
         this.fontRendererObj.drawString(
-                String.valueOf(greenCellNum),
+                NumberFormatUtil.formatNumber(greenCellNum),
                 numStartAt + this.counterNumberGap * 0,
                 29,
                 ColorUtils.cellStatusGreen.getColor());
         this.fontRendererObj.drawString(
-                String.valueOf(blueCellNum),
+                NumberFormatUtil.formatNumber(blueCellNum),
                 numStartAt + this.counterNumberGap * 1,
                 29,
                 ColorUtils.cellStatusBlue.getColor());
         this.fontRendererObj.drawString(
-                String.valueOf(orangeCellNum),
+                NumberFormatUtil.formatNumber(orangeCellNum),
                 numStartAt + this.counterNumberGap * 2,
                 29,
                 ColorUtils.cellStatusOrange.getColor());
         this.fontRendererObj.drawString(
-                String.valueOf(redCellNum),
+                NumberFormatUtil.formatNumber(redCellNum),
                 numStartAt + this.counterNumberGap * 3,
                 29,
                 ColorUtils.cellStatusRed.getColor());

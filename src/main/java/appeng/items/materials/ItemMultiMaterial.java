@@ -39,6 +39,7 @@ import net.minecraftforge.oredict.OreDictionary;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableSet;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.Upgrades;
 import appeng.api.implementations.IUpgradeableHost;
@@ -99,12 +100,14 @@ public final class ItemMultiMaterial extends AEBaseItem implements IStorageCompo
                 if (j.getKey().getItem() instanceof IItemGroup ig) {
                     final String str = ig.getUnlocalizedGroupName(u.getSupported().keySet(), j.getKey());
                     if (str != null) {
-                        name = Platform.gui_localize(str) + (limit > 1 ? " (" + limit + ')' : "");
+                        name = Platform.gui_localize(str)
+                                + (limit > 1 ? " (" + NumberFormatUtil.formatNumber(limit) + ')' : "");
                     }
                 }
 
                 if (name == null) {
-                    name = j.getKey().getDisplayName() + (limit > 1 ? " (" + limit + ')' : "");
+                    name = j.getKey().getDisplayName()
+                            + (limit > 1 ? " (" + NumberFormatUtil.formatNumber(limit) + ')' : "");
                 }
 
                 if (!textList.contains(name)) {

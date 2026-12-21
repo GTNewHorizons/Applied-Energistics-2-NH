@@ -20,12 +20,15 @@ import net.minecraft.util.StatCollector;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.util.AEColor;
 import appeng.core.localization.ColorUtils;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketColorSelect;
 import appeng.items.tools.powered.ToolColorApplicator;
+import appeng.util.AEFormatOptions;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -299,7 +302,7 @@ public class GuiColorSelect extends GuiScreen {
 
             GL11.glPushMatrix();
 
-            final var stackSizeStr = String.valueOf(this.stackCount);
+            final var stackSizeStr = NumberFormatUtil.formatNumberCompact(this.stackCount, AEFormatOptions.COMPACT);
             final float scale = 0.5f;
 
             GL11.glScalef(scale, scale, 1.0f);

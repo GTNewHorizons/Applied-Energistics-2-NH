@@ -9,6 +9,8 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
 import appeng.api.implementations.items.IStorageCell;
@@ -48,9 +50,9 @@ public abstract class AEBaseInfiniteCell extends AEBaseItem implements IStorageC
                 }
                 lines.add(
                         GuiText.Filter.getLocal() + " ("
-                                + usedFilters
+                                + NumberFormatUtil.formatNumber(usedFilters)
                                 + "/"
-                                + cellInventory.getConfigAEInventory().getSizeInventory()
+                                + NumberFormatUtil.formatNumber(cellInventory.getConfigAEInventory().getSizeInventory())
                                 + ")"
                                 + ": ");
 

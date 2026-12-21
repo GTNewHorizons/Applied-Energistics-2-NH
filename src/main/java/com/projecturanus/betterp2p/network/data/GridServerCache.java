@@ -16,6 +16,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.jspecify.annotations.Nullable;
 
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
 import com.projecturanus.betterp2p.BetterP2P;
 import com.projecturanus.betterp2p.util.p2p.TunnelInfo;
 
@@ -299,7 +300,7 @@ public class GridServerCache {
         player.addChatMessage(
                 new ChatComponentTranslation(
                         "gui.advanced_memory_card.error.missing_items",
-                        amount,
+                        new ChatComponentNumber(amount),
                         type.stack.getDisplayName()));
     }
 

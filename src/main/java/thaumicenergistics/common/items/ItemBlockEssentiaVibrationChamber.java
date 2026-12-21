@@ -11,6 +11,8 @@ import net.minecraft.util.EnumChatFormatting;
 
 import org.lwjgl.input.Keyboard;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import it.unimi.dsi.fastutil.objects.ObjectLongImmutablePair;
 import it.unimi.dsi.fastutil.objects.ObjectLongPair;
 import thaumcraft.api.aspects.Aspect;
@@ -106,7 +108,9 @@ public class ItemBlockEssentiaVibrationChamber extends ItemBlock implements IRes
 
             // Add stored info
             if (storedEssentia != null) {
-                displayList.add(String.format("%s x %d", storedEssentia.left().getName(), storedEssentia.rightLong()));
+                displayList.add(
+                        storedEssentia.left().getName() + " x "
+                                + NumberFormatUtil.formatNumber(storedEssentia.rightLong()));
             }
         } else {
             // Let the user know they can hold shift

@@ -102,13 +102,7 @@ public class ItemMagnet extends Item {
     @SideOnly(Side.CLIENT)
     public void addInformation(ItemStack is, EntityPlayer player, List list, boolean par4) {
         list.add(EnumChatFormatting.AQUA + "==============================");
-        String shift = LocaleHandler.PressShift.getLocal().replace(
-                "Shift",
-                EnumChatFormatting.YELLOW + ""
-                        + EnumChatFormatting.BOLD
-                        + EnumChatFormatting.ITALIC
-                        + "Shift"
-                        + EnumChatFormatting.GRAY);
+        String shift = LocaleHandler.PressShift.getLocal();
         if (isShiftKeyDown()) {
             ItemStack itemStack = getItemStack();
 
@@ -123,28 +117,11 @@ public class ItemMagnet extends Item {
             if (isActivated(itemStack)) {
                 if (KeybindHandler.openMagnetFilter.getKeyCode() != Keyboard.KEY_NONE) {
                     final String boundKey = KeyBindingHelper.getDisplayName(KeybindHandler.openMagnetFilter);
-                    list.add(
-                            EnumChatFormatting.ITALIC + LocaleHandler.OrPress.getLocal()
-                                    + " "
-                                    + EnumChatFormatting.YELLOW
-                                    + EnumChatFormatting.BOLD
-                                    + "["
-                                    + boundKey
-                                    + "]");
+                    list.add(LocaleHandler.OrPressKey.getLocal(boundKey));
                 }
                 if (KeybindHandler.changeMagnetMode.getKeyCode() != Keyboard.KEY_NONE) {
                     final String boundKey2 = KeyBindingHelper.getDisplayName(KeybindHandler.changeMagnetMode);
-                    list.add(
-                            EnumChatFormatting.ITALIC + LocaleHandler.Press.getLocal()
-                                    + " "
-                                    + EnumChatFormatting.YELLOW
-                                    + EnumChatFormatting.BOLD
-                                    + "["
-                                    + boundKey2
-                                    + "] "
-                                    + EnumChatFormatting.GRAY
-                                    + EnumChatFormatting.ITALIC
-                                    + LocaleHandler.ToSwitchMode.getLocal());
+                    list.add(LocaleHandler.PressKeyToSwitchMode.getLocal(boundKey2));
                 }
             }
 

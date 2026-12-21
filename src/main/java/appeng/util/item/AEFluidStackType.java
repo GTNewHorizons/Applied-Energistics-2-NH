@@ -17,6 +17,8 @@ import org.jetbrains.annotations.Range;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStackType;
@@ -48,7 +50,7 @@ public class AEFluidStackType implements IAEStackType<IAEFluidStack> {
 
     @Override
     public String getDisplayUnit() {
-        return "mB";
+        return NumberFormatUtil.getFluidUnit();
     }
 
     @Override

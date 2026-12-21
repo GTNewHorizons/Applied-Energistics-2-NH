@@ -30,8 +30,8 @@ thaumicenergistics.item.material.coalescence.core.name=응결 코어
 thaumicenergistics.item.material.iron.gear.name=철 톱니바퀴
 
 #Tooltips
-thaumicenergistics.tooltip.essentia.cell.bytes=%s 바이트가 %s 중에서 사용됨
-thaumicenergistics.tooltip.essentia.cell.types=%s 개의 에센스 저장소가 %s 개중에서 사용됨
+thaumicenergistics.tooltip.essentia.cell.bytes=§f%s§7 바이트가 §2%s§7 중에서 사용됨
+thaumicenergistics.tooltip.essentia.cell.types=§f%s§7 개의 에센스 저장소가 §2%s§7 개중에서 사용됨
 thaumicenergistics.tooltip.button.void=Allow Void?
 thaumicenergistics.tooltip.button.void.disabled=Do not void essentia
 thaumicenergistics.tooltip.button.void.allowed=Void essentia if jar is full

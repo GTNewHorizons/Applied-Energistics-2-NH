@@ -116,6 +116,7 @@ public class GuiAdvancedLevelEmitter extends AEBaseGui {
                                 StackSizeRenderer.drawStackSize(
                                         this.getX(),
                                         this.getY(),
+                                        this.getAEStack(),
                                         GuiAdvancedLevelEmitter.this.container.getStoredAmount(s),
                                         mc.fontRenderer,
                                         AEConfig.instance.getTerminalFontSize());

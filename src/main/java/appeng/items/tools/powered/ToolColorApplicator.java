@@ -41,6 +41,7 @@ import net.minecraftforge.oredict.OreDictionary;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
@@ -570,19 +571,13 @@ public class ToolColorApplicator extends AEBasePoweredItem
             final ICellInventory cd = ((ICellInventoryHandler) cdi).getCellInv();
             if (cd != null) {
                 lines.add(
-                        cd.getUsedBytes() + " "
-                                + GuiText.Of.getLocal()
-                                + ' '
-                                + cd.getTotalBytes()
-                                + ' '
-                                + GuiText.BytesUsed.getLocal());
+                        GuiText.CellBytesUsed.getLocal(
+                                NumberFormatUtil.formatNumber(cd.getUsedBytes()),
+                                NumberFormatUtil.formatNumber(cd.getTotalBytes())));
                 lines.add(
-                        cd.getStoredItemTypes() + " "
-                                + GuiText.Of.getLocal()
-                                + ' '
-                                + cd.getTotalItemTypes()
-                                + ' '
-                                + GuiText.Types.getLocal());
+                        GuiText.CellTypesUsed.getLocal(
+                                NumberFormatUtil.formatNumber(cd.getStoredItemTypes()),
+                                NumberFormatUtil.formatNumber(cd.getTotalItemTypes())));
             }
         }
     }

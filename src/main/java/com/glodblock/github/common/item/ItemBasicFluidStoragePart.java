@@ -7,13 +7,11 @@ import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 
 import com.glodblock.github.FluidCraft;
 import com.glodblock.github.common.Config;
-import com.glodblock.github.common.storage.CellType;
 import com.glodblock.github.common.tabs.FluidCraftingTabs;
 import com.glodblock.github.util.NameConst;
 
@@ -44,10 +42,7 @@ public class ItemBasicFluidStoragePart extends FCBaseItem {
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
         int meta = stack.getItemDamage();
-        return StatCollector.translateToLocalFormatted(
-                "item.fluid_part." + meta + ".name",
-                CellType.getTypeColor(meta),
-                EnumChatFormatting.RESET);
+        return StatCollector.translateToLocal("item.fluid_part." + meta + ".name");
     }
 
     @Override

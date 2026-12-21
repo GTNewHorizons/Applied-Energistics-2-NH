@@ -7,6 +7,8 @@ import net.minecraft.world.World;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import thaumcraft.api.aspects.Aspect;
@@ -181,7 +183,7 @@ public class GuiEssentiaVibrationChamber extends ThEBaseGui {
             // Anything stored?
             if ((storedAmount > 0) && (storedAspect != null)) {
                 // Add stored info
-                this.tooltip.add(String.format("%s x %d", storedAspect.getName(), storedAmount));
+                this.tooltip.add(storedAspect.getName() + " x " + NumberFormatUtil.formatNumber(storedAmount));
             } else {
                 // Empty
                 this.tooltip.add("Empty");
@@ -209,7 +211,8 @@ public class GuiEssentiaVibrationChamber extends ThEBaseGui {
                         this.tooltip.add(String.format("Processing: %s", processingAspect.getName()));
 
                         // Add the time
-                        this.tooltip.add(String.format("Time Remaining: %.0fs", secondsRemaining));
+                        this.tooltip.add(
+                                "Time Remaining: " + NumberFormatUtil.formatNumber(Math.round(secondsRemaining)) + "s");
                     }
                 }
         // Is the mouse over the power bar?
@@ -223,7 +226,8 @@ public class GuiEssentiaVibrationChamber extends ThEBaseGui {
                 this.guiLeft,
                 this.guiTop)) {
                     // Add the power per tick
-                    this.tooltip.add(String.format("%.0f AE/t", this.container.getPowerPerTick()));
+                    this.tooltip
+                            .add(NumberFormatUtil.formatNumber(Math.round(this.container.getPowerPerTick())) + " AE/t");
                 }
     }
 

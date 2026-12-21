@@ -9,7 +9,7 @@ item.magnetCard.name=Magnet Card
 itemGroup.ae2wct=§9AE2 Wireless Crafting Terminal
 
 //Tooltips
-gui.tooltips.ae2wct.PressShift=Hold Shift for Info
+gui.tooltips.ae2wct.PressShift=Hold §e§l§oShift§7 for Info
 gui.tooltips.ae2wct.OnlyWorks=Only works when in Wireless Crafting Terminal slot!
 gui.tooltips.ae2wct.TitleDesc=Description
 gui.tooltips.ae2wct.InfinityBoosterDesc=Allows a linked AE2 Wireless Crafting Terminal to be used at any distance and across dimensions.
@@ -37,9 +37,8 @@ gui.tooltips.ae2wct.NBTData=NBT Data
 gui.tooltips.ae2wct.MetaData=Meta Data
 gui.tooltips.ae2wct.OreDict=Ore Dictionary
 gui.tooltips.ae2wct.FilteredItems=Filtered Items
-gui.tooltips.ae2wct.OrPress=or press
-gui.tooltips.ae2wct.Press=Press
-gui.tooltips.ae2wct.ToSwitchMode=to switch magnet mode
+gui.tooltips.ae2wct.OrPressKey=§oor press §e§l[%s]
+gui.tooltips.ae2wct.PressKeyToSwitchMode=§oPress §e§l[%s] §7§oto switch magnet mode
 
 //Labels
 gui.labels.ae2wct.WirelessTermLabel=Wireless Term

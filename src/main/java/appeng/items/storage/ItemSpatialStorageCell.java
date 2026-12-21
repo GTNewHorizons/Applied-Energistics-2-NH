@@ -21,6 +21,7 @@ import net.minecraftforge.common.DimensionManager;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.implementations.TransitionResult;
 import appeng.api.implementations.items.ISpatialStorageCell;
@@ -49,7 +50,13 @@ public class ItemSpatialStorageCell extends AEBaseItem implements ISpatialStorag
             final boolean displayMoreInfo) {
         final WorldCoord wc = this.getStoredSize(stack);
         if (wc.x > 0) {
-            lines.add(GuiText.StoredSize.getLocal() + ": " + wc.x + " x " + wc.y + " x " + wc.z);
+            lines.add(
+                    GuiText.StoredSize.getLocal() + ": "
+                            + NumberFormatUtil.formatNumber(wc.x)
+                            + " x "
+                            + NumberFormatUtil.formatNumber(wc.y)
+                            + " x "
+                            + NumberFormatUtil.formatNumber(wc.z));
         }
     }
 

@@ -14,6 +14,7 @@ import com.glodblock.github.FluidCraft;
 import com.glodblock.github.common.parts.PartFluidStorageBus;
 import com.glodblock.github.common.tabs.FluidCraftingTabs;
 import com.glodblock.github.util.NameConst;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.parts.IPartItem;
@@ -64,8 +65,9 @@ public class ItemPartFluidStorageBus extends FCBaseItem implements IPartItem {
         super.addInformation(stack, player, lines, advanced);
         if (stack.hasTagCompound() && stack.getTagCompound().hasKey("priority")) {
             int priority = stack.getTagCompound().getInteger("priority");
-            String priorityText = StatCollector
-                    .translateToLocalFormatted("gui.tooltips.appliedenergistics2.PreconfiguredPriority", priority);
+            String priorityText = StatCollector.translateToLocalFormatted(
+                    "gui.tooltips.appliedenergistics2.PreconfiguredPriority",
+                    NumberFormatUtil.formatNumber(priority));
             lines.add(EnumChatFormatting.GRAY + priorityText);
         }
     }

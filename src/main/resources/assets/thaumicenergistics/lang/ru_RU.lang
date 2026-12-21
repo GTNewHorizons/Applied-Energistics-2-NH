@@ -59,8 +59,8 @@ thaumicenergistics.item.cell.microscope.name=Микроскоп для ячее�
 #Tooltips
 thaumicenergistics.tooltip.itemstack.details=Зажмите §eCTRL§f для подробностей
 thaumicenergistics.tooltip.essentia.cell.contains=Содержит
-thaumicenergistics.tooltip.essentia.cell.bytes=%s из %s байт использовано.
-thaumicenergistics.tooltip.essentia.cell.types=%s из %s типов эссенции накоплено.
+thaumicenergistics.tooltip.essentia.cell.bytes=§f%s§7 из §2%s §7байт использовано.
+thaumicenergistics.tooltip.essentia.cell.types=§f%s§7 из §2%s §7типов эссенции накоплено.
 thaumicenergistics.tooltip.button.void=Разрешить уничтожение?
 thaumicenergistics.tooltip.button.void.disabled=Не уничтожать эссенцию
 thaumicenergistics.tooltip.button.void.allowed=Уничтожать эссенцию, если банка заполнена
@@ -78,7 +78,7 @@ thaumicenergistics.tooltip.button.reset.aspect.description=Сбросить ле
 thaumicenergistics.tooltip.advanced.infusion.provider.working.on=Рабочий режим
 thaumicenergistics.tooltip.advanced.infusion.provider.normal=Нормальный поставщик
 thaumicenergistics.tooltip.advanced.infusion.provider.advanced=Улучшенный поставщик
-thaumicenergistics.tooltip.advanced.infusion.provider.totalbind=Всего привязано к %d матрицам
+thaumicenergistics.tooltip.advanced.infusion.provider.totalbind=Всего привязано к %s матрицам
 
 #GUI
 thaumicenergistics.gui.arcane.assembler.title=Магический сборщик
@@ -88,11 +88,11 @@ thaumicenergistics.gui.distillation.encoder.title=Дистилляционный
 thaumicenergistics.gui.selected.amount=Количество
 thaumicenergistics.gui.selected.aspect=Аспект
 thaumicenergistics.gui.digivis.source.name=Источник ЦифроВис
-thaumicenergistics.gui.vibration.chamber.stored=Хранится: %d %s
+thaumicenergistics.gui.vibration.chamber.stored=Хранится: %s %s
 thaumicenergistics.gui.vibration.chamber.processing=Прогресс: %s
 
 #Waila
-thaumicenergistics.waila.vis.linked.devices=Привязано устройств: %d
+thaumicenergistics.waila.vis.linked.devices=Привязано устройств: %s
 thaumicenergistics.waila.vis.source=Источник вис: %d, %d, %d
 thaumicenergistics.waila.vis.source.dimension=Источник вис: %d, %d, %d (%s)
 thaumicenergistics.waila.vis.source.none=Источник вис: нет

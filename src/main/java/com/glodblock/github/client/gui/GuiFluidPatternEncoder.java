@@ -24,6 +24,7 @@ import com.glodblock.github.inventory.slot.ISlotFluid;
 import com.glodblock.github.inventory.slot.SlotSingleItem;
 import com.glodblock.github.util.FCGuiColors;
 import com.glodblock.github.util.NameConst;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.storage.data.IAEItemStack;
 import appeng.client.gui.AEBaseGui;
@@ -122,7 +123,7 @@ public class GuiFluidPatternEncoder extends AEBaseGui {
             if (fluid != null) {
                 list = Arrays.asList(
                         fluid.getLocalizedName(),
-                        String.format(EnumChatFormatting.GRAY + "%,d mB", fluid.amount));
+                        EnumChatFormatting.GRAY + NumberFormatUtil.formatFluid(fluid.amount));
             } else {
                 list = stack.getTooltip(this.mc.thePlayer, this.mc.gameSettings.advancedItemTooltips);
             }

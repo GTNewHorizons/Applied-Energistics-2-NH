@@ -60,8 +60,8 @@ thaumicenergistics.item.cell.microscope.name=Cell Microscope
 thaumicenergistics.tooltip.itemstack.details=Hold §eCTRL§f for details.
 thaumicenergistics.tooltip.essentia.cell.contains=Contains
 thaumicenergistics.tooltip.essentia.cell.creative=Supplies all essentia types infinitely.
-thaumicenergistics.tooltip.essentia.cell.bytes=Bytes Used.
-thaumicenergistics.tooltip.essentia.cell.types=essentia types stored.
+thaumicenergistics.tooltip.essentia.cell.bytes=§f%s§7 of §2%s §7Bytes Used.
+thaumicenergistics.tooltip.essentia.cell.types=§f%s§7 of §2%s §7essentia types stored.
 thaumicenergistics.tooltip.button.void=Allow Void?
 thaumicenergistics.tooltip.button.void.disabled=Do not void essentia
 thaumicenergistics.tooltip.button.void.allowed=Void essentia if jar is full
@@ -79,7 +79,7 @@ thaumicenergistics.tooltip.button.reset.aspect.description=Reset the left-hand a
 thaumicenergistics.tooltip.advanced.infusion.provider.working.on=Working Mode
 thaumicenergistics.tooltip.advanced.infusion.provider.normal=Normal Provider
 thaumicenergistics.tooltip.advanced.infusion.provider.advanced=Advanced Provider
-thaumicenergistics.tooltip.advanced.infusion.provider.totalbind=Total bound to %d matrices
+thaumicenergistics.tooltip.advanced.infusion.provider.totalbind=Total bound to %s matrices
 
 #GUI
 thaumicenergistics.gui.arcane.assembler.title=Arcane Assembler
@@ -89,13 +89,13 @@ thaumicenergistics.gui.distillation.encoder.title=Distillation Pattern Encoder
 thaumicenergistics.gui.selected.amount=Amount
 thaumicenergistics.gui.selected.aspect=Aspect
 thaumicenergistics.gui.digivis.source.name=DigiVis Source
-thaumicenergistics.gui.vibration.chamber.stored=Stored: %d %s
+thaumicenergistics.gui.vibration.chamber.stored=Stored: %s %s
 thaumicenergistics.gui.vibration.chamber.processing=Processing: %s
 
 thaumicenergistics.gui.essentia=Essentia
 
 #Waila
-thaumicenergistics.waila.vis.linked.devices=Linked devices: %d
+thaumicenergistics.waila.vis.linked.devices=Linked devices: %s
 thaumicenergistics.waila.vis.source=Vis source: %d, %d, %d
 thaumicenergistics.waila.vis.source.dimension=Vis source: %d, %d, %d (%s)
 thaumicenergistics.waila.vis.source.none=Vis source: none

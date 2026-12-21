@@ -38,6 +38,18 @@ public abstract class AbstractPartDisplay extends AbstractPartReporting {
         super(is, true);
     }
 
+    /**
+     * Drops the digits a compact count can't show, so the server can tell when the count on the clients could change
+     * without formatting anything: exact below 10,000, then the leading 4 digits, down to a tenth of a Q.
+     */
+    protected static long compactDisplayKey(final long n) {
+        long scale = 1;
+        while (Math.abs(n / scale) >= 10_000 && scale < 100_000_000_000_000L) {
+            scale *= 10;
+        }
+        return n / scale * scale;
+    }
+
     @Override
     @SideOnly(Side.CLIENT)
     public void renderInventory(final IPartRenderHelper rh, final RenderBlocks renderer) {

@@ -38,7 +38,8 @@ public class FCTooltipHandlerWaila extends TooltipHandlerWaila {
                                 + EnumChatFormatting.RESET);
             }
             String modName = Util.getFluidModName(fs.getFluid());
-            if (modName != null && !modName.equals("")) currenttip.set(currenttip.size() - 1, "§9§o" + modName);
+            if (modName != null && !modName.equals("")) currenttip
+                    .set(currenttip.size() - 1, "" + EnumChatFormatting.BLUE + EnumChatFormatting.ITALIC + modName);
 
             if (ModAndClassUtil.GT5NH || ModAndClassUtil.GT5) {
                 ItemStack potion = Util.FluidUtil.getPotion(fs);

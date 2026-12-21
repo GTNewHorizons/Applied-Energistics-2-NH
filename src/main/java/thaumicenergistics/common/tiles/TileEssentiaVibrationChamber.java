@@ -9,6 +9,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntityFurnace;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
@@ -448,7 +450,7 @@ public class TileEssentiaVibrationChamber extends TileEVCBase implements IGridTi
             tooltip.add(
                     String.format(
                             ThEStrings.GUi_VibrationChamber_Stored.getLocalized(),
-                            this.storedEssentia.rightInt(),
+                            NumberFormatUtil.formatNumber(this.storedEssentia.rightInt()),
                             this.storedEssentia.left().getName()));
         }
 

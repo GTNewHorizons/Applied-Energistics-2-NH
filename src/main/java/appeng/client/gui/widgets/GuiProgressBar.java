@@ -14,6 +14,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.util.ResourceLocation;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.container.interfaces.IProgressProvider;
 import appeng.core.localization.GuiText;
 
@@ -89,11 +91,11 @@ public class GuiProgressBar extends GuiButton implements ITooltip {
         }
 
         return (this.titleName != null ? this.titleName : "") + '\n'
-                + this.source.getCurrentProgress()
+                + NumberFormatUtil.formatNumber(this.source.getCurrentProgress())
                 + ' '
                 + GuiText.Of.getLocal()
                 + ' '
-                + this.source.getMaxProgress();
+                + NumberFormatUtil.formatNumber(this.source.getMaxProgress());
     }
 
     @Override

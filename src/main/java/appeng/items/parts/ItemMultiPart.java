@@ -36,6 +36,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import com.google.common.base.Preconditions;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.implementations.items.IItemGroup;
 import appeng.api.parts.IPart;
@@ -253,8 +254,9 @@ public final class ItemMultiPart extends AEBaseItem implements IPartItem, IItemG
 
             if (nbt.hasKey("priority")) {
                 int priority = nbt.getInteger("priority");
-                String priorityText = StatCollector
-                        .translateToLocalFormatted("gui.tooltips.appliedenergistics2.PreconfiguredPriority", priority);
+                String priorityText = StatCollector.translateToLocalFormatted(
+                        "gui.tooltips.appliedenergistics2.PreconfiguredPriority",
+                        NumberFormatUtil.formatNumber(priority));
                 lines.add(EnumChatFormatting.GRAY + priorityText);
             }
         }

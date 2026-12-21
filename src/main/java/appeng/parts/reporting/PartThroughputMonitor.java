@@ -11,6 +11,8 @@ import net.minecraft.util.Vec3;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
@@ -20,9 +22,8 @@ import appeng.client.texture.CableBusTextures;
 import appeng.core.settings.TickRates;
 import appeng.helpers.Reflected;
 import appeng.me.GridAccessException;
-import appeng.util.IWideReadableNumberConverter;
+import appeng.util.AEFormatOptions;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 import io.netty.buffer.ByteBuf;
 
 /**
@@ -62,8 +63,6 @@ public class PartThroughputMonitor extends AbstractPartMonitor implements IGridT
             }
         }
     }
-
-    private static final IWideReadableNumberConverter NUMBER_CONVERTER = ReadableNumberConverter.INSTANCE;
 
     private static final CableBusTextures FRONT_BRIGHT_ICON = CableBusTextures.PartThroughputMonitor_Bright;
     private static final CableBusTextures FRONT_DARK_ICON = CableBusTextures.PartThroughputMonitor_Dark;
@@ -168,10 +167,10 @@ public class PartThroughputMonitor extends AbstractPartMonitor implements IGridT
         GL11.glScalef(1.0f / 120.0f, 1.0f / 120.0f, 1.0f / 120.0f);
 
         final long stackSize = ais.getStackSize();
-        final String renderedStackSize = NUMBER_CONVERTER.toWideReadableForm(stackSize);
+        final String renderedStackSize = NumberFormatUtil.formatNumberCompact(stackSize, AEFormatOptions.COMPACT);
 
         final String renderedStackSizeChange = (this.itemNumsChange > 0 ? "+" : "")
-                + (Platform.formatNumberDoubleRestrictedByWidth(this.itemNumsChange, 5))
+                + NumberFormatUtil.formatNumberCompact(this.itemNumsChange, AEFormatOptions.COMPACT_TWO_DECIMALS)
                 + (this.timeMode.label);
 
         final FontRenderer fr = Minecraft.getMinecraft().fontRenderer;

@@ -1,7 +1,6 @@
 package appeng.client.gui.implementations;
 
 import java.io.IOException;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -14,6 +13,8 @@ import net.minecraft.item.ItemStack;
 import org.apache.commons.lang3.time.DurationFormatUtils;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
+
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.config.ActionItems;
 import appeng.api.config.DiagnosticSortButton;
@@ -36,6 +37,7 @@ import appeng.core.sync.packets.PacketConfigButton;
 import appeng.core.sync.packets.PacketCraftingDiagnosticReset;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.me.diagnostics.DiagnosticRowView;
+import appeng.util.AEFormatOptions;
 import appeng.util.Platform;
 
 public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
@@ -55,7 +57,6 @@ public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
 
     private final ContainerCraftingDiagnosticTerminal container;
     private final List<Row> rows = new ArrayList<>();
-    private final DecimalFormat avgFormat = new DecimalFormat("#.##");
     private MEGuiTextField searchField;
     private GuiImgButton terminalStyleBox;
     private GuiImgButton sortModeBox;
@@ -356,7 +357,7 @@ public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
                     LAYOUT.timeValueRightX,
                     rowTop + LAYOUT.rowTextOffsetY);
             this.drawRightAligned(
-                    row.getCompactFormattedItemsPerSecond(this.avgFormat),
+                    row.getCompactFormattedItemsPerSecond(),
                     LAYOUT.avgValueRightX,
                     rowTop + LAYOUT.rowTextOffsetY);
         }
@@ -370,10 +371,10 @@ public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
             } else {
                 lines.add(row.getDisplayName());
             }
-            lines.add(GuiText.Crafted.getLocal() + ": " + row.totalProduced);
+            lines.add(GuiText.Crafted.getLocal() + ": " + row.getFormattedProduced());
             lines.add(GuiText.CumulativeTime.getLocal() + ": " + row.getFormattedTime());
-            lines.add(GuiText.AvgPerSecond.getLocal() + ": " + row.getFormattedItemsPerSecond(this.avgFormat));
-            lines.add(GuiText.Samples.getLocal() + ": " + row.sampleCount);
+            lines.add(GuiText.AvgPerSecond.getLocal() + ": " + row.getFormattedItemsPerSecond());
+            lines.add(GuiText.Samples.getLocal() + ": " + NumberFormatUtil.formatNumber(row.sampleCount));
             lines.add(GuiText.DiagnosticObserved.getLocal());
             lines.add(GuiText.DiagnosticParallel.getLocal());
             if (row.canReset()) {
@@ -543,8 +544,17 @@ public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
             return DurationFormatUtils.formatDuration(this.getElapsedTimeMillis(), GuiText.ETAFormat.getLocal());
         }
 
+        private boolean isFluid() {
+            return this.stack != null && this.stack.isFluid();
+        }
+
+        private String getFormattedProduced() {
+            return this.isFluid() ? NumberFormatUtil.formatFluid(this.totalProduced)
+                    : NumberFormatUtil.formatNumber(this.totalProduced);
+        }
+
         private String getCompactProduced() {
-            return formatScientificIfNeeded(this.totalProduced);
+            return formatCompactCount(this.totalProduced);
         }
 
         private String getCompactFormattedTime() {
@@ -562,12 +572,13 @@ public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
             return "9.9d";
         }
 
-        private String getFormattedItemsPerSecond(final DecimalFormat format) {
+        private String getFormattedItemsPerSecond() {
             if (this.elapsedTimeTicks <= 0) {
                 return "-";
             }
 
-            return format.format(this.getItemsPerSecond());
+            return this.isFluid() ? NumberFormatUtil.formatFluid(this.getItemsPerSecond())
+                    : NumberFormatUtil.formatNumber(this.getItemsPerSecond());
         }
 
         private double getItemsPerSecond() {
@@ -578,14 +589,14 @@ public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
             return this.totalProduced * (double) TICKS_PER_SECOND / (double) this.elapsedTimeTicks;
         }
 
-        private String getCompactFormattedItemsPerSecond(final DecimalFormat format) {
+        private String getCompactFormattedItemsPerSecond() {
             if (this.elapsedTimeTicks <= 0) {
                 return "-";
             }
 
             final double itemsPerSecond = this.getItemsPerSecond();
             if (itemsPerSecond >= 1000.0D) {
-                return formatScientificIfNeeded(Math.round(itemsPerSecond));
+                return formatCompactCount(Math.round(itemsPerSecond));
             }
 
             return formatCompactDecimal(itemsPerSecond);
@@ -607,29 +618,18 @@ public class GuiCraftingDiagnosticTerminal extends AEBaseGui {
             return this.stack != null && this.stack.equals(other);
         }
 
-        private static String formatScientificIfNeeded(final long value) {
-            if (value < 1000L) {
-                return Long.toString(value);
-            }
-
-            final int exponent = (int) Math.floor(Math.log10(value));
-            long mantissa = Math.round(value / Math.pow(10, exponent));
-            int normalizedExponent = exponent;
-            if (mantissa == 10L) {
-                mantissa = 1L;
-                normalizedExponent++;
-            }
-
-            return mantissa + "e" + normalizedExponent;
+        private static String formatCompactCount(final long value) {
+            return NumberFormatUtil.formatNumberCompact(value, AEFormatOptions.COMPACT_SHORT);
         }
 
         private static String formatCompactDecimal(final double value) {
+            // Within a tenth above a whole number shows the whole number, as it always has
             final long whole = (long) value;
             if (Math.abs(value - whole) < 0.1D) {
-                return Long.toString(whole);
+                return NumberFormatUtil.formatNumber(whole);
             }
 
-            return String.format(java.util.Locale.ROOT, "%.1f", value);
+            return NumberFormatUtil.formatNumber(value, AEFormatOptions.ONE_DECIMAL);
         }
     }
 

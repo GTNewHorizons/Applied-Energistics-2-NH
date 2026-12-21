@@ -2,7 +2,6 @@ package appeng.integration.modules.NEIHelpers;
 
 import static net.minecraft.util.EnumChatFormatting.GRAY;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -16,12 +15,14 @@ import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.AEApi;
-import appeng.api.config.TerminalFontSize;
 import appeng.api.implementations.items.IStorageCell;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 import appeng.client.render.StackSizeRenderer;
+import appeng.core.AEConfig;
 import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.me.storage.CellInventoryHandler;
@@ -29,6 +30,7 @@ import appeng.util.Platform;
 import codechicken.nei.PositionedStack;
 import codechicken.nei.api.IOverlayHandler;
 import codechicken.nei.api.IRecipeOverlayRenderer;
+import codechicken.nei.guihook.GuiContainerManager;
 import codechicken.nei.recipe.GuiRecipe;
 import codechicken.nei.recipe.IUsageHandler;
 
@@ -38,11 +40,70 @@ public class NEICellViewHandler implements IUsageHandler {
 
         public PositionedStack stack;
         public long stackSize;
+        public IAEStack<?> aeStack;
 
-        public ViewItemStack(PositionedStack stack, long stackSize) {
+        public ViewItemStack(PositionedStack stack, long stackSize, IAEStack<?> aeStack) {
             this.stack = stack;
             this.stackSize = stackSize;
+            this.aeStack = aeStack;
         }
+
+        /**
+         * Draws the amount the way the terminal does, same text and same font size.
+         */
+        public void drawAmount(FontRenderer font) {
+            if (this.stackSize > 1 || (this.stackSize > 0 && this.aeStack.isFluid())) {
+                StackSizeRenderer.drawStackSize(
+                        this.stack.relx,
+                        this.stack.rely,
+                        this.aeStack,
+                        this.stackSize,
+                        font,
+                        AEConfig.instance.getTerminalFontSize());
+            }
+        }
+
+        /**
+         * The amount for the hover tooltip, with the fluid unit when it's a fluid.
+         */
+        public String formatAmount() {
+            return this.aeStack.isFluid() ? NumberFormatUtil.formatFluid(this.stackSize)
+                    : NumberFormatUtil.formatNumber(this.stackSize);
+        }
+    }
+
+    /**
+     * A stack NEI draws without its amount. The handler draws the amount itself with
+     * {@link ViewItemStack#drawAmount(FontRenderer)}, so it looks like the terminal, while NEI keeps the real amount
+     * for bookmarks and recipe transfer.
+     */
+    public static class AmountlessPositionedStack extends PositionedStack {
+
+        public AmountlessPositionedStack(ItemStack stack, int x, int y) {
+            super(stack, x, y, false);
+        }
+
+        @Override
+        public void draw(int mousex, int mousey) {
+            GuiContainerManager.drawItem(
+                    this.relx + (this.width - 16) / 2,
+                    this.rely + (this.height - 16) / 2,
+                    this.item,
+                    false,
+                    "");
+        }
+    }
+
+    /**
+     * A view stack for {@code aeStack}. NEI gets the real amount on the item when it fits, the amount on screen always
+     * comes from AE.
+     */
+    public static ViewItemStack createViewItemStack(IAEStack<?> aeStack, int x, int y, boolean saveStackSize) {
+        final ItemStack stack = aeStack.isFluid() || saveStackSize ? aeStack.getItemStackForNEI()
+                : aeStack.getItemStackForNEI(1);
+        return stack != null
+                ? new ViewItemStack(new AmountlessPositionedStack(stack.copy(), x, y), aeStack.getStackSize(), aeStack)
+                : null;
     }
 
     private static final ResourceLocation SLOT_TEXTURE_LOCATION = new ResourceLocation(
@@ -89,20 +150,6 @@ public class NEICellViewHandler implements IUsageHandler {
         return null;
     }
 
-    private ViewItemStack createViewItemStack(IAEStack<?> aeStack, int x, int y, boolean saveStackSize) {
-
-        if (aeStack.isFluid() || saveStackSize) {
-            final ItemStack stack = aeStack.getItemStackForNEI();
-            return stack != null ? new ViewItemStack(new PositionedStack(stack.copy(), x, y, false), 0) : null;
-        } else {
-            final ItemStack stack = aeStack.getItemStackForNEI(1);
-            return stack != null
-                    ? new ViewItemStack(new PositionedStack(stack.copy(), x, y, false), aeStack.getStackSize())
-                    : null;
-        }
-
-    }
-
     @Override
     public String getRecipeName() {
         return GuiText.CellView.getLocal();
@@ -141,10 +188,10 @@ public class NEICellViewHandler implements IUsageHandler {
                 INFO_OFFSET_Y,
                 ColorUtils.neiCellView.getColor());
         fontRenderer.drawString(
-                NumberFormat.getInstance().format(cellHandler.getUsedTypes()) + " "
+                NumberFormatUtil.formatNumber(cellHandler.getUsedTypes()) + " "
                         + GuiText.Of.getLocal()
                         + ' '
-                        + NumberFormat.getInstance().format(cellHandler.getTotalTypes())
+                        + NumberFormatUtil.formatNumber(cellHandler.getTotalTypes())
                         + ' '
                         + GuiText.Types.getLocal(),
                 OFFSET_X,
@@ -152,13 +199,7 @@ public class NEICellViewHandler implements IUsageHandler {
                 ColorUtils.neiCellView.getColor());
 
         for (ViewItemStack viewStack : this.stacks) {
-            if (viewStack.stackSize == 0) continue;
-            StackSizeRenderer.drawStackSize(
-                    viewStack.stack.relx,
-                    viewStack.stack.rely,
-                    viewStack.stackSize,
-                    fontRenderer,
-                    TerminalFontSize.SMALL);
+            viewStack.drawAmount(fontRenderer);
         }
     }
 
@@ -205,11 +246,8 @@ public class NEICellViewHandler implements IUsageHandler {
         if (stack == null) return currenttip;
 
         this.stacks.stream().filter(viewStack -> viewStack.stack.item.equals(stack)).findFirst().ifPresent(
-                viewItemStack -> currenttip.add(
-                        1,
-                        GRAY + GuiText.Stored.getLocal()
-                                + ": "
-                                + NumberFormat.getNumberInstance().format(viewItemStack.stackSize)));
+                viewItemStack -> currenttip
+                        .add(1, GRAY + GuiText.Stored.getLocal() + ": " + viewItemStack.formatAmount()));
 
         return currenttip;
     }

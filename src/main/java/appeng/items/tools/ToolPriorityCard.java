@@ -9,6 +9,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 
 import appeng.api.config.PriorityCardMode;
@@ -103,22 +104,26 @@ public class ToolPriorityCard extends AEBaseItem implements IGuiItem {
 
         switch (getMode(stack)) {
             case EDIT -> Platform.openGUI(player, tile, side, GuiBridge.GUI_PRIORITY);
-            case VIEW -> player.addChatMessage(PlayerMessages.PriorityReadout.toChat(priorityHost.getPriority()));
+            case VIEW -> player.addChatMessage(
+                    PlayerMessages.PriorityReadout.toChat(new ChatComponentNumber(priorityHost.getPriority())));
             case SET -> {
                 priorityHost.setPriority(getPriority(stack));
-                player.addChatMessage(PlayerMessages.PriorityConfigured.toChat(priorityHost.getPriority()));
+                player.addChatMessage(
+                        PlayerMessages.PriorityConfigured.toChat(new ChatComponentNumber(priorityHost.getPriority())));
             }
             case INC -> {
                 int priority = getPriority(stack);
                 priorityHost.setPriority(priority);
                 setPriority(stack, priority + 1);
-                player.addChatMessage(PlayerMessages.PriorityConfigured.toChat(priorityHost.getPriority()));
+                player.addChatMessage(
+                        PlayerMessages.PriorityConfigured.toChat(new ChatComponentNumber(priorityHost.getPriority())));
             }
             case DEC -> {
                 int priority = getPriority(stack);
                 priorityHost.setPriority(priority);
                 setPriority(stack, priority - 1);
-                player.addChatMessage(PlayerMessages.PriorityConfigured.toChat(priorityHost.getPriority()));
+                player.addChatMessage(
+                        PlayerMessages.PriorityConfigured.toChat(new ChatComponentNumber(priorityHost.getPriority())));
             }
         }
     }

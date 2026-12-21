@@ -2,10 +2,8 @@ package thaumicenergistics.common.items;
 
 import static thaumicenergistics.common.storage.AEEssentiaStackType.ESSENTIA_STACK_TYPE;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
@@ -23,6 +21,8 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import org.lwjgl.input.Keyboard;
+
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
@@ -116,11 +116,11 @@ public class ItemEssentiaCell extends Item implements ICellHandler, IStorageCell
             if (stack != null) {
                 // Build the display string
                 String aspectInfo = String.format(
-                        "  &#%06x%s%s x %d",
+                        "  &#%06x%s%s x %s",
                         stack.getAspect().getColor(),
                         stack.getDisplayName(player),
                         EnumChatFormatting.WHITE,
-                        stack.getStackSize());
+                        NumberFormatUtil.formatNumber(stack.getStackSize()));
 
                 // Add to the list
                 displayList.add(aspectInfo);
@@ -169,29 +169,17 @@ public class ItemEssentiaCell extends Item implements ICellHandler, IStorageCell
 
         // Create the bytes tooltip
         displayList.add(
-                EnumChatFormatting.WHITE + NumberFormat.getInstance(Locale.ENGLISH).format(cellHandler.getUsedBytes())
-                        + EnumChatFormatting.GRAY
-                        + " "
-                        + GuiText.Of.getLocal()
-                        + " "
-                        + EnumChatFormatting.DARK_GREEN
-                        + NumberFormat.getInstance(Locale.ENGLISH).format(cellHandler.getTotalBytes())
-                        + " "
-                        + EnumChatFormatting.GRAY
-                        + ThEStrings.Tooltip_CellBytes.getLocalized());
+                String.format(
+                        ThEStrings.Tooltip_CellBytes.getLocalized(),
+                        NumberFormatUtil.formatNumber(cellHandler.getUsedBytes()),
+                        NumberFormatUtil.formatNumber(cellHandler.getTotalBytes())));
 
         // Create the types tooltip
         displayList.add(
-                EnumChatFormatting.WHITE + NumberFormat.getInstance(Locale.ENGLISH).format(cellHandler.getUsedTypes())
-                        + EnumChatFormatting.GRAY
-                        + " "
-                        + GuiText.Of.getLocal()
-                        + " "
-                        + EnumChatFormatting.DARK_GREEN
-                        + NumberFormat.getInstance(Locale.ENGLISH).format(cellHandler.getTotalTypes())
-                        + " "
-                        + EnumChatFormatting.GRAY
-                        + ThEStrings.Tooltip_CellTypes.getLocalized());
+                String.format(
+                        ThEStrings.Tooltip_CellTypes.getLocalized(),
+                        NumberFormatUtil.formatNumber(cellHandler.getUsedTypes()),
+                        NumberFormatUtil.formatNumber(cellHandler.getTotalTypes())));
 
         // Is the cell pre-formated?
         if (cellHandler.isPreformatted()) {

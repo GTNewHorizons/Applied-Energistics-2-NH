@@ -32,9 +32,11 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import appeng.api.config.TerminalFontSize;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.gui.AEBaseGui;
+import appeng.client.render.StackSizeRenderer;
 import appeng.core.AELog;
 import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
@@ -46,7 +48,6 @@ import appeng.crafting.v2.resolvers.ExtractItemResolver.ExtractItemTask;
 import appeng.crafting.v2.resolvers.IgnoreMissingItemResolver.IgnoreMissingItemTask;
 import appeng.crafting.v2.resolvers.SimulateMissingItemResolver;
 import appeng.util.Platform;
-import appeng.util.ReadableNumberConverter;
 
 public class GuiCraftingTree {
 
@@ -206,7 +207,7 @@ public class GuiCraftingTree {
             } else if (resolver.task instanceof IgnoreMissingItemTask) {
                 drawIcon(x, y, 9 * 16 + 1);
             }
-            drawSmallStackCount(x, y, displayCount, ColorUtils.searchboxText.getColor());
+            drawSmallStackCount(x, y, null, displayCount, ColorUtils.searchboxText.getColor());
         }
 
         @Override
@@ -701,16 +702,16 @@ public class GuiCraftingTree {
         GL11.glPopAttrib();
 
         if (drawCount) {
-            drawSmallStackCount(x, y, stack.getStackSize(), textColor);
+            drawSmallStackCount(x, y, stack, stack.getStackSize(), textColor);
         }
     }
 
-    private void drawSmallStackCount(final int x, final int y, long count, int textColor) {
+    private void drawSmallStackCount(final int x, final int y, final IAEStack<?> stack, long count, int textColor) {
         if (count < 0) {
             count = -count;
             textColor = ColorUtils.craftingTreeNegativeCount.getColor();
         }
-        final String countText = ReadableNumberConverter.INSTANCE.toWideReadableForm(count);
+        final String countText = StackSizeRenderer.getToBeRenderedStackSize(stack, count, TerminalFontSize.SMALL);
         drawSmallStackCount(x, y, countText, textColor);
     }
 

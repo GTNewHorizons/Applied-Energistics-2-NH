@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import com.glodblock.github.FluidCraft;
 import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.glodblock.github.util.NameConst;
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
@@ -81,7 +82,7 @@ public class ItemFluidPacket extends FCBaseItem {
         if (display) {
             return fluid != null ? fluid.getLocalizedName() : super.getItemStackDisplayName(stack);
         }
-        return fluid != null ? String.format("%s, %,d mB", fluid.getLocalizedName(), fluid.amount)
+        return fluid != null ? fluid.getLocalizedName() + ", " + NumberFormatUtil.formatFluid(fluid.amount)
                 : super.getItemStackDisplayName(stack);
     }
 

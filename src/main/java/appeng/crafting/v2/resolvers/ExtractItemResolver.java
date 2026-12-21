@@ -9,8 +9,11 @@ import java.util.List;
 
 import org.jspecify.annotations.NonNull;
 
+import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
+
 import appeng.api.config.Actionable;
 import appeng.api.config.FuzzyMode;
+import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 import appeng.core.localization.GuiText;
@@ -213,32 +216,39 @@ public class ExtractItemResolver implements CraftingRequestResolver {
                 if (stack != null) {
                     removedCount += stack.getStackSize();
                     removedTypes++;
-                    itemList.append("\n ");
-                    itemList.append(stack);
-                    itemList.append(" (");
-                    itemList.append(Platform.getItemDisplayName(stack));
-                    itemList.append(')');
+                    appendStack(itemList, stack);
                 }
             }
             for (IAEStack<?> stack : removedFromByproducts) {
                 if (stack != null) {
                     removedCount += stack.getStackSize();
                     removedTypes++;
-                    itemList.append("\n ");
-                    itemList.append(stack);
-                    itemList.append(" (");
-                    itemList.append(Platform.getItemDisplayName(stack));
-                    itemList.append(')');
+                    appendStack(itemList, stack);
                 }
             }
 
             return GuiText.StoredItems.getLocal() + ": "
-                    + removedCount
+                    + (request.stack.isFluid() ? NumberFormatUtil.formatFluid(removedCount)
+                            : NumberFormatUtil.formatNumber(removedCount))
                     + "\n "
                     + GuiText.StoredStacks.getLocal()
                     + ": "
-                    + removedTypes
+                    + NumberFormatUtil.formatNumber(removedTypes)
                     + itemList;
+        }
+
+        private static void appendStack(final StringBuilder itemList, final IAEStack<?> stack) {
+            itemList.append("\n ");
+            if (stack instanceof IAEItemStack item) {
+                // Laid out like ItemStack#toString, which can't format its count
+                itemList.append(NumberFormatUtil.formatNumber(item.getStackSize())).append('x')
+                        .append(item.getItem().getUnlocalizedName()).append('@').append(item.getItemDamage());
+            } else {
+                itemList.append(
+                        stack.isFluid() ? NumberFormatUtil.formatFluid(stack.getStackSize())
+                                : NumberFormatUtil.formatNumber(stack.getStackSize()));
+            }
+            itemList.append(" (").append(Platform.getItemDisplayName(stack)).append(')');
         }
     }
 

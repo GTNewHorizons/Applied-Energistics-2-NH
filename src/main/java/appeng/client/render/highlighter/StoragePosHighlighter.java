@@ -54,7 +54,7 @@ public class StoragePosHighlighter extends BlockPosHighlighter {
                         new ChatComponentTranslation(
                                 foundMsg,
                                 blockName,
-                                storage.itemCount,
+                                storage.getChatItemCount(),
                                 itemName,
                                 storage.coord.x,
                                 storage.coord.y,
@@ -66,7 +66,7 @@ public class StoragePosHighlighter extends BlockPosHighlighter {
                         new ChatComponentTranslation(
                                 wrongDimMsg,
                                 blockName,
-                                storage.itemCount,
+                                storage.getChatItemCount(),
                                 itemName,
                                 storage.coord.getDimension()));
             }

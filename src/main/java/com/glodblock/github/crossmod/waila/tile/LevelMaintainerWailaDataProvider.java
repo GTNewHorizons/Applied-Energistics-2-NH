@@ -37,7 +37,7 @@ public class LevelMaintainerWailaDataProvider extends BaseWailaDataProvider {
                                 tileLevelMaintainer);
                         currentToolTip.add(
                                 Tooltip.tileLevelMaintainerFormat(
-                                        request.getAEStack().getDisplayName(),
+                                        request.getAEStack(),
                                         request.getQuantity(),
                                         request.getBatchSize(),
                                         request.isEnable()));

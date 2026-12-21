@@ -5,8 +5,12 @@ import java.util.List;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
+
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentFluid;
+import com.gtnewhorizon.gtnhlib.chat.customcomponents.ChatComponentNumber;
 
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
@@ -16,6 +20,7 @@ public class ItemSearchDTO {
     public DimensionalCoord coord;
     public int cellSlot;
     public long itemCount;
+    public boolean isFluid;
     public ForgeDirection forward;
     public ForgeDirection up;
     public String blockName;
@@ -28,6 +33,7 @@ public class ItemSearchDTO {
         this.coord = coord;
         this.cellSlot = cellSlot;
         this.itemCount = items.getStackSize();
+        this.isFluid = items.isFluid();
         if (items instanceof final IAEItemStack itemStack) {
             this.itemStack = itemStack.getItemStack();
         }
@@ -58,6 +64,7 @@ public class ItemSearchDTO {
         data.setInteger("z", coord.z);
         data.setInteger("cellSlot", cellSlot);
         data.setLong("itemCount", itemCount);
+        data.setBoolean("isFluid", isFluid);
         data.setString("blockName", blockName);
         data.setString("itemName", itemName);
         data.setBoolean("blockNameNeedsTranslation", blockNameNeedsTranslation);
@@ -100,6 +107,7 @@ public class ItemSearchDTO {
         this.itemName = data.getString("itemName");
         this.blockNameNeedsTranslation = data.getBoolean("blockNameNeedsTranslation");
         this.itemCount = data.getLong("itemCount");
+        this.isFluid = data.getBoolean("isFluid");
         this.cellSlot = data.getInteger("cellSlot");
         this.coord = new DimensionalCoord(x, y, z, dim);
         this.forward = ForgeDirection.valueOf(data.getString("forward"));
@@ -107,6 +115,13 @@ public class ItemSearchDTO {
         if (data.hasKey("itemStack")) {
             this.itemStack = ItemStack.loadItemStackFromNBT(data.getCompoundTag("itemStack"));
         }
+    }
+
+    /**
+     * The stored amount for chat, with the fluid unit when it's a fluid. The client formats it.
+     */
+    public IChatComponent getChatItemCount() {
+        return this.isFluid ? new ChatComponentFluid(this.itemCount) : new ChatComponentNumber(this.itemCount);
     }
 
     public String getDisplayItemName() {
