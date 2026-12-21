@@ -311,7 +311,7 @@ public class GuiInterface extends GuiUpgradeable {
 
     private boolean hasBlockingFilter() {
         return this.bc.getInstalledUpgrades(Upgrades.ADVANCED_BLOCKING) > 0
-                && ((ContainerInterface) this.cvb).getAdvancedBlockingMode() == AdvancedBlockingMode.BLOCK_ON_ALL;
+                && ((ContainerInterface) this.cvb).getAdvancedBlockingMode() == AdvancedBlockingMode.CUSTOM;
     }
 
     @Override

@@ -395,7 +395,7 @@ public class ContainerInterface extends ContainerUpgradeable implements IOptiona
     @Override
     public boolean isSlotEnabled(final int idx) {
         if (idx == 4) {
-            return this.advancedBlockingMode == AdvancedBlockingMode.BLOCK_ON_ALL
+            return this.advancedBlockingMode == AdvancedBlockingMode.CUSTOM
                     && myDuality.getInstalledUpgrades(Upgrades.ADVANCED_BLOCKING) > 0;
         }
         if (Platform.isClient() && (isEmpty || isConfigEmpty)) return false;
