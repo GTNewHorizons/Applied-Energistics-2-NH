@@ -19,7 +19,6 @@ import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
 import appeng.spatial.SpatialEntangledRegistry;
 import appeng.spatial.StorageHelper;
-import appeng.spatial.StorageHelper.TelDestination;
 import appeng.spatial.StorageWorldProvider;
 import appeng.tile.TileEvent;
 import appeng.tile.events.TileEventType;
@@ -140,7 +139,8 @@ public class TileSpatialLinkChamber extends AENetworkInvTile {
     }
 
     public void teleportInside(EntityPlayerMP playerMP) {
-        if (cachedStorageDim == 0) return;
+        // The binding is not updated while the chamber is offline
+        if (cachedStorageDim == 0 || cachedStorageDim != getStorageDimFromCell(inv.getStackInSlot(0))) return;
         World storage = playerMP.mcServer.worldServerForDimension(cachedStorageDim);
         if (storage != null && storage.provider instanceof StorageWorldProvider provider) {
             provider.teleportInside(playerMP);
@@ -152,9 +152,8 @@ public class TileSpatialLinkChamber extends AENetworkInvTile {
                 || getStorageDimFromCell(inv.getStackInSlot(0)) != playerMP.dimension) {
             return;
         }
-        StorageHelper.getInstance().teleportEntity(
-                playerMP,
-                new TelDestination(this.worldObj, this.xCoord, this.yCoord + 1.5d, this.zCoord));
+        StorageHelper.getInstance()
+                .teleportPlayerToFreeSpace(playerMP, worldObj, xCoord + 0.5, yCoord + 1.5, zCoord + 0.5);
     }
 
     @Override

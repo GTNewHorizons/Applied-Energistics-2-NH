@@ -44,31 +44,22 @@ public class StorageWorldProvider extends WorldProvider {
 
     public void teleportInside(EntityPlayerMP player) {
         WorldCoord size = getStoredSize();
-        if (size == null) return;
+        if (size == null || player.width > Math.min(size.x, size.z) || player.height > size.y) return;
 
         double x = StorageHelper.MIN_X + Math.min(1, size.x / 2.0);
         double y = StorageHelper.MIN_Y + (player.height + 1 <= size.y ? 1 : 0);
         double z = StorageHelper.MIN_Z + Math.min(1, size.z / 2.0);
-        if (StorageHelper.containsPlayer(size, x, y, z, player.width, player.height)) {
-            StorageHelper.getInstance().teleportEntity(player, new StorageHelper.TelDestination(worldObj, x, y, z));
-        }
+        StorageHelper.getInstance().teleportEntity(player, new StorageHelper.TelDestination(worldObj, x, y, z));
     }
 
     public void checkPlayers() {
         if (worldObj.playerEntities.isEmpty()) return;
         WorldCoord size = getStoredSize();
-        if (size == null) return;
 
         // Transferring a player removes them from this world's list
         for (int i = worldObj.playerEntities.size() - 1; i >= 0; i--) {
             if (worldObj.playerEntities.get(i) instanceof EntityPlayerMP player && player.isEntityAlive()
-                    && !StorageHelper.containsPlayer(
-                            size,
-                            player.posX,
-                            player.boundingBox.minY,
-                            player.posZ,
-                            player.width,
-                            player.height)) {
+                    && (size == null || !StorageHelper.isWithinFrame(size, player.boundingBox))) {
                 ejectPlayer(player);
             }
         }
@@ -94,14 +85,13 @@ public class StorageWorldProvider extends WorldProvider {
         SpatialEntangledRegistry.teleportPlayerOut(player, dimensionId);
         if (player.worldObj == worldObj) {
             World overworld = player.mcServer.worldServerForDimension(0);
-            ChunkCoordinates spawn = overworld.getSpawnPoint();
-            StorageHelper.getInstance().teleportEntity(
+            ChunkCoordinates spawn = overworld.provider.getRandomizedSpawnPoint();
+            StorageHelper.getInstance().teleportPlayerToFreeSpace(
                     player,
-                    new StorageHelper.TelDestination(
-                            overworld,
-                            spawn.posX + BLOCK_CENTER_OFFSET,
-                            spawn.posY,
-                            spawn.posZ + BLOCK_CENTER_OFFSET));
+                    overworld,
+                    spawn.posX + BLOCK_CENTER_OFFSET,
+                    spawn.posY,
+                    spawn.posZ + BLOCK_CENTER_OFFSET);
         }
     }
 
