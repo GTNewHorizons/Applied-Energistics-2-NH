@@ -81,7 +81,7 @@ public class AdaptorDualityInterface extends AdaptorIInventory {
                     if (aes instanceof AEItemStack ais) {
                         if (dual.getInstalledUpgrades(Upgrades.ADVANCED_BLOCKING) == 0
                                 || dual.getConfigManager().getSetting(Settings.ADVANCED_BLOCKING_MODE)
-                                == AdvancedBlockingMode.DEFAULT) {
+                                        == AdvancedBlockingMode.DEFAULT) {
                             if (!AEApi.instance().registries().blockingModeIgnoreItem().isIgnored(ais.getItemStack())) {
                                 return true;
                             }
