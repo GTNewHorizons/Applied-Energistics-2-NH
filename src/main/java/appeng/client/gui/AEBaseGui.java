@@ -408,7 +408,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
 
         final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
         if (virtualSlot != null) {
-            final boolean pickBlock = virtualSlot instanceof VirtualMEPatternSlot && isCtrlKeyDown() ? btn == 2
+            final boolean pickBlock = virtualSlot instanceof VirtualMEPatternSlot ? btn == 2
                     : btn == this.mc.gameSettings.keyBindPickBlock.getKeyCode() + 100;
             if (this.handleVirtualSlotClick(virtualSlot, pickBlock ? keyBindPickBlockAction : btn)) {
                 this.draggedVirtualSlots.add(virtualSlot);
@@ -436,7 +436,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
     protected void keyTyped(char typedChar, int keyCode) {
         if (keyCode != Keyboard.KEY_NONE && keyCode == this.mc.gameSettings.keyBindPickBlock.getKeyCode()) {
             final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-            if (virtualSlot != null && !(virtualSlot instanceof VirtualMEPatternSlot && isCtrlKeyDown())
+            if (virtualSlot != null && !(virtualSlot instanceof VirtualMEPatternSlot)
                     && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction))
                 return;
         }
