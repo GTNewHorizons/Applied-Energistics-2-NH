@@ -18,7 +18,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.Constants.NBT;
 
-import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizons.horizonqa.api.GameTestArguments;
 import com.gtnewhorizons.horizonqa.api.GameTestHelper;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTest;
@@ -677,7 +676,6 @@ public final class StorageReshuffleTests {
         }
     }
 
-    @Desugar
     private record Fixture(TileDrive sourceDrive, TileDrive targetDrive, TileController controller,
             TileStorageReshuffle reshuffler, TileChest meChest) {
 
