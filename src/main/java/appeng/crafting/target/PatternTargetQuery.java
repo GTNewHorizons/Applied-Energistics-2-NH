@@ -18,8 +18,6 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import org.jspecify.annotations.Nullable;
 
-import com.github.bsideup.jabel.Desugar;
-
 import appeng.api.AEApi;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.crafting.IPatternTargetKey;
@@ -49,7 +47,6 @@ import appeng.util.Platform;
  */
 public final class PatternTargetQuery {
 
-    @Desugar
     record Match(PatternMatch status, @Nullable Display display) {
 
         Match(PatternMatch status) {
