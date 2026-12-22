@@ -289,7 +289,7 @@ public class GuiDistillationPatternEncoder extends AEBaseGui {
         if (button == this.buttonEncode) {
             // Ask server to encode
 
-            Packet_S_DistillationEncoder.sendEncodePattern();
+            Packet_S_DistillationEncoder.sendEncodePattern(isShiftKeyDown());
         } else if (button == this.buttonReset) {
             // Ask server to reset aspects
             Packet_S_DistillationEncoder.sendResetAspect();

@@ -19,9 +19,10 @@ public class Packet_S_DistillationEncoder extends ThEServerPacket {
 
     private static final byte MODE_ENCODE = 1;
     private static final byte MODE_RESETASPECT = 2;
+    private static final byte MODE_ENCODE_AND_MOVE = 3;
 
     @SideOnly(Side.CLIENT)
-    public static void sendEncodePattern() {
+    public static void sendEncodePattern(boolean moveToInventory) {
         // Create a new packet
         Packet_S_DistillationEncoder packet = new Packet_S_DistillationEncoder();
 
@@ -29,7 +30,7 @@ public class Packet_S_DistillationEncoder extends ThEServerPacket {
         packet.player = Minecraft.getMinecraft().thePlayer;
 
         // Set the mode
-        packet.mode = MODE_ENCODE;
+        packet.mode = moveToInventory ? MODE_ENCODE_AND_MOVE : MODE_ENCODE;
 
         // Send it
         NetworkHandler.sendPacketToServer(packet);
@@ -59,11 +60,11 @@ public class Packet_S_DistillationEncoder extends ThEServerPacket {
     @Override
     public void execute() {
         // Sanity check
-        if (this.mode == MODE_ENCODE) {
+        if (this.mode == MODE_ENCODE || this.mode == MODE_ENCODE_AND_MOVE) {
             // Get the players open container
             if (this.player.openContainer instanceof ContainerDistillationPatternEncoder container) {
                 // Send the encode
-                container.encodePattern(this.player);
+                container.encodePattern(this.player, this.mode == MODE_ENCODE_AND_MOVE);
             }
         } else if (this.mode == MODE_RESETASPECT) {
             // Get the players open container
