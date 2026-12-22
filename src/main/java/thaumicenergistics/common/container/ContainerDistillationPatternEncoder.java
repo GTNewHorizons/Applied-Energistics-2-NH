@@ -292,7 +292,7 @@ public class ContainerDistillationPatternEncoder extends AEBaseContainer impleme
     /**
      * Called when a pattern is to be encoded.
      */
-    public void encodePattern(EntityPlayer player, boolean moveToInventory) {
+    public void encodePattern(EntityPlayer player) {
         if (!this.slotSourceItem.getHasStack()) {
             return;
         }
@@ -335,15 +335,29 @@ public class ContainerDistillationPatternEncoder extends AEBaseContainer impleme
             this.slotPatternsBlank.decrStackSize(1);
         }
 
-        if (moveToInventory) {
-            this.cachedPattern = null;
-            this.slotPatternEncoded.putStack(null);
-            if (!player.inventory.addItemStackToInventory(pattern)) {
-                player.entityDropItem(pattern, 0);
-            }
-        } else {
-            this.cachedPattern = pattern;
-            this.slotPatternEncoded.putStack(pattern);
+        // Set the pattern slot
+        this.cachedPattern = pattern;
+        this.slotPatternEncoded.putStack(pattern);
+    }
+
+    public void encodePatternAndMoveToInventory(EntityPlayer player, boolean wholeStack) {
+        this.encodePattern(player);
+
+        ItemStack pattern = this.slotPatternEncoded.getStack();
+        if (pattern == null) {
+            return;
+        }
+
+        if (wholeStack && this.slotPatternsBlank.getHasStack()) {
+            pattern.stackSize += this.slotPatternsBlank.getStack().stackSize;
+            this.slotPatternsBlank.putStack(null);
+        }
+
+        this.cachedPattern = null;
+        this.slotPatternEncoded.putStack(null);
+        player.inventory.addItemStackToInventory(pattern);
+        if (pattern.stackSize > 0) {
+            player.entityDropItem(pattern, 0);
         }
     }
 
