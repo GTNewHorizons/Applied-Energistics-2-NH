@@ -27,6 +27,11 @@ configurations { configs ->
     named(functionalTestSet.annotationProcessorConfigurationName).configure {it.extendsFrom(named("annotationProcessor").get())}
 }
 
+tasks.withType(DowngradeFiles).configureEach { task ->
+    // The task only registers outputs for inputs that exist at configuration time; without this a clean build skips the tests
+    outputs.dirs { task.outputMap.values() }
+}
+
 def downgradeFunctionalTestClasses = tasks.register("downgradeFunctionalTestClasses", DowngradeFiles) {
     inputCollection = functionalTestSet.output.classesDirs
     classpath = functionalTestSet.compileClasspath
@@ -35,7 +40,7 @@ def downgradeFunctionalTestClasses = tasks.register("downgradeFunctionalTestClas
 }
 
 tasks.register(functionalTestSet.jarTaskName, Jar) {
-    from(downgradeFunctionalTestClasses.map { it.outputMap.values() })
+    from(downgradeFunctionalTestClasses.map { it.outputCollection })
     from(tasks.named(functionalTestSet.processResourcesTaskName))
     archiveClassifier.set("functionalTests")
     // we don't care about the version number here, keep it stable to avoid polluting the tmp directory
