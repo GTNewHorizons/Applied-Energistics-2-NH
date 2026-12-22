@@ -7,6 +7,8 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 import net.minecraftforge.fluids.IFluidHandler;
 
+import org.jspecify.annotations.Nullable;
+
 import com.glodblock.github.inventory.AEFluidInventory;
 import com.glodblock.github.inventory.IAEFluidInventory;
 import com.glodblock.github.inventory.IAEFluidTank;
@@ -20,12 +22,13 @@ import appeng.api.networking.events.MENetworkEventSubscribe;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.MachineSource;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.me.GridAccessException;
 import appeng.tile.TileEvent;
 import appeng.tile.events.TileEventType;
 import appeng.tile.grid.AENetworkTile;
-import appeng.util.item.AEFluidStack;
 import io.netty.buffer.ByteBuf;
 
 public class TileFluidBuffer extends AENetworkTile implements IAEFluidInventory, IFluidHandler, IPowerChannelState {
@@ -45,13 +48,9 @@ public class TileFluidBuffer extends AENetworkTile implements IAEFluidInventory,
             this.invFluids.setFluidInSlot(0, null);
             return false;
         }
-        try {
-            IAEFluidStack ias = this.getProxy().getStorage().getFluidInventory().getStorageList()
-                    .findPrecise(AEFluidStack.create(fs));
-            this.invFluids.setFluidInSlot(0, ias);
-            if (ias != null) return true;
-        } catch (final GridAccessException ignored) {}
-        return false;
+        IAEFluidStack ias = this.getStored(AEFluidKey.of(fs));
+        this.invFluids.setFluidInSlot(0, ias);
+        return ias != null;
     }
 
     @Override
@@ -59,12 +58,11 @@ public class TileFluidBuffer extends AENetworkTile implements IAEFluidInventory,
         IAEFluidStack ifs = this.getAEFluidStack();
         if (ifs != null && ifs.getFluid() == fluidStack.getFluid()) {
             try {
-                IAEFluidStack notInserted = this.getProxy().getStorage().getFluidInventory().injectItems(
-                        AEFluidStack.create(fluidStack),
+                return (int) this.getProxy().getStorage().getInventory().insert(
+                        AEFluidKey.of(fluidStack),
+                        fluidStack.amount,
                         b ? Actionable.MODULATE : Actionable.SIMULATE,
                         this.source);
-                if (notInserted != null) return fluidStack.amount -= notInserted.getStackSize();
-                return fluidStack.amount;
             } catch (final GridAccessException ignored) {}
         }
         return 0;
@@ -83,11 +81,12 @@ public class TileFluidBuffer extends AENetworkTile implements IAEFluidInventory,
     public FluidStack drainFluid(FluidStack fs, Actionable actionable) {
         if (fs == null || fs.amount <= 0) return null;
         try {
-            IAEFluidStack ias = AEFluidStack.create(fs);
-            IAEFluidStack extracted = this.getProxy().getStorage().getFluidInventory()
-                    .extractItems(ias, actionable, this.source);
-            if (extracted == null) return null;
-            return extracted.getFluidStack();
+            final long extracted = this.getProxy().getStorage().getInventory()
+                    .extract(AEFluidKey.of(fs), fs.amount, actionable, this.source);
+            if (extracted <= 0) return null;
+            final FluidStack result = fs.copy();
+            result.amount = (int) extracted;
+            return result;
         } catch (final GridAccessException ignored) {}
         return null;
     }
@@ -104,9 +103,15 @@ public class TileFluidBuffer extends AENetworkTile implements IAEFluidInventory,
     }
 
     public IAEFluidStack getAEStoreFluidStack() {
+        final IAEFluidStack config = this.getAEFluidStack();
+        return config == null ? null : this.getStored(config.getKey());
+    }
+
+    private IAEFluidStack getStored(@Nullable AEKey key) {
+        if (key == null) return null;
         try {
-            return this.getProxy().getStorage().getFluidInventory().getStorageList()
-                    .findPrecise(this.getAEFluidStack());
+            final long amount = this.getProxy().getStorage().getInventory().getAmount(key);
+            return amount > 0 ? (IAEFluidStack) key.toAEStack(amount) : null;
         } catch (final GridAccessException ignored) {}
         return null;
     }

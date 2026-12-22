@@ -41,7 +41,9 @@ import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.IMEMonitorHandlerReceiver;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
@@ -302,10 +304,11 @@ public class TileFluidAutoFiller extends AENetworkInvTile
         if (this.getStorageGrid() == null) {
             return TickRateModulation.SLOWER;
         }
-        IAEItemStack nodAdded = getStorageGrid().getItemInventory()
-                .injectItems(this.returnStack, Actionable.SIMULATE, this.source);
-        if (nodAdded == null) {
-            getStorageGrid().getItemInventory().injectItems(this.returnStack, Actionable.MODULATE, this.source);
+        final MEStorage storage = getStorageGrid().getInventory();
+        final AEKey key = this.returnStack.getKey();
+        final long size = this.returnStack.getStackSize();
+        if (storage.insert(key, size, Actionable.SIMULATE, this.source) >= size) {
+            storage.insert(key, size, Actionable.MODULATE, this.source);
             this.returnStack = null;
             return TickRateModulation.SLEEP;
         } else {

@@ -41,7 +41,8 @@ import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.StorageHelper;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.settings.TickRates;
 import appeng.core.sync.packets.PacketTransitionEffect;
@@ -50,7 +51,6 @@ import appeng.me.GridAccessException;
 import appeng.server.ServerHelper;
 import appeng.util.IWorldCallable;
 import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
 
 public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
         implements IGridTickable, IWorldCallable<TickRateModulation> {
@@ -160,7 +160,7 @@ public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
      */
     private boolean storeEntityItem(final EntityItem entityItem) {
         if (!entityItem.isDead) {
-            final IAEItemStack overflow = this.storeItemStack(entityItem.getEntityItem());
+            final ItemStack overflow = this.storeItemStack(entityItem.getEntityItem());
 
             return this.handleOverflow(entityItem, overflow);
         }
@@ -174,16 +174,25 @@ public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
      * @param item {@link ItemStack} to store
      * @return the leftover items, which could not be stored inside the network
      */
-    private IAEItemStack storeItemStack(final ItemStack item) {
-        final IAEItemStack itemToStore = AEItemStack.create(item);
+    private ItemStack storeItemStack(final ItemStack item) {
         try {
             final IStorageGrid storage = this.getProxy().getStorage();
             final IEnergyGrid energy = this.getProxy().getEnergy();
-            final IAEItemStack overflow = Platform
-                    .poweredInsert(energy, storage.getItemInventory(), itemToStore, this.mySrc);
+            final long inserted = StorageHelper.poweredInsert(
+                    energy,
+                    storage.getInventory(),
+                    AEItemKey.of(item),
+                    item.stackSize,
+                    this.mySrc,
+                    Actionable.MODULATE);
 
-            this.isAccepting = overflow == null;
+            this.isAccepting = inserted > 0 && inserted >= item.stackSize;
+            if (this.isAccepting) {
+                return null;
+            }
 
+            final ItemStack overflow = item.copy();
+            overflow.stackSize -= (int) inserted;
             return overflow;
         } catch (final GridAccessException e1) {
             // :P
@@ -197,17 +206,17 @@ public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
      * mark it as dead without any leftover amount.
      *
      * @param entityItem the entity to update or destroy
-     * @param overflow   the leftover {@link IAEItemStack}
+     * @param overflow   the leftover items
      * @return true, if the entity was changed otherwise false.
      */
-    private boolean handleOverflow(final EntityItem entityItem, final IAEItemStack overflow) {
-        if (overflow == null || overflow.getStackSize() == 0) {
+    private boolean handleOverflow(final EntityItem entityItem, final ItemStack overflow) {
+        if (overflow == null || overflow.stackSize == 0) {
             entityItem.setDead();
             return true;
         }
 
         final int oldStackSize = entityItem.getEntityItem().stackSize;
-        final int newStackSize = (int) overflow.getStackSize();
+        final int newStackSize = overflow.stackSize;
         final boolean changed = oldStackSize != newStackSize;
 
         entityItem.getEntityItem().stackSize = newStackSize;
@@ -220,7 +229,7 @@ public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
      *
      * @param overflow the item to spawn
      */
-    private void spawnOverflow(final IAEItemStack overflow) {
+    private void spawnOverflow(final ItemStack overflow) {
         if (overflow == null) {
             return;
         }
@@ -231,7 +240,7 @@ public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
         final double y = te.yCoord + this.getSide().offsetY + .5d;
         final double z = te.zCoord + this.getSide().offsetZ + .5d;
 
-        final EntityItem overflowEntity = new EntityItem(w, x, y, z, overflow.getItemStack());
+        final EntityItem overflowEntity = new EntityItem(w, x, y, z, overflow);
         overflowEntity.motionX = 0;
         overflowEntity.motionY = 0;
         overflowEntity.motionZ = 0;
@@ -382,10 +391,9 @@ public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
             final IStorageGrid storage = this.getProxy().getStorage();
 
             for (final ItemStack itemStack : itemStacks) {
-                final IAEItemStack itemToTest = AEItemStack.create(itemStack);
-                final IAEItemStack overflow = storage.getItemInventory()
-                        .injectItems(itemToTest, Actionable.SIMULATE, this.mySrc);
-                if (overflow == null || itemToTest.getStackSize() > overflow.getStackSize()) {
+                final long storable = storage.getInventory()
+                        .insert(AEItemKey.of(itemStack), itemStack.stackSize, Actionable.SIMULATE, this.mySrc);
+                if (storable > 0) {
                     canStore = true;
                 }
             }
@@ -409,7 +417,7 @@ public class PartAnnihilationPlane extends PartBaseAnnihilationPlane
         }
 
         for (final ItemStack snaggedItem : items) {
-            final IAEItemStack overflow = this.storeItemStack(snaggedItem);
+            final ItemStack overflow = this.storeItemStack(snaggedItem);
             this.spawnOverflow(overflow);
         }
     }

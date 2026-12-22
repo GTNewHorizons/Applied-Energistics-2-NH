@@ -5,19 +5,21 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
 
-import appeng.api.AEApi;
+import org.jspecify.annotations.Nullable;
+
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.networking.energy.IEnergyGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEFluidStack;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.common.entities.golems.EntityGolemBase;
 import thaumicenergistics.common.grid.WirelessAELink;
 import thaumicenergistics.common.integration.tc.GolemUpgradeTypes;
 import thaumicenergistics.common.items.ItemGolemWirelessBackpack;
-import thaumicenergistics.common.storage.AEEssentiaStack;
+import thaumicenergistics.common.storage.AEEssentiaKey;
 
 /**
  * Base AI script for golems wearing the {@link ItemGolemWirelessBackpack}.
@@ -93,161 +95,98 @@ public abstract class AIAENetworkGolem extends EntityAIBase {
         }
 
         /**
-         * Attempts to deposit the itemstack into the AE system. The {@code stack.stacksize} will change according to
-         * how many items were left over after the deposit.
-         *
-         * @param stack
+         * Reduces {@code stack.stackSize} by the deposited amount.
          */
         public void depositStack(final ItemStack stack) {
-            // Get the item monitor
-            IMEMonitor<IAEItemStack> monitor = this.getItemInventory();
-            if (monitor == null) {
+            MEStorage storage = this.getInventory();
+            if (storage == null) {
                 return;
             }
 
-            // Create the AE stack
-            IAEItemStack aeStack = AEApi.instance().storage().createItemStack(stack);
-
-            // Set size
-            int depositSize = Math.min(stack.stackSize, this.maxItemRate);
-            aeStack.setStackSize(depositSize);
-
-            // Deposit
-            IAEItemStack rejected = AEApi.instance().storage()
-                    .poweredInsert(this.getEnergyGrid(), monitor, aeStack, this.actionSource);
-            if (rejected != null) {
-                depositSize -= (int) rejected.getStackSize();
-            }
-
-            // Reduce stack by number of items deposited
-            stack.stackSize -= depositSize;
+            final long deposited = StorageHelper.poweredInsert(
+                    this.getEnergyGrid(),
+                    storage,
+                    AEItemKey.of(stack),
+                    Math.min(stack.stackSize, this.maxItemRate),
+                    this.actionSource,
+                    Actionable.MODULATE);
+            stack.stackSize -= (int) deposited;
         }
 
-        /**
-         * Extracts essentia from the network.
-         *
-         * @param aspect
-         * @param amount
-         * @param mode
-         * @return The amount extracted.
-         */
         public long extractEssentia(final Aspect aspect, final int amount, final Actionable mode) {
-            // Get the essentia monitor
-            IMEMonitor<AEEssentiaStack> monitor = this.getEssentiaMonitor();
-            if (monitor == null) {
+            MEStorage storage = this.getInventory();
+            if (storage == null) {
                 return 0;
             }
 
-            AEEssentiaStack extracted = monitor.extractItems(
-                    new AEEssentiaStack(aspect, Math.min(amount, this.maxEssentiaRate)),
-                    mode,
-                    this.actionSource);
-            if (extracted != null) {
-                return extracted.getStackSize();
-            }
-            return 0;
+            return storage
+                    .extract(AEEssentiaKey.of(aspect), Math.min(amount, this.maxEssentiaRate), mode, this.actionSource);
         }
 
-        /**
-         * Extracts fluids from the network.
-         *
-         * @param target
-         * @return
-         */
-        public FluidStack extractFluid(final FluidStack target) {
-            // Get the fluid monitor
-            IMEMonitor<IAEFluidStack> monitor = this.getFluidInventory();
-            if (monitor == null) {
+        public @Nullable FluidStack extractFluid(final FluidStack target) {
+            MEStorage storage = this.getInventory();
+            if (storage == null) {
                 return null;
             }
 
-            // Get power grid
             IEnergyGrid eGrid = this.getEnergyGrid();
             if (eGrid == null) {
                 return null;
             }
 
-            // Calculate request size
             long requestSize = Math.min(target.amount, this.maxFluidRate);
-
-            // Calculate power required
             double pwrReq = requestSize / 100.0;
             if (eGrid.extractAEPower(pwrReq, Actionable.SIMULATE, PowerMultiplier.CONFIG) < pwrReq) {
-                // Not enough power
                 return null;
             }
 
-            // Create the fluid stack
-            IAEFluidStack aeRequest = AEApi.instance().storage().createFluidStack(target);
-
-            // Set size
-            aeRequest.setStackSize(requestSize);
-
-            // Extract
-            IAEFluidStack extracted = monitor.extractItems(aeRequest, Actionable.MODULATE, this.actionSource);
-            if (extracted == null) {
+            final long extracted = storage
+                    .extract(AEFluidKey.of(target), requestSize, Actionable.MODULATE, this.actionSource);
+            if (extracted <= 0) {
                 return null;
             }
 
-            // Take power
-            pwrReq = extracted.getStackSize() / 100.0;
+            pwrReq = extracted / 100.0;
             eGrid.extractAEPower(pwrReq, Actionable.MODULATE, PowerMultiplier.CONFIG);
 
-            return extracted.getFluidStack();
+            final FluidStack result = target.copy();
+            result.amount = (int) extracted;
+            return result;
         }
 
-        /**
-         * Extracts items from the network.
-         *
-         * @param target
-         * @return Extracted stack.
-         */
-        public ItemStack extractStack(final ItemStack target) {
-            // Get the item monitor
-            IMEMonitor<IAEItemStack> monitor = this.getItemInventory();
-            if (monitor == null) {
+        public @Nullable ItemStack extractStack(final ItemStack target) {
+            MEStorage storage = this.getInventory();
+            if (storage == null) {
                 return null;
             }
 
-            // Create the AE stack
-            IAEItemStack aeRequest = AEApi.instance().storage().createItemStack(target);
-
-            // Set size
-            aeRequest.setStackSize(Math.min(target.stackSize, this.maxItemRate));
-
-            // Extract
-            IAEItemStack extracted = AEApi.instance().storage()
-                    .poweredExtraction(this.getEnergyGrid(), monitor, aeRequest, this.actionSource);
-            if (extracted == null) {
+            final long extracted = StorageHelper.poweredExtract(
+                    this.getEnergyGrid(),
+                    storage,
+                    AEItemKey.of(target),
+                    Math.min(target.stackSize, this.maxItemRate),
+                    this.actionSource,
+                    Actionable.MODULATE);
+            if (extracted <= 0) {
                 return null;
             }
 
-            return extracted.getItemStack();
+            final ItemStack result = target.copy();
+            result.stackSize = (int) extracted;
+            return result;
         }
 
-        /**
-         * Inserts essentia into the network.
-         *
-         * @param aspect
-         * @param amount
-         * @return Amount injected
-         */
         public long insertEssentia(final Aspect aspect, final int amount) {
-            // Get the essentia monitor
-            IMEMonitor<AEEssentiaStack> monitor = this.getEssentiaMonitor();
-            if (monitor == null) {
+            MEStorage storage = this.getInventory();
+            if (storage == null) {
                 return 0;
             }
 
-            // Calculate the amount to inject
-            int amountToInject = Math.min(amount, this.maxEssentiaRate);
-
-            AEEssentiaStack leftover = monitor
-                    .injectItems(new AEEssentiaStack(aspect, amountToInject), Actionable.MODULATE, this.actionSource);
-            if (leftover != null) {
-                return amountToInject - leftover.getStackSize();
-            }
-            return amountToInject;
+            return storage.insert(
+                    AEEssentiaKey.of(aspect),
+                    Math.min(amount, this.maxEssentiaRate),
+                    Actionable.MODULATE,
+                    this.actionSource);
         }
 
         /**
