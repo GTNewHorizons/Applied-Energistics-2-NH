@@ -36,7 +36,7 @@ def downgradeFunctionalTestClasses = tasks.register("downgradeFunctionalTestClas
 
 tasks.register(functionalTestSet.jarTaskName, Jar) {
     from(downgradeFunctionalTestClasses.map { it.outputMap.values() })
-    from(functionalTestSet.output.resourcesDir)
+    from(tasks.named(functionalTestSet.processResourcesTaskName))
     archiveClassifier.set("functionalTests")
     // we don't care about the version number here, keep it stable to avoid polluting the tmp directory
     archiveVersion.set("1.0")
