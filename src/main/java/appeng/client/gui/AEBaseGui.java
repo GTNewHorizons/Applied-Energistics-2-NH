@@ -55,6 +55,7 @@ import appeng.api.config.TerminalFontSize;
 import appeng.api.events.GuiScrollEvent;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
+import appeng.client.gui.slots.VirtualMEPatternSlot;
 import appeng.client.gui.slots.VirtualMEPhantomSlot;
 import appeng.client.gui.slots.VirtualMESlot;
 import appeng.client.gui.widgets.GuiQuantityButton;
@@ -408,7 +409,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
         final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
         if (virtualSlot != null && this.handleVirtualSlotClick(
                 virtualSlot,
-                btn == this.mc.gameSettings.keyBindPickBlock.getKeyCode() + 100 ? keyBindPickBlockAction : btn)) {
+                isPickBlock(virtualSlot, btn - 100) ? keyBindPickBlockAction : btn)) {
             this.draggedVirtualSlots.add(virtualSlot);
             return;
         }
@@ -429,12 +430,22 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
         super.mouseClicked(xCoord, yCoord, btn);
     }
 
+    private boolean isPickBlock(VirtualMESlot slot, int keyCode) {
+        if (keyCode == Keyboard.KEY_NONE) return false;
+        final var pickBlock = this.mc.gameSettings.keyBindPickBlock;
+        final int activeCode = pickBlock.getKeyCode();
+        if (activeCode != Keyboard.KEY_NONE) return keyCode == activeCode;
+
+        // Controlling can hide Pick Block when another binding uses Ctrl with the same key.
+        return slot instanceof VirtualMEPatternSlot && keyCode == pickBlock.keyCode && isCtrlKeyDown();
+    }
+
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
-        if (keyCode == this.mc.gameSettings.keyBindPickBlock.getKeyCode()) {
-            final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-            if (virtualSlot != null && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction)) return;
-        }
+        final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
+        if (virtualSlot != null && isPickBlock(virtualSlot, keyCode)
+                && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction))
+            return;
 
         if (this.isCloseKey(keyCode)) {
             this.flushPendingSync();
