@@ -1,27 +1,28 @@
 package thaumicenergistics.common.integration;
 
-import static thaumicenergistics.common.storage.AEEssentiaStackType.ESSENTIA_STACK_TYPE;
-
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Hashtable;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 
-import appeng.api.networking.IGrid;
-import appeng.api.networking.security.BaseActionSource;
-import appeng.api.networking.storage.IBaseMonitor;
+import com.gtnewhorizon.gtnhlib.util.ServerThreadUtil;
+
+import appeng.api.networking.storage.IStackWatcher;
+import appeng.api.networking.storage.IStackWatcherHost;
 import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.IMEMonitorHandlerReceiver;
-import appeng.api.storage.data.IItemList;
+import appeng.api.stacks.AEKey;
 import appeng.me.GridAccessException;
 import dan200.computercraft.api.lua.ILuaContext;
 import dan200.computercraft.api.lua.ILuaObject;
@@ -29,7 +30,7 @@ import dan200.computercraft.api.lua.LuaException;
 import dan200.computercraft.api.peripheral.IComputerAccess;
 import dan200.computercraft.api.peripheral.IPeripheral;
 import thaumcraft.api.aspects.Aspect;
-import thaumicenergistics.common.storage.AEEssentiaStack;
+import thaumicenergistics.common.storage.AEEssentiaKey;
 import thaumicenergistics.common.tiles.TileEssentiaProvider;
 
 /**
@@ -235,7 +236,7 @@ public class EssentiaProviderPeripheral implements IPeripheral, IEssentiaProvide
         }
     }
 
-    private class EssentiaWatcher implements IMEMonitorHandlerReceiver<AEEssentiaStack> {
+    private class EssentiaWatcher implements IStackWatcherHost {
 
         /**
          * Computers that are listening for specific updates. The Boolean value specifies if the computer is watching
@@ -258,10 +259,10 @@ public class EssentiaProviderPeripheral implements IPeripheral, IEssentiaProvide
          */
         private final Object threadLock = new Object();
 
-        /**
-         * True if this is attached to the network monitor.
-         */
-        private boolean isReceving = false;
+        private @Nullable IStorageGrid watchedGrid;
+        private @Nullable IStackWatcher stackWatcher;
+
+        private final Map<AEKey, Long> lastAmounts = new HashMap<>();
 
         public EssentiaWatcher() {
             // Setup the lists
@@ -270,197 +271,151 @@ public class EssentiaProviderPeripheral implements IPeripheral, IEssentiaProvide
             this.anyWatchers = new HashSet<IComputerAccess>();
         }
 
-        /**
-         * Adds a computer to the watch list, or updates an existing computer's aspects.
-         *
-         * @param computer          Computer to add.
-         * @param aspectsOfInterest Aspects to watch for. Can be null.
-         * @throws LuaException
-         * @throws InterruptedException
-         */
-        public void addComputerWatch(final IComputerAccess computer, final Set<Aspect> aspectsOfInterest)
+        public void addComputerWatch(final IComputerAccess computer, final @Nullable Set<Aspect> aspectsOfInterest)
                 throws LuaException, InterruptedException {
             synchronized (this.threadLock) {
-                // If the computer is already watching?
                 if (this.computerWatchers.containsKey(computer)) {
-                    // Was it watching for specific aspects?
                     if (this.computerWatchers.get(computer)) {
-                        // Remove the watches
                         this.removeComputerWatcher(computer);
                     }
                 }
 
-                // Is the computer watching specific aspects?
                 boolean specificWatches = false;
                 if (((aspectsOfInterest != null) && (aspectsOfInterest.size() > 0))) {
-                    // Computer has specific watches
                     specificWatches = true;
 
                     for (Aspect watchAspect : aspectsOfInterest) {
-                        // Are there other watchers for this aspect?
                         if (!this.aspectWatchers.containsKey(watchAspect)) {
-                            // New aspect
                             this.aspectWatchers.put(watchAspect, new HashSet<IComputerAccess>());
                         }
 
-                        // Add to the watch map
                         this.aspectWatchers.get(watchAspect).add(computer);
                     }
                 } else {
-                    // Computer is watching all aspects
                     this.anyWatchers.add(computer);
                 }
 
-                // Add the computer
                 this.computerWatchers.put(computer, specificWatches);
-
-                // Attached to monitor?
-                if (!this.isReceving) {
-                    // Get the monitor
-                    IMEMonitor<AEEssentiaStack> monitor = EssentiaProviderPeripheral.this.getProviderMonitor();
-                    if (monitor != null) {
-                        // Register
-                        try {
-                            monitor.addListener(
-                                    this,
-                                    EssentiaProviderPeripheral.this.getProvider().getProxy().getGrid());
-
-                            // Mark as receiving
-                            this.isReceving = true;
-                        } catch (GridAccessException e) {}
-                    }
-                }
             }
+            this.updateWatchedGrid();
         }
 
         @Override
-        public boolean isValid(final Object verificationToken) {
-            // Assume false
-            this.isReceving = false;
-            try {
-                IGrid grid = EssentiaProviderPeripheral.this.getProvider().getProxy().getGrid();
-                if (verificationToken == grid) {
-                    synchronized (this.threadLock) {
-                        // Only valid if there are computer watchers
-                        this.isReceving = (this.computerWatchers.size() > 0);
+        public void updateWatcher(final IStackWatcher newWatcher) {
+            this.lastAmounts.clear();
+            if (this.watchedGrid != null) {
+                this.watchedGrid.getInventory().forEachAmount((key, amount) -> {
+                    if (key instanceof AEEssentiaKey) {
+                        this.lastAmounts.put(key, amount);
                     }
-                }
-            } catch (GridAccessException e) {
-                return false;
+                });
             }
+            newWatcher.watchAll(true);
+        }
 
-            return this.isReceving;
+        private void updateWatchedGrid() {
+            final IStorageGrid grid = EssentiaProviderPeripheral.this.getProviderStorageGrid();
+            if (grid == null || grid == this.watchedGrid) {
+                return;
+            }
+            this.stopReceiving();
+            this.watchedGrid = grid;
+            this.stackWatcher = grid.createStackWatcher(this);
+        }
+
+        private void stopReceiving() {
+            if (this.watchedGrid != null && this.stackWatcher != null) {
+                this.watchedGrid.destroyStackWatcher(this.stackWatcher);
+            }
+            this.watchedGrid = null;
+            this.stackWatcher = null;
+            this.lastAmounts.clear();
+        }
+
+        private boolean hasComputers() {
+            synchronized (this.threadLock) {
+                return !this.computerWatchers.isEmpty();
+            }
         }
 
         public void onProviderBroken() {
             synchronized (this.threadLock) {
-                // Clear any watchers
                 this.anyWatchers.clear();
                 this.aspectWatchers.clear();
                 this.computerWatchers.clear();
             }
+            this.stopReceiving();
         }
 
         @Override
-        public void postChange(IBaseMonitor<AEEssentiaStack> monitor, Iterable<AEEssentiaStack> changes,
-                BaseActionSource actionSource) {
-            // Ensure the provider is there and active
+        public void onStackChange(final AEKey what, final long amount) {
+            if (!(what instanceof AEEssentiaKey essentia)) {
+                return;
+            }
+
             TileEssentiaProvider provider = EssentiaProviderPeripheral.this.getProvider();
             if (provider == null) {
-                // The provider is no longer valid, clear everything
                 this.onProviderBroken();
                 return;
             }
 
-            if (!provider.isActive()) {
-                // Provider is inactive, can't pass events
+            IStorageGrid providerGrid;
+            try {
+                providerGrid = provider.getProxy().getStorage();
+            } catch (GridAccessException e) {
+                providerGrid = null;
+            }
+
+            if (!this.hasComputers() || providerGrid != this.watchedGrid) {
+                this.stopReceiving();
                 return;
             }
 
+            final Long previous = this.lastAmounts.put(what, amount);
+            final long change = amount - (previous == null ? 0 : previous);
+            if (amount == 0) {
+                this.lastAmounts.remove(what);
+            }
+
+            if (change == 0 || !provider.isActive()) {
+                return;
+            }
+
+            // Sending an event takes a lock that a detaching computer holds while it waits for threadLock.
+            final Set<IComputerAccess> interestedComputers;
             synchronized (this.threadLock) {
-                Set<IComputerAccess> specificWatchers;
-                Set<IComputerAccess> invalidWatchers = null;
-                Object[] ccChange = null;
-
-                // For each change
-                for (AEEssentiaStack change : changes) {
-                    // Are there computers watching for any change?
-                    if (this.anyWatchers.size() > 0) {
-                        // Create the argument
-                        ccChange = new Object[] { change.getAspect().getName(), change.getStackSize() };
-
-                        for (IComputerAccess computer : this.anyWatchers) {
-                            try {
-                                // Queue the event
-                                EssentiaProviderPeripheral.this.sendEvent(computer, CCEvents.AspectUpdate, ccChange);
-                            } catch (Exception e) {
-                                // The watcher is no longer valid
-                                if (invalidWatchers == null) {
-                                    invalidWatchers = new HashSet<IComputerAccess>();
-                                }
-                                invalidWatchers.add(computer);
-                            }
-                        }
-                    }
-
-                    // Are there computers watching for this specific change?
-                    if ((specificWatchers = this.aspectWatchers.get(change.getAspect())) != null) {
-                        // Create the argument
-                        ccChange = new Object[] { change.getAspect().getName(), change.getStackSize() };
-
-                        // Update those watchers
-                        for (IComputerAccess computer : specificWatchers) {
-                            try {
-                                // Queue the event
-                                EssentiaProviderPeripheral.this.sendEvent(computer, CCEvents.AspectUpdate, ccChange);
-                            } catch (Exception e) {
-                                // The watcher is no longer valid
-                                if (invalidWatchers == null) {
-                                    invalidWatchers = new HashSet<IComputerAccess>();
-                                }
-                                invalidWatchers.add(computer);
-                            }
-                        }
-                    }
+                interestedComputers = new HashSet<>(this.anyWatchers);
+                final Set<IComputerAccess> specificWatchers = this.aspectWatchers.get(essentia.getAspect());
+                if (specificWatchers != null) {
+                    interestedComputers.addAll(specificWatchers);
                 }
+            }
 
-                // Remove any invalid watchers
-                if (invalidWatchers != null) {
-                    for (IComputerAccess badComputer : invalidWatchers) {
-                        this.removeComputerWatcher(badComputer);
-                    }
+            for (IComputerAccess computer : interestedComputers) {
+                try {
+                    EssentiaProviderPeripheral.this
+                            .sendEvent(computer, CCEvents.AspectUpdate, essentia.getAspect().getName(), change);
+                } catch (Exception e) {
+                    this.removeComputerWatcher(computer);
                 }
             }
         }
 
-        @Override
-        public void onListUpdate() {}
-
-        /**
-         * Removes a computer from the watch list.
-         *
-         * @param computer
-         * @throws LuaException
-         * @throws InterruptedException
-         */
         public void removeComputerWatcher(final IComputerAccess computer) {
             synchronized (this.threadLock) {
                 if (this.computerWatchers.containsKey(computer)) {
-                    // Was the computer watching for specific changes?
                     if (this.computerWatchers.get(computer)) {
-                        // Remove the mappings
                         for (Set<IComputerAccess> watchSet : this.aspectWatchers.values()) {
                             watchSet.remove(computer);
                         }
                     } else {
-                        // Remove the mapping
                         this.anyWatchers.remove(computer);
                     }
 
-                    // Remove the computer
                     this.computerWatchers.remove(computer);
                 }
             }
+            // onStackChange stops watching on the server thread once no computer is left.
         }
     }
 
@@ -520,33 +475,24 @@ public class EssentiaProviderPeripheral implements IPeripheral, IEssentiaProvide
         this.getProvider();
     }
 
-    /**
-     * Returns how much of an aspect is in the system from its tag.
-     *
-     * @param args
-     * @return
-     */
     @SuppressWarnings("null")
     private Object[] ccGetAmount(final Object[] args) throws LuaException, InterruptedException {
-        // Get the provider
-        TileEssentiaProvider provider = this.getProvider();
-
-        // Get the list of aspects
         List<Aspect> aspects = this.getAspectsFromArguments(args);
 
-        // Create the results
+        return callOnServerThread(() -> this.getAmounts(aspects));
+    }
+
+    private Object[] getAmounts(final List<Aspect> aspects) {
+        TileEssentiaProvider provider = this.getProvider();
+
         Object[] results = new Object[aspects.size()];
 
-        // Is the provider active?
         boolean providerActive = (provider != null ? provider.isActive() : false);
 
-        // For aspect, get the amount
         for (int index = 0; index < results.length; ++index) {
             if (providerActive) {
-                // Add the amount to the results
                 results[index] = provider.getAspectAmountInNetwork(aspects.get(index));
             } else {
-                // Provider is offline
                 results[index] = 0;
             }
         }
@@ -554,84 +500,51 @@ public class EssentiaProviderPeripheral implements IPeripheral, IEssentiaProvide
         return results;
     }
 
-    /**
-     * Gets the aspects stored in the network the provider is attached to.
-     *
-     * @return
-     */
     private Object[] ccGetAspects() throws LuaException, InterruptedException {
-
-        // Attempt to get the monitor
-        IMEMonitor<AEEssentiaStack> monitor;
-        if ((monitor = this.getProviderMonitor()) == null) {
-            return null;
-        }
-
-        // Get the list of aspects in the network
-        IItemList<AEEssentiaStack> essentiaList = monitor.getStorageList();
-
-        // Is there any essentia stored?
-        if (essentiaList.isEmpty()) {
-            // No essentia stored
-            return null;
-        }
-
-        // Create the array
-        Object[] ccList = new Object[essentiaList.size() * 2];
-
-        int index = 0;
-        for (AEEssentiaStack stack : essentiaList) {
-            // Set the name
-            ccList[index] = stack.getAspect().getName();
-
-            // Set the amount
-            ccList[index + 1] = stack.getStackSize();
-
-            // Inc the index
-            index += 2;
-        }
-
-        return ccList;
+        return callOnServerThread(this::getStoredAspects);
     }
 
-    /**
-     * Returns if the provider is online, or null if the provider is invalid.
-     *
-     * @return
-     */
+    private Object @Nullable [] getStoredAspects() {
+        final IStorageGrid grid = this.getProviderStorageGrid();
+        if (grid == null) {
+            return null;
+        }
+
+        final List<Object> ccList = new ArrayList<>();
+        grid.getInventory().forEachAmount((key, amount) -> {
+            if (key instanceof AEEssentiaKey essentia) {
+                ccList.add(essentia.getAspect().getName());
+                ccList.add(amount);
+            }
+        });
+
+        return ccList.isEmpty() ? null : ccList.toArray();
+    }
+
+    private static <T> T callOnServerThread(final Callable<T> task) throws InterruptedException {
+        try {
+            return ServerThreadUtil.callFromMainThread(task).get();
+        } catch (ExecutionException e) {
+            throw new RuntimeException(e.getCause());
+        }
+    }
+
     private Object[] ccGetOnline() throws LuaException, InterruptedException {
-        // Return the providers active state
-        return new Object[] { this.isProviderAvailable() };
+        return new Object[] { callOnServerThread(this::isProviderAvailable) };
     }
 
-    /**
-     * Registers a computer with the network watcher.
-     *
-     * @param computer
-     * @param args
-     * @throws LuaException
-     * @throws InterruptedException
-     */
     private boolean ccRegisterAsWatcher(final IComputerAccess computer, final Object[] args)
             throws LuaException, InterruptedException {
-        // No provider
-        if (!this.isProviderAvailable()) {
-            return false;
-        }
+        final Set<Aspect> aspects = args != null && args.length > 0 ? new HashSet<>(this.getAspectsFromArguments(args))
+                : null;
 
-        // Is the computer watching for specific aspects?
-        if ((args != null) && (args.length > 0)) {
-            // Create the aspect set
-            HashSet<Aspect> aspects = new HashSet<Aspect>(this.getAspectsFromArguments(args));
-
-            // Register for those aspects
+        return callOnServerThread(() -> {
+            if (!this.isProviderAvailable()) {
+                return false;
+            }
             this.watcher.addComputerWatch(computer, aspects);
-        } else {
-            // Register for all
-            this.watcher.addComputerWatch(computer, null);
-        }
-
-        return true;
+            return true;
+        });
     }
 
     /**
@@ -744,25 +657,17 @@ public class EssentiaProviderPeripheral implements IPeripheral, IEssentiaProvide
         return null;
     }
 
-    /**
-     * Gets the essentia monitor from the provider.
-     */
-    IMEMonitor<AEEssentiaStack> getProviderMonitor() {
-        // Get the provider
+    @Nullable
+    IStorageGrid getProviderStorageGrid() {
         TileEssentiaProvider provider = this.getProvider();
 
-        // Is the provider active?
-        if (!provider.isActive()) {
-            // Inactive
+        if (provider == null || !provider.isActive()) {
             return null;
         }
 
-        // Attempt to get the essentia monitor
         try {
-            IStorageGrid storageGrid = provider.getActionableNode().getGrid().getCache(IStorageGrid.class);
-            return (IMEMonitor<AEEssentiaStack>) storageGrid.getMEMonitor(ESSENTIA_STACK_TYPE);
+            return provider.getActionableNode().getGrid().getCache(IStorageGrid.class);
         } catch (NullPointerException npe) {
-            // Could not get the monitor
             return null;
         }
     }
