@@ -1,5 +1,7 @@
 
 import org.gradle.api.tasks.GradleBuild
+import xyz.wagyourtail.jvmdg.gradle.task.DowngradeJar
+import xyz.wagyourtail.jvmdg.gradle.task.files.DowngradeFiles
 
 // Builds without a reachable release tag need a version that dependent mods can compare
 if (version.toString() ==~ /[0-9a-f]{7,40}(?:[-+].*)?/) {
@@ -25,8 +27,16 @@ configurations { configs ->
     named(functionalTestSet.annotationProcessorConfigurationName).configure {it.extendsFrom(named("annotationProcessor").get())}
 }
 
+def downgradeFunctionalTestClasses = tasks.register("downgradeFunctionalTestClasses", DowngradeFiles) {
+    inputCollection = functionalTestSet.output.classesDirs
+    classpath = functionalTestSet.compileClasspath
+    multiReleaseOriginal = false
+    multiReleaseVersions = []
+}
+
 tasks.register(functionalTestSet.jarTaskName, Jar) {
-    from(functionalTestSet.output)
+    from(downgradeFunctionalTestClasses.map { it.outputMap.values() })
+    from(functionalTestSet.output.resourcesDir)
     archiveClassifier.set("functionalTests")
     // we don't care about the version number here, keep it stable to avoid polluting the tmp directory
     archiveVersion.set("1.0")
@@ -34,6 +44,10 @@ tasks.register(functionalTestSet.jarTaskName, Jar) {
 }
 tasks.named("assemble").configure {
     dependsOn(functionalTestSet.jarTaskName)
+}
+
+tasks.withType(DowngradeJar).matching { it.name == "downgradeApiJar" }.configureEach {
+    classpath = classpath + sourceSets.main.output
 }
 
 def functionalTestRunProperty = "ae2.withFunctionalTests"
