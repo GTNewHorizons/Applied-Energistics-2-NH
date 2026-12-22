@@ -55,6 +55,7 @@ import appeng.api.config.TerminalFontSize;
 import appeng.api.events.GuiScrollEvent;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
+import appeng.client.gui.slots.VirtualMEPatternSlot;
 import appeng.client.gui.slots.VirtualMEPhantomSlot;
 import appeng.client.gui.slots.VirtualMESlot;
 import appeng.client.gui.widgets.GuiQuantityButton;
@@ -406,11 +407,13 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
         this.holdingNEIItem = null;
 
         final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-        if (virtualSlot != null && this.handleVirtualSlotClick(
-                virtualSlot,
-                btn == this.mc.gameSettings.keyBindPickBlock.getKeyCode() + 100 ? keyBindPickBlockAction : btn)) {
-            this.draggedVirtualSlots.add(virtualSlot);
-            return;
+        if (virtualSlot != null) {
+            final boolean pickBlock = virtualSlot instanceof VirtualMEPatternSlot ? btn == 2
+                    : btn == this.mc.gameSettings.keyBindPickBlock.getKeyCode() + 100;
+            if (this.handleVirtualSlotClick(virtualSlot, pickBlock ? keyBindPickBlockAction : btn)) {
+                this.draggedVirtualSlots.add(virtualSlot);
+                return;
+            }
         }
 
         if (btn == 1) {
@@ -431,9 +434,11 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
-        if (keyCode == this.mc.gameSettings.keyBindPickBlock.getKeyCode()) {
+        if (keyCode != Keyboard.KEY_NONE && keyCode == this.mc.gameSettings.keyBindPickBlock.getKeyCode()) {
             final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-            if (virtualSlot != null && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction)) return;
+            if (virtualSlot != null && !(virtualSlot instanceof VirtualMEPatternSlot)
+                    && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction))
+                return;
         }
 
         if (this.isCloseKey(keyCode)) {
