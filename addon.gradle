@@ -64,5 +64,6 @@ if (withFunctionalTests || isCi) {
 }
 
 if (withFunctionalTests) {
+    tasks.named("runServer", JavaExec).configure { it.jvmArgs("-Dae2.functionalTests.stopServer=true") }
     tasks.named("runClient", JavaExec).configure(addFunctionalTestsToRun)
 }
