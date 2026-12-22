@@ -33,15 +33,48 @@ import appeng.util.Platform;
 
 public class StorageHelper {
 
+    public static final int MIN_X = 1;
+    public static final int MIN_Y = 65;
+    public static final int MIN_Z = 1;
+
     private static final int CHUNK_COORDINATE_SHIFT = 4;
 
+    private static final int FRAME_THICKNESS = 1;
+
     private static StorageHelper instance;
+
+    /**
+     * Checks whether the box stays within the outer faces of the Matrix Frame around a cell.
+     */
+    static boolean isWithinFrame(WorldCoord size, AxisAlignedBB box) {
+        return box.minX >= MIN_X - FRAME_THICKNESS && box.maxX <= MIN_X + size.x + FRAME_THICKNESS
+                && box.minY >= MIN_Y - FRAME_THICKNESS
+                && box.maxY <= MIN_Y + size.y + FRAME_THICKNESS
+                && box.minZ >= MIN_Z - FRAME_THICKNESS
+                && box.maxZ <= MIN_Z + size.z + FRAME_THICKNESS;
+    }
 
     public static StorageHelper getInstance() {
         if (instance == null) {
             instance = new StorageHelper();
         }
         return instance;
+    }
+
+    /**
+     * Teleports a player to the first unobstructed position at or above the destination, like a vanilla respawn.
+     */
+    public void teleportPlayerToFreeSpace(EntityPlayerMP player, World world, double x, double y, double z) {
+        // Collision checks ignore unloaded chunks
+        world.getChunkFromBlockCoords(MathHelper.floor_double(x), MathHelper.floor_double(z));
+
+        double radius = player.width / 2;
+        AxisAlignedBB box = AxisAlignedBB
+                .getBoundingBox(x - radius, y, z - radius, x + radius, y + player.height, z + radius);
+        while (!world.getCollidingBoundingBoxes(player, box).isEmpty()) {
+            box.offset(0, 1, 0);
+        }
+        teleportEntity(player, new TelDestination(world, x, box.minY, z));
     }
 
     /**
