@@ -27,10 +27,9 @@ import appeng.api.networking.security.BaseActionSource;
 import appeng.api.parts.IPatternTerminal;
 import appeng.api.storage.ConfigInventory;
 import appeng.api.storage.IConfigInventoryHost;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.StackConfigInventory;
 import appeng.api.storage.StorageName;
-import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.sync.GuiBridge;
@@ -251,9 +250,9 @@ public class PartPatternTerminal extends AbstractPartTerminal implements IConfig
     }
 
     @Override
-    public boolean encode(IEnergySource powerSource, IMEMonitor<IAEItemStack> itemMonitor,
-            BaseActionSource actionSource, String auther, World world) {
-        return PatternEncodingHelper.encode(this, powerSource, itemMonitor, actionSource, auther, world);
+    public boolean encode(IEnergySource powerSource, MEStorage storage, BaseActionSource actionSource, String auther,
+            World world) {
+        return PatternEncodingHelper.encode(this, powerSource, storage, actionSource, auther, world);
     }
 
     @Override

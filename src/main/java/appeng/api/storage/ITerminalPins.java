@@ -3,11 +3,11 @@ package appeng.api.storage;
 import net.minecraft.entity.player.EntityPlayer;
 
 import appeng.api.networking.IGrid;
-import appeng.items.contents.PinsHandler;
+import appeng.items.contents.TerminalPins;
 
 public interface ITerminalPins {
 
-    PinsHandler getPinsHandler(EntityPlayer player);
+    TerminalPins getPins(EntityPlayer player);
 
     IGrid getGrid();
 }

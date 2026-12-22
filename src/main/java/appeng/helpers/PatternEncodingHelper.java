@@ -18,15 +18,16 @@ import net.minecraft.world.World;
 import com.google.common.collect.ImmutableList;
 
 import appeng.api.AEApi;
+import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.parts.IPatternTerminal;
 import appeng.api.parts.IPatternTerminal.PatternEncodeListener;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.StackConfigInventory;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEStack;
 import appeng.items.misc.ItemTunnelPattern;
 import appeng.util.Platform;
@@ -102,15 +103,14 @@ public class PatternEncodingHelper {
         return null;
     }
 
-    static public boolean encode(IPatternTerminal terminal, IEnergySource powerSource,
-            IMEMonitor<IAEItemStack> itemMonitor, BaseActionSource actionSource, String auther, World world) {
+    static public boolean encode(IPatternTerminal terminal, IEnergySource powerSource, MEStorage storage,
+            BaseActionSource actionSource, String auther, World world) {
         IInventory pattern = terminal.getInventoryByName("pattern");
         ItemStack output = pattern.getStackInSlot(1);
 
         final IAEStack<?>[] in = getInputs(terminal);
         final IAEStack<?>[] out = getOutputs(terminal, world);
 
-        // if there is no input, this would be silly.
         if (in == null) {
             return false;
         }
@@ -122,7 +122,6 @@ public class PatternEncodingHelper {
                 ? ItemTunnelPattern.getTunnelUuid(output)
                 : null;
 
-        // first check the output slots, should either be null, or a pattern
         if (output != null) {
             if (!IPatternTerminal.isEncodedPattern(output)) {
                 return false;
@@ -137,12 +136,14 @@ public class PatternEncodingHelper {
                     pattern.setInventorySlotContents(0, null);
                 }
             } else if (blank == null) {
-                IAEItemStack extracted = Platform.poweredExtraction(
+                final long extracted = StorageHelper.poweredExtract(
                         powerSource,
-                        itemMonitor,
-                        IPatternTerminal.createBlankPattern(),
-                        actionSource);
-                if (extracted == null || extracted.getStackSize() <= 0) {
+                        storage,
+                        IPatternTerminal.blankPatternKey(),
+                        1,
+                        actionSource,
+                        Actionable.MODULATE);
+                if (extracted <= 0) {
                     return false;
                 }
             } else {
@@ -150,7 +151,6 @@ public class PatternEncodingHelper {
             }
         }
 
-        // add a new encoded pattern.
         if (terminal.isCraftingRecipe()) {
             output = AEApi.instance().definitions().items().encodedPattern().maybeStack(1).orNull();
         } else if (inputOnly) {
@@ -162,7 +162,6 @@ public class PatternEncodingHelper {
             return false;
         }
 
-        // encode the slot.
         final NBTTagCompound encodedValue = new NBTTagCompound();
 
         final NBTTagList tagIn = new NBTTagList();

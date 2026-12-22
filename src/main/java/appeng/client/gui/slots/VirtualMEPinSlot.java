@@ -38,7 +38,7 @@ public class VirtualMEPinSlot extends VirtualMEMonitorableSlot {
 
     @Override
     public @Nullable IAEStack<?> getAEStack() {
-        return this.repo.getAEPin(this.slotIndex);
+        return this.isCraftingSlot ? this.repo.getCraftingPin(this.slotIndex) : this.repo.getPlayerPin(this.slotIndex);
     }
 
     /**
