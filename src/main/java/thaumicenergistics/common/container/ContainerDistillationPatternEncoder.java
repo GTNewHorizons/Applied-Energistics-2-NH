@@ -349,8 +349,12 @@ public class ContainerDistillationPatternEncoder extends AEBaseContainer impleme
         }
 
         if (wholeStack && this.slotPatternsBlank.getHasStack()) {
-            pattern.stackSize += this.slotPatternsBlank.getStack().stackSize;
-            this.slotPatternsBlank.putStack(null);
+            int space = pattern.getMaxStackSize() - pattern.stackSize;
+            int copies = Math.min(space, this.slotPatternsBlank.getStack().stackSize);
+            if (copies > 0) {
+                this.slotPatternsBlank.decrStackSize(copies);
+                pattern.stackSize += copies;
+            }
         }
 
         this.cachedPattern = null;
