@@ -1,11 +1,7 @@
 
 import org.gradle.api.tasks.GradleBuild
-
-// Builds without a reachable release tag need a version that dependent mods can compare
-if (version.toString() ==~ /[0-9a-f]{7,40}(?:[-+].*)?/) {
-    version = "1.0.2-${version}"
-    ext.modVersion = version.toString()
-}
+import xyz.wagyourtail.jvmdg.gradle.task.DowngradeJar
+import xyz.wagyourtail.jvmdg.gradle.task.files.DowngradeFiles
 
 SourceSet functionalTestSet = null
 
@@ -25,8 +21,18 @@ configurations { configs ->
     named(functionalTestSet.annotationProcessorConfigurationName).configure {it.extendsFrom(named("annotationProcessor").get())}
 }
 
+def downgradeFunctionalTestClasses = tasks.register("downgradeFunctionalTestClasses", DowngradeFiles) {
+    inputCollection = functionalTestSet.output.classesDirs
+    classpath = functionalTestSet.compileClasspath
+    multiReleaseOriginal = false
+    multiReleaseVersions = []
+    // The task only registers outputs for inputs that exist at configuration time; without this a clean build packs an empty jar
+    outputs.dirs { outputMap.values() }
+}
+
 tasks.register(functionalTestSet.jarTaskName, Jar) {
-    from(functionalTestSet.output)
+    from(downgradeFunctionalTestClasses.map { it.outputCollection })
+    from(tasks.named(functionalTestSet.processResourcesTaskName))
     archiveClassifier.set("functionalTests")
     // we don't care about the version number here, keep it stable to avoid polluting the tmp directory
     archiveVersion.set("1.0")
@@ -34,6 +40,10 @@ tasks.register(functionalTestSet.jarTaskName, Jar) {
 }
 tasks.named("assemble").configure {
     dependsOn(functionalTestSet.jarTaskName)
+}
+
+tasks.withType(DowngradeJar).matching { it.name == "downgradeApiJar" }.configureEach {
+    classpath = classpath + sourceSets.main.output
 }
 
 def functionalTestRunProperty = "ae2.withFunctionalTests"
@@ -64,5 +74,6 @@ if (withFunctionalTests || isCi) {
 }
 
 if (withFunctionalTests) {
+    tasks.named("runServer", JavaExec).configure { it.jvmArgs("-Dae2.functionalTests.stopServer=true") }
     tasks.named("runClient", JavaExec).configure(addFunctionalTestsToRun)
 }
