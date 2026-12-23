@@ -22,10 +22,14 @@ import net.minecraft.nbt.NBTTagList;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.color.ColorResource;
+
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.gui.AEBaseGui;
 import appeng.container.implementations.CraftingCpuEntry;
+import appeng.core.AEConfig;
+import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.util.Platform;
 import appeng.util.ReadableNumberConverter;
@@ -36,8 +40,8 @@ public final class GuiCraftingDependencyGraph extends Gui {
     public static final int LEFT = 8;
     public static final int TOP = 19;
     private static final int NODE_W = 120, NODE_H = 30, COL_W = 185, ROW_H = 56;
-    private static final int CANVAS = 0xffdcdcdc, CRAFT = 0xffa3c795, SCHEDULED = 0xffe8e4c5, DONE = 0xffc9c9c9;
-    private static final int SELECTION_SHADE = 0x85dcdcdc;
+    static final String TEXTURE = "guis/craftinggraph.png";
+    private static final int WINDOW_TEXTURE_SIZE = 96;
     private static final int FLIGHT_MS = 450, ENDPOINT_HOLD_MS = 25, STAGGER_MS = 70, MAX_FLIGHTS = 120;
     private final List<Node> nodes = new ArrayList<>();
     private final List<Flight> flights = new ArrayList<>();
@@ -79,7 +83,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         private CraftingCpuEntry displayedEntry;
         private boolean statusDirty = true;
         private String firstLine, secondLine;
-        private int background, firstColor, secondColor;
+        private ColorResource background, firstColor, secondColor;
 
         Node(NBTTagCompound tag) {
             stack = Platform.readStackNBT(tag);
@@ -159,6 +163,21 @@ public final class GuiCraftingDependencyGraph extends Gui {
         }
     }
 
+    /** Draws the window around the graph, including the frame and canvas behind it. */
+    public static void drawWindow(AEBaseGui gui, int x, int y, int width, int height) {
+        gui.bindTexture(TEXTURE);
+        gui.drawTextured9PatchRect(x, y, width, height, 0, 0, WINDOW_TEXTURE_SIZE, WINDOW_TEXTURE_SIZE);
+    }
+
+    /** Places the footer buttons in an evenly spaced row, starting at the left edge of the graph. */
+    public static void alignFooter(int guiLeft, GuiButton... buttons) {
+        int x = guiLeft + LEFT;
+        for (GuiButton button : buttons) {
+            button.xPosition = x;
+            x += button.width + 2;
+        }
+    }
+
     public void reset() {
         nodes.clear();
         flights.clear();
@@ -178,6 +197,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         else if (!full && nodes.isEmpty()) return;
         NBTTagList entries = data.getTagList("nodes", 10);
         long now = Minecraft.getSystemTime();
+        boolean animate = !baseline && AEConfig.instance.animateCraftingGraph;
         expireFlights(now);
         for (int i = 0; i < entries.tagCount(); i++) {
             NBTTagCompound tag = entries.getCompoundTagAt(i);
@@ -191,7 +211,8 @@ public final class GuiCraftingDependencyGraph extends Gui {
             if (!baseline && received > node.returns) {
                 node.receivedAt = now;
                 // The CPU reports receipts by item and cannot distinguish between competing producers
-                if (!full && node.byproduct
+                if (animate && !full
+                        && node.byproduct
                         && node.in.size() == 1
                         && node.stack != null
                         && flights.size() < MAX_FLIGHTS) {
@@ -209,7 +230,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
             Edge edge = source.edgeTo(target);
             edge.product = tag.getBoolean("product");
             long pushes = tag.getLong("pushes");
-            if (!baseline && source.stack != null) {
+            if (animate && source.stack != null) {
                 int count = (int) Math.min(3L, pushes - edge.pushes);
                 for (int j = 0; j < count && flights.size() < MAX_FLIGHTS; j++) {
                     flights.add(new Flight(edge, now + j * STAGGER_MS));
@@ -539,19 +560,20 @@ public final class GuiCraftingDependencyGraph extends Gui {
         GL11.glPushAttrib(GL11.GL_SCISSOR_BIT | GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
-        drawRect(LEFT - 1, TOP - 1, LEFT + width + 1, TOP + height + 1, 0xffffffff);
-        drawRect(LEFT - 1, TOP - 1, LEFT + width, TOP + height, 0xff373737);
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor(
                 (guiLeft + LEFT) * scale,
                 mc.displayHeight - (guiTop + TOP + height) * scale,
                 width * scale,
                 height * scale);
-        drawRect(LEFT, TOP, LEFT + width, TOP + height, CANVAS);
         drawDots(width, height);
         if (nodes.isEmpty()) {
             String message = GuiText.NoCraftingJobs.getLocal();
-            font.drawString(message, LEFT + (width - font.getStringWidth(message)) / 2, TOP + height / 2, 0x555555);
+            font.drawString(
+                    message,
+                    LEFT + (width - font.getStringWidth(message)) / 2,
+                    TOP + height / 2,
+                    ColorUtils.craftingGraphMutedText.getColor());
         }
         GL11.glPushMatrix();
         GL11.glTranslatef(LEFT, TOP, 0);
@@ -583,7 +605,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
                     (int) Math.floor(camY),
                     (int) Math.ceil(right),
                     (int) Math.ceil(bottom),
-                    SELECTION_SHADE);
+                    ColorUtils.craftingGraphSelectionShade.getColor());
             GL11.glPopAttrib();
             Node foreground = drawLayer(gui, mx, my, right, bottom, pixelsPerUnit, status, now, true);
             if (foreground != null) hovered = foreground;
@@ -637,9 +659,10 @@ public final class GuiCraftingDependencyGraph extends Gui {
                     || n.y + NODE_H + border < camY
                     || n.y - border > bottom)
                 continue;
-            int borderColor = output ? 0x1e1e1e : 0x555555;
-            if (selected != null) borderColor = n.highlighted ? 0x126186 : 0x737373;
-            t.setColorOpaque_I(borderColor);
+            ColorResource borderColor = output ? ColorUtils.craftingGraphGoalBorder : ColorUtils.craftingGraphBorder;
+            if (selected != null) borderColor = n.highlighted ? ColorUtils.craftingGraphSelectedBorder
+                    : ColorUtils.craftingGraphDimmedBorder;
+            t.setColorOpaque_I(borderColor.getColor());
             addQuad(t, n.x - border, n.y - border, n.x + NODE_W + border, n.y + NODE_H + border);
         }
         t.draw();
@@ -653,7 +676,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
             if (n.highlighted != highlighted) continue;
             if (n.x + NODE_W < camX || n.x > right || n.y + NODE_H < camY || n.y > bottom || n.stack == null) continue;
             drawCard(gui, font, n, n.statusEntry(status), now, pixelsPerUnit, iconScale);
-            if (n.pattern && n.multiplePatterns) drawWarning(n.x + NODE_W - 14, n.y + NODE_H - 12);
+            if (n.pattern && n.multiplePatterns) drawWarning(gui, n.x + NODE_W - 14, n.y + NODE_H - 12);
             if (mx >= n.x && mx < n.x + NODE_W && my >= n.y && my < n.y + NODE_H) hovered = n;
         }
         drawFlights(gui, now, right, bottom, highlighted);
@@ -713,14 +736,17 @@ public final class GuiCraftingDependencyGraph extends Gui {
                         || Math.max(edge.y1, edge.y2) + stroke < camY
                         || Math.min(edge.y1, edge.y2) > bottom)
                     continue;
-                int color;
-                if (selected != null) color = highlighted ? 0x17688a : 0x9fa9ac;
-                else if (edge.product) color = 0x728898;
+                ColorResource color;
+                if (selected != null)
+                    color = highlighted ? ColorUtils.craftingGraphAccent : ColorUtils.craftingGraphDimmedLine;
+                else if (edge.product) color = ColorUtils.craftingGraphProductLine;
                 else {
                     CraftingCpuEntry target = edge.to.statusEntry(status);
-                    color = edge.remaining > 0 || (target != null && target.hasActiveAmount()) ? 0x5a5a5a : 0xadadad;
+                    color = edge.remaining > 0 || (target != null && target.hasActiveAmount())
+                            ? ColorUtils.craftingGraphLine
+                            : ColorUtils.craftingGraphIdleLine;
                 }
-                t.setColorOpaque_I(color);
+                t.setColorOpaque_I(color.getColor());
                 int turnY = edge.turnY(byproductLaneY);
                 if (edge.to.byproduct) {
                     // Drop through the producer's column gap, then cross below the main graph
@@ -734,18 +760,10 @@ public final class GuiCraftingDependencyGraph extends Gui {
         }
     }
 
-    private static void drawWarning(int x, int y) {
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        Tessellator t = Tessellator.instance;
-        t.startDrawing(GL11.GL_TRIANGLES);
-        t.setColorOpaque_I(0xb42322);
-        t.addVertex(x, y + 10, 0);
-        t.addVertex(x + 12, y + 10, 0);
-        t.addVertex(x + 6, y, 0);
-        t.draw();
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        drawRect(x + 5, y + 3, x + 7, y + 7, 0xffffffff);
-        drawRect(x + 5, y + 8, x + 7, y + 9, 0xffffffff);
+    private static void drawWarning(AEBaseGui gui, int x, int y) {
+        GL11.glColor4f(1, 1, 1, 1);
+        gui.bindTexture(TEXTURE);
+        gui.drawTexturedModalRect(x, y, 96, 64, 12, 10);
     }
 
     private void drawDots(int width, int height) {
@@ -754,7 +772,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
-        t.setColorOpaque_I(0xc7c7c7);
+        t.setColorOpaque_I(ColorUtils.craftingGraphDots.getColor());
         for (int x = LEFT + ox; x < LEFT + width; x += step) {
             for (int y = TOP + oy; y < TOP + height; y += step) {
                 addQuad(t, x, y, x + 1, y + 1);
@@ -775,10 +793,14 @@ public final class GuiCraftingDependencyGraph extends Gui {
     private void drawCard(AEBaseGui gui, FontRenderer font, Node n, CraftingCpuEntry entry, long now,
             float pixelsPerUnit, float iconScale) {
         if (n.statusDirty || n.displayedEntry != entry) updateCardStatus(font, n, entry);
-        drawRect(n.x, n.y, n.x + NODE_W, n.y + NODE_H, n.background);
+        drawRect(n.x, n.y, n.x + NODE_W, n.y + NODE_H, n.background.getColor());
         long age = now - n.receivedAt;
-        if (n.receivedAt != 0 && age >= 0 && age < 300)
-            drawRect(n.x, n.y, n.x + NODE_W, n.y + NODE_H, (int) (144 * (300 - age) / 300) << 24 | 0xffffff);
+        if (n.receivedAt != 0 && age >= 0 && age < 300) drawRect(
+                n.x,
+                n.y,
+                n.x + NODE_W,
+                n.y + NODE_H,
+                (int) (144 * (300 - age) / 300) << 24 | ColorUtils.craftingGraphReceivedFlash.getColor() & 0xffffff);
         float iconLeft = (n.x + 12 - camX - 8 * iconScale) * pixelsPerUnit;
         float iconTop = (n.y + 15 - camY - 8 * iconScale) * pixelsPerUnit;
         GL11.glPushMatrix();
@@ -787,13 +809,16 @@ public final class GuiCraftingDependencyGraph extends Gui {
         n.drawIcon(gui, 0, 0);
         GL11.glPopMatrix();
         if (n.label == null) n.label = font.trimStringToWidth(n.stack.getDisplayName(), NODE_W - 26);
-        font.drawString(n.label, n.x + 23, n.y + 4, n.background == DONE ? 0x707070 : 0x252525);
+        ColorResource labelColor = n.background == ColorUtils.craftingGraphDone ? ColorUtils.craftingGraphDoneText
+                : ColorUtils.craftingGraphText;
+        font.drawString(n.label, n.x + 23, n.y + 4, labelColor.getColor());
         if (n.firstLine == null && n.secondLine == null) return;
         GL11.glPushMatrix();
         GL11.glTranslatef(n.x + 23, n.y + 15, 0);
         GL11.glScalef(0.68f, 0.68f, 1);
-        if (n.firstLine != null) font.drawString(n.firstLine, 0, 0, n.firstColor);
-        if (n.secondLine != null) font.drawString(n.secondLine, 0, n.firstLine == null ? 0 : 10, n.secondColor);
+        if (n.firstLine != null) font.drawString(n.firstLine, 0, 0, n.firstColor.getColor());
+        if (n.secondLine != null)
+            font.drawString(n.secondLine, 0, n.firstLine == null ? 0 : 10, n.secondColor.getColor());
         GL11.glPopMatrix();
     }
 
@@ -803,14 +828,17 @@ public final class GuiCraftingDependencyGraph extends Gui {
         boolean active = entry != null && entry.hasActiveAmount();
         boolean pending = entry != null && entry.hasPendingAmount();
         boolean stored = entry != null && entry.hasStoredAmount();
-        n.background = active ? CRAFT : pending ? SCHEDULED : stored ? CANVAS : DONE;
-        if (planning) n.background = n.missing > 0 ? 0xffe9b6ae : n.pattern ? SCHEDULED : CANVAS;
-        else if (n.separateOutput && n.runsRemaining > 0) n.background = SCHEDULED;
+        n.background = active ? ColorUtils.craftingGraphCrafting
+                : pending ? ColorUtils.craftingGraphScheduled
+                        : stored ? ColorUtils.craftingGraphIdle : ColorUtils.craftingGraphDone;
+        if (planning) n.background = n.missing > 0 ? ColorUtils.craftingGraphMissing
+                : n.pattern ? ColorUtils.craftingGraphScheduled : ColorUtils.craftingGraphIdle;
+        else if (n.separateOutput && n.runsRemaining > 0) n.background = ColorUtils.craftingGraphScheduled;
         boolean showProgress = n == goal && goalProgress != null;
         String first = null, second = null;
-        int color = 0x404040, secondColor = 0x79541e;
+        ColorResource color = ColorUtils.guiTextColorGray, secondColor = ColorUtils.craftingGraphScheduledText;
         if (n.byproduct) {
-            n.background = CANVAS;
+            n.background = ColorUtils.craftingGraphIdle;
             first = GuiText.GraphByproduct.getLocal();
             if (!planning) {
                 long amount = entry == null ? 0 : entry.getStoredAmount();
@@ -828,7 +856,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
             if (showProgress) first = goalProgress;
             else if (active) {
                 first = GuiText.Crafting.getLocal() + ": " + n.shortAmount(entry.getActiveAmount());
-                color = 0x31582c;
+                color = ColorUtils.craftingGraphCraftingText;
             } else if (stored) first = GuiText.Stored.getLocal() + ": " + n.shortAmount(entry.getStoredAmount());
             if (n.separateOutput) {
                 second = n.runsRemaining > 0
@@ -838,7 +866,7 @@ public final class GuiCraftingDependencyGraph extends Gui {
             } else if (pending) second = GuiText.Scheduled.getLocal() + ": " + n.shortAmount(entry.getPendingAmount());
             else if (showProgress && active) {
                 second = GuiText.Crafting.getLocal() + ": " + n.shortAmount(entry.getActiveAmount());
-                secondColor = 0x31582c;
+                secondColor = ColorUtils.craftingGraphCraftingText;
             }
         }
         int width = (int) ((NODE_W - 26 - (n.pattern && n.multiplePatterns ? 13 : 0)) / 0.68f);

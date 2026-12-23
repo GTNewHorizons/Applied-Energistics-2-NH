@@ -88,6 +88,7 @@ public final class AEConfig extends Configuration implements IConfigurableObject
             "Brass", "Platinum", "Nickel", "Invar", "Aluminium", "Electrum", "Osmium", "Zinc" };
     public double oreDoublePercentage = 90.0;
     public boolean enableEffects = true;
+    public boolean animateCraftingGraph = true;
     public boolean useColoredCraftingStatus;
     public boolean previewBlocks;
     public int previewLineWidth;
@@ -390,6 +391,9 @@ public final class AEConfig extends Configuration implements IConfigurableObject
         this.disableColoredCableRecipesInNEI = this.get("Client", "disableColoredCableRecipesInNEI", true)
                 .getBoolean(true);
         this.enableEffects = this.get("Client", "enableEffects", true).getBoolean(true);
+        final Property animateCraftingGraph = this.get("Client", "animateCraftingGraph", true);
+        animateCraftingGraph.comment = "Show items moving along the connections of the crafting graph.";
+        this.animateCraftingGraph = animateCraftingGraph.getBoolean(true);
         this.useColoredCraftingStatus = this.get("Client", "useColoredCraftingStatus", true).getBoolean(true);
         this.previewBlocks = this.get("Client", "previewBlocks", true).getBoolean(true);
         this.previewLineWidth = this.get("Client", "previewLineWidth", 3).getInt(3);

@@ -9,6 +9,7 @@ import org.lwjgl.opengl.GL11;
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.widgets.GuiCraftingDependencyGraph.Edge;
 import appeng.client.gui.widgets.GuiCraftingDependencyGraph.Node;
+import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 
 /** Lists the direct neighbors of the selected crafting card in viewport coordinates. */
@@ -82,15 +83,24 @@ final class GraphConnectionsPanel extends Gui {
         GL11.glDepthFunc(GL11.GL_ALWAYS);
         GL11.glDepthMask(true);
         GL11.glDepthRange(1, 1);
-        drawRect(left, top, right, bottom(), 0xff555555);
+        GL11.glColor4f(1, 1, 1, 1);
+        gui.bindTexture(GuiCraftingDependencyGraph.TEXTURE);
+        // The 57 px texture splits into thirds, so the header keeps its 19 px height
+        gui.drawTextured9PatchRect(left, top, width, bottom() - top, 96, 0, 27, 57);
         GL11.glPopAttrib();
-        drawRect(left + 1, top + 1, right - 1, bottom() - 1, 0xffdedede);
-        drawRect(left + 1, top + 1, right - 1, listTop(), 0xffc4c4c4);
         String title = node.stack.getDisplayName();
-        font.drawString(font.trimStringToWidth(title, width - HEADER - 7), left + 5, top + 5, 0x252525);
-        font.drawString("×", right - 13, top + 5, contains(mx, my) && onClose(mx, my) ? 0x17688a : 0x454545);
+        int textColor = ColorUtils.craftingGraphText.getColor();
+        int mutedColor = ColorUtils.craftingGraphMutedText.getColor();
+        int accentColor = ColorUtils.craftingGraphAccent.getColor();
+        font.drawString(font.trimStringToWidth(title, width - HEADER - 7), left + 5, top + 5, textColor);
+        boolean closeHovered = contains(mx, my) && onClose(mx, my);
+        font.drawString(
+                "×",
+                right - 13,
+                top + 5,
+                closeHovered ? accentColor : ColorUtils.craftingGraphCloseText.getColor());
         if (rows == 0 && visibleRows > 0) {
-            font.drawString(GuiText.GraphNoConnections.getLocal(), left + 5, listTop() + 5, 0x555555);
+            font.drawString(GuiText.GraphNoConnections.getLocal(), left + 5, listTop() + 5, mutedColor);
         }
         String tooltip = null;
         for (int i = 0; i < visibleRows && rows > 0; i++) {
@@ -99,27 +109,27 @@ final class GraphConnectionsPanel extends Gui {
             Edge edge = edgeAt(node, row);
             if (edge == null) {
                 GuiText heading = row == suppliesHeader(node) ? GuiText.GraphSuppliesTo : GuiText.GraphReceivesFrom;
-                font.drawString(heading.getLocal(), left + 5, y + 5, 0x17688a);
+                font.drawString(heading.getLocal(), left + 5, y + 5, accentColor);
                 continue;
             }
             Node neighbor = edge.from == node ? edge.to : edge.from;
             if (neighbor.stack == null) continue;
             boolean hovered = mx >= left + 1 && mx < textRight + 3 && my >= y && my < y + ROW;
-            if (hovered) drawRect(left + 1, y, textRight + 3, y + ROW, 0xffb7d2de);
+            if (hovered) drawRect(left + 1, y, textRight + 3, y + ROW, ColorUtils.craftingGraphRowHover.getColor());
             neighbor.drawIcon(gui, left + 3, y + 1);
             String name = neighbor.stack.getDisplayName();
             int nameRight = textRight;
             if (!edge.product && edge.from.stack != null) {
                 String amount = edge.from.shortAmount(edge.remaining);
                 int amountX = textRight - font.getStringWidth(amount);
-                font.drawString(amount, amountX, y + 5, 0x555555);
+                font.drawString(amount, amountX, y + 5, mutedColor);
                 nameRight = amountX - 4;
             }
             font.drawString(
                     font.trimStringToWidth(name, Math.max(0, nameRight - left - 22)),
                     left + 22,
                     y + 5,
-                    0x252525);
+                    textColor);
             if (hovered) {
                 tooltip = name;
                 if (!edge.product && edge.from.stack != null) {
@@ -130,7 +140,12 @@ final class GraphConnectionsPanel extends Gui {
         }
         if (scrollable) {
             scrollbar.setLeft(right - 14).setTop(listTop()).setHeight(visibleRows * ROW);
-            drawRect(scrollbar.getLeft(), listTop(), right - 2, bottom() - 2, 0xffa6a6a6);
+            drawRect(
+                    scrollbar.getLeft(),
+                    listTop(),
+                    right - 2,
+                    bottom() - 2,
+                    ColorUtils.craftingGraphScrollbarTrack.getColor());
             scrollbar.draw(gui);
         }
         if (contains(mx, my) && my < listTop() && !onClose(mx, my) && font.getStringWidth(title) > width - HEADER - 7)

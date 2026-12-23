@@ -115,8 +115,8 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
     private final GuiCraftingDependencyGraph graph = new GuiCraftingDependencyGraph();
     private GuiSimpleImgButton graphButton;
     protected boolean graphOpen;
-    private GuiButton cancel;
-    private GuiAeButton suspend;
+    protected GuiButton cancel;
+    protected GuiAeButton suspend;
     private GuiImgButton toggleHideStored;
     private GuiImgButton changeAllow;
     private final GuiScrollbar listScrollBar = new GuiScrollbar();
@@ -346,6 +346,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
                 13 * 16 + 3,
                 (graphOpen ? GuiText.GraphListMode : GuiText.GraphPlanMode).getLocal());
         this.buttonList.add(graphButton);
+        if (graphOpen) GuiCraftingDependencyGraph.alignFooter(guiLeft, suspend, cancel);
         toggleHideStored.visible = !graphOpen;
         this.buttonList.add(this.toggleHideStored);
         this.buttonList.add(this.cancel);
@@ -731,7 +732,7 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
     @Override
     public void drawBG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
         if (graphOpen) {
-            drawGraphPanel(offsetX, offsetY);
+            GuiCraftingDependencyGraph.drawWindow(this, offsetX, offsetY, xSize, ySize);
             return;
         }
         this.bindTexture("guis/craftingcpu.png");
@@ -775,13 +776,6 @@ public class GuiCraftingCPU extends AEBaseGui implements IGuiTooltipHandler {
 
     public boolean graphIntersects(int x, int y, int w, int h) {
         return graphOpen && x < guiLeft + xSize && x + w > guiLeft && y < guiTop + ySize && y + h > guiTop - 4;
-    }
-
-    protected void drawGraphPanel(int x, int y) {
-        drawRect(x - 1, y - 1, x + xSize + 1, y + ySize + 1, 0xff181818);
-        drawRect(x, y, x + xSize, y + ySize, 0xff373737);
-        drawRect(x, y, x + xSize - 2, y + ySize - 2, 0xffffffff);
-        drawRect(x + 2, y + 2, x + xSize - 2, y + ySize - 2, 0xffc6c6c6);
     }
 
     @Override

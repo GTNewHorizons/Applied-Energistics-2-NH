@@ -255,6 +255,10 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                 20,
                 GuiText.Cancel.getLocal());
         this.buttonList.add(this.cancel);
+        if (displayMode == DisplayMode.GRAPH) {
+            GuiCraftingDependencyGraph.alignFooter(guiLeft, cancel, startWithFollow);
+            start.xPosition = guiLeft + xSize - GuiCraftingDependencyGraph.LEFT - start.width;
+        }
 
         this.switchTallMode = new GuiImgButton(
                 this.guiLeft - 18,
@@ -818,7 +822,8 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
                     this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, this.ySize);
                 }
             }
-            case TREE, GRAPH -> {
+            case GRAPH -> GuiCraftingDependencyGraph.drawWindow(this, offsetX, offsetY, xSize, ySize);
+            case TREE -> {
                 this.bindTexture("guis/craftingtree.png");
                 this.drawTextured9PatchRect(
                         offsetX,
