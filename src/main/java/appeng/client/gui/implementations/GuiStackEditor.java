@@ -10,13 +10,13 @@ import appeng.api.storage.data.IAEStack;
 import appeng.client.gui.slots.VirtualMESlotSingle;
 import appeng.client.gui.widgets.IDropToFillTextField;
 import appeng.client.gui.widgets.MEGuiTextField;
-import appeng.container.implementations.ContainerStackAmount;
+import appeng.container.implementations.ContainerStackEditor;
 import appeng.core.localization.ButtonToolTips;
 import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.helpers.Reflected;
 
-public class GuiStackAmount extends GuiAmount implements IDropToFillTextField {
+public class GuiStackEditor extends GuiAmount implements IDropToFillTextField {
 
     private enum Layout {
 
@@ -36,7 +36,7 @@ public class GuiStackAmount extends GuiAmount implements IDropToFillTextField {
             this.nameFieldY = nameFieldY;
         }
 
-        static Layout forEditor(ContainerStackAmount editor) {
+        static Layout forEditor(ContainerStackEditor editor) {
             if (!editor.canEditName()) return AMOUNT;
             return editor.canEditAmount() ? AMOUNT_AND_NAME : NAME;
         }
@@ -52,14 +52,14 @@ public class GuiStackAmount extends GuiAmount implements IDropToFillTextField {
 
     private Layout layout = Layout.AMOUNT;
     private String initialAmount = "";
-    private final ContainerStackAmount container;
+    private final ContainerStackEditor container;
     private final VirtualMESlotSingle slot;
     private final MEGuiTextField nameField = new MEGuiTextField(156, 12);
 
     @Reflected
-    public GuiStackAmount(final InventoryPlayer inventoryPlayer, final Object te) {
-        super(new ContainerStackAmount(inventoryPlayer, te));
-        this.container = (ContainerStackAmount) this.inventorySlots;
+    public GuiStackEditor(final InventoryPlayer inventoryPlayer, final Object te) {
+        super(new ContainerStackEditor(inventoryPlayer, te));
+        this.container = (ContainerStackEditor) this.inventorySlots;
 
         nameField.setUnfocusWithEnter(false);
         this.slot = new VirtualMESlotSingle(34, 53, 0, null);

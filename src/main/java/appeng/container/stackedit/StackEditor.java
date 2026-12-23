@@ -5,7 +5,7 @@ import java.util.function.IntFunction;
 import org.jspecify.annotations.Nullable;
 
 import appeng.container.AEBaseContainer;
-import appeng.container.implementations.ContainerStackAmount;
+import appeng.container.implementations.ContainerStackEditor;
 import appeng.container.sync.ActionHandler;
 import appeng.container.sync.StreamCodecs;
 import appeng.container.sync.SyncRegistrar;
@@ -40,7 +40,7 @@ public final class StackEditor {
         if (target == null || target.getStack() == null) return;
         if (!target.canEditAmount() && !target.canEditName()) return;
 
-        if (owner.openSubGui(GuiBridge.GUI_STACK_AMOUNT) instanceof ContainerStackAmount editor) {
+        if (owner.openSubGui(GuiBridge.GUI_STACK_EDITOR) instanceof ContainerStackEditor editor) {
             editor.bind(target);
         }
     }

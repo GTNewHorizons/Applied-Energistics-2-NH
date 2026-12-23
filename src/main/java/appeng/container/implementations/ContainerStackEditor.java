@@ -19,7 +19,7 @@ import appeng.container.sync.handlers.ObjectSyncHandler;
 import appeng.util.item.AEItemStack;
 
 @NullMarked
-public class ContainerStackAmount extends ContainerSubGui {
+public class ContainerStackEditor extends ContainerSubGui {
 
     private record Edit(long amount, @Nullable String name) {}
 
@@ -31,7 +31,7 @@ public class ContainerStackAmount extends ContainerSubGui {
     private @Nullable IStackEditTarget target;
     private @Nullable Runnable stackListener;
 
-    public ContainerStackAmount(final InventoryPlayer ip, final Object anchor) {
+    public ContainerStackEditor(final InventoryPlayer ip, final Object anchor) {
         super(ip, anchor);
         this.editAction = syncRegistrar().actionC2S("edit", StreamCodecs.<Edit>of(Edit.class.getName(), (buf, edit) -> {
             buf.writeLong(edit.amount());
