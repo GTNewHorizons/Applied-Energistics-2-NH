@@ -32,7 +32,6 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 
-import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizons.horizonqa.api.GameTestHelper;
 import com.gtnewhorizons.horizonqa.api.InventoryHelper;
 import com.gtnewhorizons.horizonqa.api.TestPos;
@@ -642,7 +641,6 @@ public class CraftingExecutionTests {
         return amount;
     }
 
-    @Desugar
     private record CraftingNetwork(TileController controller, TileDrive drive, TileCraftingStorageTile cpuStorage,
             TileCraftingTile cpuUnit, TileInterface blockInterface, TileMolecularAssembler assembler) {
 
