@@ -43,7 +43,6 @@ import appeng.container.slot.OptionalSlotRestrictedInput;
 import appeng.container.slot.SlotNormal;
 import appeng.container.slot.SlotRestrictedInput;
 import appeng.container.stackedit.IStackEditTarget;
-import appeng.container.stackedit.StackEditMode;
 import appeng.container.stackedit.StackEditor;
 import appeng.helpers.DualityInterface;
 import appeng.helpers.IInterfaceHost;
@@ -129,12 +128,7 @@ public class ContainerInterface extends ContainerUpgradeable implements IOptiona
             this.addSlotToContainer(new SlotNormal(this.myDuality.getStorage(), x, 8 + 18 * x, 15 + 18));
         }
 
-        this.configEditor = new StackEditor(
-                this,
-                this.syncRegistrar(),
-                "configEditor",
-                this::configTarget,
-                StackEditMode.AMOUNT);
+        this.configEditor = new StackEditor(this, this.syncRegistrar(), "configEditor", this::configTarget);
     }
 
     @Override

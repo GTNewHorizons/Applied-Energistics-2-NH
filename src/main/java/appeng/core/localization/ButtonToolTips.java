@@ -147,6 +147,7 @@ public enum ButtonToolTips implements Localization {
     HoldShiftProcessStack,
     RegisterContainerContent,
     ChangeAmount,
+    EditAmountAndName,
     RenameItem,
 
     SchedulingMode,

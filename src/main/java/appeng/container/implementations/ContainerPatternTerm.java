@@ -28,6 +28,8 @@ import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.jspecify.annotations.Nullable;
+
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
@@ -47,7 +49,6 @@ import appeng.container.slot.IOptionalSlotHost;
 import appeng.container.slot.SlotPatternTerm;
 import appeng.container.slot.SlotRestrictedInput;
 import appeng.container.stackedit.IStackEditTarget;
-import appeng.container.stackedit.StackEditMode;
 import appeng.container.stackedit.StackEditor;
 import appeng.container.sync.ActionHandler;
 import appeng.container.sync.StreamCodecs;
@@ -194,25 +195,8 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
             }
         });
         this.outputsSync = sync.aeStackInventory("outputs", this.outputs);
-        this.inputsEditor = new StackEditor(
-                this,
-                sync,
-                "inputsEditor",
-                slot -> IStackEditTarget.of(
-                        this.inputs,
-                        slot,
-                        stack -> this.craftingModeSupport && this.patternTerminal.isCraftingRecipe()
-                                ? stack.setStackSize(1)
-                                : stack),
-                StackEditMode.AMOUNT,
-                StackEditMode.NAME);
-        this.outputsEditor = new StackEditor(
-                this,
-                sync,
-                "outputsEditor",
-                slot -> IStackEditTarget.of(this.outputs, slot),
-                StackEditMode.AMOUNT,
-                StackEditMode.NAME);
+        this.inputsEditor = new StackEditor(this, sync, "inputsEditor", slot -> patternTarget(inputs, slot));
+        this.outputsEditor = new StackEditor(this, sync, "outputsEditor", slot -> patternTarget(outputs, slot));
 
         this.craftingModeSync = sync.booleanSync("craftingMode")
                 .onServerChange((oldValue, newValue) -> setCraftingMode(newValue))
@@ -624,6 +608,33 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
     @Override
     public boolean useRealItems() {
         return false;
+    }
+
+    private @Nullable IStackEditTarget patternTarget(IAEStackInventory inventory, int slot) {
+        if (slot < 0 || slot >= inventory.getSizeInventory()) return null;
+
+        return new IStackEditTarget() {
+
+            @Override
+            public @Nullable IAEStack<?> getStack() {
+                return inventory.getAEStackInSlot(slot);
+            }
+
+            @Override
+            public boolean canEditAmount() {
+                return inventory != inputs || !craftingModeSupport || !patternTerminal.isCraftingRecipe();
+            }
+
+            @Override
+            public boolean canEditName() {
+                return getStack() instanceof IAEItemStack;
+            }
+
+            @Override
+            public void setStack(IAEStack<?> stack) {
+                inventory.putAEStackInSlot(slot, canEditAmount() ? stack : stack.setStackSize(1));
+            }
+        };
     }
 
     public boolean isCraftingMode() {

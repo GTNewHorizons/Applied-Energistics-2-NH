@@ -16,7 +16,6 @@ import appeng.container.AEBaseContainer;
 import appeng.container.guisync.IGuiPacketWritable;
 import appeng.container.slot.SlotRestrictedInput;
 import appeng.container.stackedit.IStackEditTarget;
-import appeng.container.stackedit.StackEditMode;
 import appeng.container.stackedit.StackEditor;
 import appeng.container.sync.ActionHandler;
 import appeng.container.sync.StreamCodecs;
@@ -109,8 +108,7 @@ public class ContainerSuperMEReplenisher extends AEBaseContainer {
                 this,
                 sync,
                 "configEditor",
-                slot -> IStackEditTarget.of(this.getConfig(), slot),
-                StackEditMode.AMOUNT);
+                slot -> IStackEditTarget.of(this.getConfig(), slot));
 
         this.storedData = sync.object(
                 "storedData",

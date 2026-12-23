@@ -10,7 +10,6 @@
 
 package appeng.client.gui.implementations;
 
-import static appeng.server.ServerHelper.CONTAINER_INTERACTION_KEY;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
 import java.util.Collections;
@@ -498,12 +497,13 @@ public class GuiPatternTerm extends GuiMEMonitorable {
         if (hoveredSlot instanceof VirtualMEPatternSlot) {
             IAEStack<?> stackInSlot = hoveredSlot.getAEStack();
             if (stackInSlot != null) {
-                lines.add(ButtonToolTips.ChangeAmount.getLocal());
-            }
-            if (stackInSlot instanceof IAEItemStack) {
+                ButtonToolTips action = ButtonToolTips.ChangeAmount;
+                if (stackInSlot instanceof IAEItemStack) {
+                    action = craftingMode ? ButtonToolTips.RenameItem : ButtonToolTips.EditAmountAndName;
+                }
                 lines.add(
-                        ButtonToolTips.RenameItem
-                                .getLocal(GameSettings.getKeyDisplayString(CONTAINER_INTERACTION_KEY.getKeyCode())));
+                        action.getLocal(
+                                GameSettings.getKeyDisplayString(mc.gameSettings.keyBindPickBlock.getKeyCode())));
             }
         }
 

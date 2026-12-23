@@ -40,7 +40,6 @@ import appeng.client.gui.widgets.GuiToggleButton;
 import appeng.container.implementations.ContainerInterface;
 import appeng.container.slot.OptionalSlotFake;
 import appeng.container.slot.OptionalSlotRestrictedInput;
-import appeng.container.stackedit.StackEditMode;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.localization.ButtonToolTips;
@@ -384,7 +383,7 @@ public class GuiInterface extends GuiUpgradeable {
                 && config.isEnabled()
                 && this.mc.thePlayer.inventory.getItemStack() == null) {
             if (config.getHasStack()) {
-                ((ContainerInterface) this.cvb).configEditor.request(StackEditMode.AMOUNT, config.getSlotIndex());
+                ((ContainerInterface) this.cvb).configEditor.request(config.getSlotIndex());
             }
             return;
         }

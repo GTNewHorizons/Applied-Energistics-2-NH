@@ -14,6 +14,14 @@ public interface IStackEditTarget {
 
     void setStack(IAEStack<?> stack);
 
+    default boolean canEditAmount() {
+        return true;
+    }
+
+    default boolean canEditName() {
+        return false;
+    }
+
     static @Nullable IStackEditTarget of(final IAEStackInventory inventory, final int slot) {
         return of(inventory, slot, UnaryOperator.identity());
     }

@@ -58,13 +58,17 @@ public abstract class GuiAmount extends GuiSub {
         };
         this.amountTextField.x = this.guiLeft + 60;
         this.amountTextField.y = this.guiTop + 55;
-        this.amountTextField.setMaxStringLength(16);
+        this.amountTextField.setMaxStringLength(getAmountMaxLength());
         this.amountTextField.setFocused(true);
         this.amountTextField.setUnfocusWithEnter(false);
         if (previousText != null) {
             this.amountTextField.setText(previousText);
         }
         this.updateTextFieldTooltip();
+    }
+
+    protected int getAmountMaxLength() {
+        return 16;
     }
 
     protected int getButtonQtyByIndex(int index) {
@@ -194,7 +198,7 @@ public abstract class GuiAmount extends GuiSub {
     @Override
     protected void mouseClicked(int xCoord, int yCoord, int btn) {
         super.mouseClicked(xCoord, yCoord, btn);
-        this.amountTextField.mouseClickedNoFocusDrop(xCoord, yCoord, btn);
+        if (isAmountTextFieldVisible()) this.amountTextField.mouseClickedNoFocusDrop(xCoord, yCoord, btn);
     }
 
     @Override
@@ -218,7 +222,7 @@ public abstract class GuiAmount extends GuiSub {
             resultL = 0;
         }
 
-        resultL += i;
+        resultL = i > 0 && resultL > Long.MAX_VALUE - i ? Long.MAX_VALUE : resultL + i;
         if (resultL < 1) {
             resultL = 1;
         }
@@ -228,24 +232,18 @@ public abstract class GuiAmount extends GuiSub {
     }
 
     protected int getAmount() {
-        String out = this.amountTextField.getText();
-        double resultD = Calculator.conversion(out);
-
-        if (resultD <= 0 || Double.isNaN(resultD)) {
-            return 0;
-        } else {
-            return (int) ArithHelper.round(resultD, 0);
-        }
+        return (int) Math.min(Integer.MAX_VALUE, getAmountLong());
     }
 
     protected long getAmountLong() {
-        String out = this.amountTextField.getText();
-        double resultD = Calculator.conversion(out);
-
-        if (resultD <= 0 || Double.isNaN(resultD)) {
+        String text = amountTextField.getText();
+        if (text.isEmpty()) return 0;
+        try {
+            if (text.chars().allMatch(Character::isDigit)) return Long.parseLong(text);
+            double result = Calculator.conversion(text);
+            return result > 0 ? (long) ArithHelper.round(result, 0) : 0;
+        } catch (NumberFormatException e) {
             return 0;
-        } else {
-            return (long) ArithHelper.round(resultD, 0);
         }
     }
 
@@ -255,14 +253,7 @@ public abstract class GuiAmount extends GuiSub {
 
     protected void updateTextFieldTooltip() {
         final String text = this.amountTextField.getText();
-        final long amount;
-
-        try {
-            amount = this.getAmountLong();
-        } catch (final NumberFormatException e) {
-            this.amountTextField.setMessage("");
-            return;
-        }
+        final long amount = getAmountLong();
 
         final boolean containsNonDigit = text.chars().anyMatch(ch -> !Character.isDigit(ch));
         if (amount >= 1 && containsNonDigit) {

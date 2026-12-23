@@ -55,7 +55,6 @@ import appeng.api.config.TerminalFontSize;
 import appeng.api.events.GuiScrollEvent;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
-import appeng.client.gui.slots.VirtualMEPatternSlot;
 import appeng.client.gui.slots.VirtualMEPhantomSlot;
 import appeng.client.gui.slots.VirtualMESlot;
 import appeng.client.gui.widgets.GuiQuantityButton;
@@ -409,8 +408,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
 
         final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
         if (virtualSlot != null) {
-            final boolean pickBlock = virtualSlot instanceof VirtualMEPatternSlot ? btn == 2
-                    : btn == this.mc.gameSettings.keyBindPickBlock.getKeyCode() + 100;
+            final boolean pickBlock = btn == this.mc.gameSettings.keyBindPickBlock.getKeyCode() + 100;
             if (this.handleVirtualSlotClick(virtualSlot, pickBlock ? keyBindPickBlockAction : btn)) {
                 this.draggedVirtualSlots.add(virtualSlot);
                 return;
@@ -437,9 +435,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
     protected void keyTyped(char typedChar, int keyCode) {
         if (keyCode != Keyboard.KEY_NONE && keyCode == this.mc.gameSettings.keyBindPickBlock.getKeyCode()) {
             final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-            if (virtualSlot != null && !(virtualSlot instanceof VirtualMEPatternSlot)
-                    && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction))
-                return;
+            if (virtualSlot != null && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction)) return;
         }
 
         if (this.isCloseKey(keyCode)) {

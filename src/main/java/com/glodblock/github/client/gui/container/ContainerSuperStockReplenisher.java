@@ -25,7 +25,6 @@ import appeng.container.ContainerOpenContext;
 import appeng.container.PrimaryGui;
 import appeng.container.slot.SlotRestrictedInput;
 import appeng.container.stackedit.IStackEditTarget;
-import appeng.container.stackedit.StackEditMode;
 import appeng.container.stackedit.StackEditor;
 import appeng.container.sync.SyncManager;
 import appeng.container.sync.handlers.AEStackInventorySyncHandler;
@@ -69,14 +68,12 @@ public class ContainerSuperStockReplenisher extends AEBaseContainer {
                 this,
                 sm.root(),
                 "fluidConfigEditor",
-                slot -> IStackEditTarget.of(this.configFluids, slot, ContainerSuperStockReplenisher::clampToInt),
-                StackEditMode.AMOUNT);
+                slot -> IStackEditTarget.of(this.configFluids, slot, ContainerSuperStockReplenisher::clampToInt));
         this.configItemsEditor = new StackEditor(
                 this,
                 sm.root(),
                 "itemConfigEditor",
-                slot -> IStackEditTarget.of(this.configItems, slot, ContainerSuperStockReplenisher::clampToInt),
-                StackEditMode.AMOUNT);
+                slot -> IStackEditTarget.of(this.configItems, slot, ContainerSuperStockReplenisher::clampToInt));
         this.fullStockModeSync = sm.root().booleanSync("fullstockMode").onClientChange((oldValue, newValue) -> {
             if (this.modeButton != null) {
                 this.modeButton.set(newValue ? "fullstockMode" : "normalMode");
