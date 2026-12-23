@@ -37,7 +37,6 @@ import net.minecraft.tileentity.TileEntityChest;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.github.bsideup.jabel.Desugar;
 import com.google.common.collect.ImmutableCollection;
 import com.gtnewhorizons.horizonqa.api.GameTestHelper;
 import com.gtnewhorizons.horizonqa.api.InventoryHelper;
@@ -1060,11 +1059,9 @@ public class InterfaceTests {
         return tag;
     }
 
-    @Desugar
     private record InterfaceNetwork(TileController controller, TileDrive drive, TileInterface blockInterface,
             PartInterface partInterface) {}
 
-    @Desugar
     private record SmartBlockingSubnet(TileController mainController, TileController subnetController,
             TileInterface smartInterface, TileInterface normalInterface) {}
 }

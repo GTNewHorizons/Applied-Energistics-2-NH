@@ -26,6 +26,7 @@ import appeng.api.config.AccessRestriction;
 import appeng.api.config.ActionItems;
 import appeng.api.config.AdvancedBlockingMode;
 import appeng.api.config.BooleanOperation;
+import appeng.api.config.CPUPriorityDisplay;
 import appeng.api.config.CPUSortBy;
 import appeng.api.config.CellType;
 import appeng.api.config.CondenserOutput;
@@ -988,6 +989,25 @@ public class GuiImgButton extends GuiButton implements ITooltip {
                     ButtonToolTips.ToggleShowOnlySubstitute,
                     ButtonToolTips.ToggleShowOnlySubstituteOffDesc);
 
+            this.registerApp(
+                    16 * 13 + 8,
+                    Settings.CPU_PRIORITY_DISPLAY,
+                    CPUPriorityDisplay.BADGE,
+                    ButtonToolTips.CPUPriorityDisplay,
+                    ButtonToolTips.CPUPriorityDisplay_Badge);
+            this.registerApp(
+                    16 * 13 + 9,
+                    Settings.CPU_PRIORITY_DISPLAY,
+                    CPUPriorityDisplay.COMPACT,
+                    ButtonToolTips.CPUPriorityDisplay,
+                    ButtonToolTips.CPUPriorityDisplay_Compact);
+            this.registerApp(
+                    16 * 13 + 10,
+                    Settings.CPU_PRIORITY_DISPLAY,
+                    CPUPriorityDisplay.OFF,
+                    ButtonToolTips.CPUPriorityDisplay,
+                    ButtonToolTips.CPUPriorityDisplay_Off);
+
             this.registerApp(64, Settings.CPU_SORT_BY, CPUSortBy.NAME, ButtonToolTips.SortBy, ButtonToolTips.CPUName);
             this.registerApp(
                     19,
@@ -1013,6 +1033,12 @@ public class GuiImgButton extends GuiButton implements ITooltip {
                     CPUSortBy.COPROCESSORS,
                     ButtonToolTips.SortBy,
                     ButtonToolTips.NumberOfCoProcessors);
+            this.registerApp(
+                    16 * 13 + 11,
+                    Settings.CPU_SORT_BY,
+                    CPUSortBy.PRIORITY,
+                    ButtonToolTips.SortBy,
+                    ButtonToolTips.CPUPriority);
             this.registerApp(
                     8 * 16 + 7,
                     Settings.ACTIONS,

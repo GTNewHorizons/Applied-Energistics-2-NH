@@ -6,6 +6,8 @@ import java.util.function.Supplier;
 
 import javax.annotation.Nonnull;
 
+import net.minecraftforge.common.util.ForgeDirection;
+
 import org.jetbrains.annotations.Nullable;
 
 import appeng.api.config.AccessRestriction;
@@ -27,14 +29,16 @@ public class StorageBusInventoryHandler<T extends IAEStack<T>> extends MEInvento
 
     private final Supplier<AccessRestriction> reshuffleAccess;
     private final TileTarget target;
+    private final ForgeDirection targetSide;
     private final IMEInventory<T> inventory;
     private boolean retired;
 
     public StorageBusInventoryHandler(IMEInventory<T> inventory, IAEStackType<T> type,
-            Supplier<AccessRestriction> reshuffleAccess, TileTarget target) {
+            Supplier<AccessRestriction> reshuffleAccess, TileTarget target, ForgeDirection targetSide) {
         super(inventory, type);
         this.reshuffleAccess = reshuffleAccess;
         this.target = target;
+        this.targetSide = targetSide;
         this.inventory = inventory;
     }
 
@@ -49,6 +53,10 @@ public class StorageBusInventoryHandler<T extends IAEStack<T>> extends MEInvento
 
     public TileTarget getTarget() {
         return this.target;
+    }
+
+    public ForgeDirection getTargetSide() {
+        return this.targetSide;
     }
 
     public IMEInventory<T> getInventory() {
