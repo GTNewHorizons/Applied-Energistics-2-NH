@@ -234,12 +234,7 @@ public class GuiCraftingStatus extends GuiCraftingCPU implements ICraftingCPUTab
 
     private String truncateCPUButtonText(final String text) {
         final int maxWidth = this.selectCPU.width - CPU_BUTTON_TEXT_PADDING;
-        if (this.fontRendererObj.getStringWidth(text) <= maxWidth) {
-            return text;
-        }
-
-        final int ellipsisWidth = this.fontRendererObj.getStringWidth(ELLIPSIS);
-        return this.fontRendererObj.trimStringToWidth(text, maxWidth - ellipsisWidth) + ELLIPSIS;
+        return GuiCraftingCPUTable.truncateFormattedToWidth(this.fontRendererObj, text, maxWidth, ELLIPSIS);
     }
 
     private void updateFollowButtonText() {

@@ -547,18 +547,120 @@ public class GuiCraftingCPUTable {
     }
 
     private static String truncateToWidth(FontRenderer font, String text, float scale, int maxPixels) {
-        if (font.getStringWidth(text) * scale <= maxPixels) {
+        final int budget = (int) (maxPixels / scale);
+        return truncateFormattedToWidth(font, text, budget, "..");
+    }
+
+    public static String truncateFormattedToWidth(FontRenderer font, String text, int maxPixels, String ellipsis) {
+        if (text == null || text.isEmpty() || font.getStringWidth(text) <= maxPixels) {
             return text;
         }
 
-        final String ellipsis = "..";
-        final int budget = (int) ((maxPixels - font.getStringWidth(ellipsis) * scale) / scale);
-
+        final int budget = maxPixels - font.getStringWidth(ellipsis);
         if (budget <= 0) {
             return ellipsis;
         }
 
-        return font.trimStringToWidth(text, budget) + ellipsis;
+        final StringBuilder out = new StringBuilder(text.length());
+        int width = 0;
+        boolean bold = false;
+        final int len = text.length();
+
+        for (int i = 0; i < len;) {
+            final int formatLen = formatSequenceLength(text, i);
+            if (formatLen > 0) {
+                final char code = Character.toLowerCase(text.charAt(i + 1));
+                if (code == 'l') {
+                    bold = true;
+                } else
+                    if (code == 'r' || code == 'g' || code == 'x' || code == '#' || code == 'q' || isHexDigit(code)) {
+                        bold = false;
+                    }
+                out.append(text, i, i + formatLen);
+                i += formatLen;
+                continue;
+            }
+
+            final char ch = text.charAt(i);
+            final int charWidth = font.getCharWidth(ch) + (bold && ch != ' ' ? 1 : 0);
+            if (width + charWidth > budget) {
+                return out.append(ellipsis).toString();
+            }
+
+            out.append(ch);
+            width += charWidth;
+            i++;
+        }
+
+        return out.toString();
+    }
+
+    private static int formatSequenceLength(String text, int index) {
+        final int len = text.length();
+        if (index + 1 >= len) {
+            return 0;
+        }
+
+        final char prefix = text.charAt(index);
+        final char code = Character.toLowerCase(text.charAt(index + 1));
+
+        if (prefix == '&') {
+            if (code == 'g' && isHexCodeAt(text, index + 2) && isHexCodeAt(text, index + 10)) {
+                return 18;
+            }
+            if (isHexCodeAt(text, index)) {
+                return 8;
+            }
+            if (isSingleFormatCode(code)) {
+                return 2;
+            }
+        } else if (prefix == '\u00a7') {
+            if (code == 'g' && isSectionXAt(text, index + 2) && isSectionXAt(text, index + 16)) {
+                return 30;
+            }
+            if (isSectionXAt(text, index)) {
+                return 14;
+            }
+            if (isSingleFormatCode(code)) {
+                return 2;
+            }
+        }
+
+        return 0;
+    }
+
+    private static boolean isHexCodeAt(String text, int start) {
+        if (start + 8 > text.length() || text.charAt(start) != '&' || text.charAt(start + 1) != '#') {
+            return false;
+        }
+        for (int i = 2; i < 8; i++) {
+            if (!isHexDigit(text.charAt(start + i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isSectionXAt(String text, int start) {
+        if (start + 14 > text.length() || text.charAt(start) != '\u00a7'
+                || Character.toLowerCase(text.charAt(start + 1)) != 'x') {
+            return false;
+        }
+        for (int i = 0; i < 6; i++) {
+            final int p = start + 2 + i * 2;
+            if (text.charAt(p) != '\u00a7' || !isHexDigit(text.charAt(p + 1))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isHexDigit(char c) {
+        return Character.digit(c, 16) != -1;
+    }
+
+    private static boolean isSingleFormatCode(char code) {
+        return "0123456789abcdefklmnorqzvu".indexOf(code) != -1;
     }
 
     /**
