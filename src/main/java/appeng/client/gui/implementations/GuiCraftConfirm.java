@@ -345,7 +345,8 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
 
         this.start.setTootipString("");
         this.startWithFollow.setTootipString("");
-        this.start.enabled = !(this.ccc.hasNoCPU() || this.isSimulation());
+        final boolean forceStartMissing = this.isSimulation() && !this.missing.isEmpty() && isShiftKeyDown();
+        this.start.enabled = !(this.ccc.hasNoCPU() || (this.isSimulation() && !forceStartMissing));
         if (this.start.enabled) {
             CraftingCPUStatus selected = this.cpuTable.getContainer().getSelectedCPU();
             if (selected != null && this.ccc.cpuCraftingSameItem(selected)) {
@@ -358,7 +359,7 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
             }
             final String startTooltip = isBlockedByNonPlayerMerge(selected)
                     ? ButtonToolTips.MergeOnlyPlayerRequestedCrafts.getLocal()
-                    : "";
+                    : forceStartMissing ? ButtonToolTips.CraftingModeIgnoreMissing.getLocal() : "";
             this.start.setTootipString(startTooltip);
             this.startWithFollow.setTootipString(startTooltip);
         }
@@ -1026,13 +1027,19 @@ public class GuiCraftConfirm extends GuiSub implements ICraftingCPUTableHolder, 
             }
         } else if (btn == this.start) {
             try {
-                NetworkHandler.instance.sendToServer(new PacketValueConfig("Terminal.Start", "Start"));
+                final boolean forceMissing = this.isSimulation() && !this.missing.isEmpty() && isShiftKeyDown();
+                NetworkHandler.instance.sendToServer(
+                        new PacketValueConfig(forceMissing ? "Terminal.StartWithMissing" : "Terminal.Start", "Start"));
             } catch (final Throwable e) {
                 AELog.debug(e);
             }
         } else if (btn == this.startWithFollow) {
             try {
-                NetworkHandler.instance.sendToServer(new PacketValueConfig("Terminal.StartWithFollow", "Start"));
+                final boolean forceMissing = this.isSimulation() && !this.missing.isEmpty() && isShiftKeyDown();
+                NetworkHandler.instance.sendToServer(
+                        new PacketValueConfig(
+                                forceMissing ? "Terminal.StartWithMissingAndFollow" : "Terminal.StartWithFollow",
+                                "Start"));
             } catch (final Throwable e) {
                 AELog.debug(e);
             }
