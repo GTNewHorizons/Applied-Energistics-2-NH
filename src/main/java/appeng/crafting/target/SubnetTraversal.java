@@ -47,9 +47,11 @@ final class SubnetTraversal {
         // A second path may reuse a finished network. A path back to an unfinished one forms a cycle.
         final Boolean done = completed.putIfAbsent(network, false);
         if (done != null) return done;
+        if (filter == null && completed.size() > 128) return false;
         for (IMEInventoryHandler<?> handler : network.getHandlers()) {
             if (!handler.getAccess().hasPermission(AccessRestriction.WRITE)) continue;
             if (handler instanceof StorageBusInventoryHandler<?>bus) {
+                if (filter == null && !bus.isValid()) return false;
                 if (filter != null && !filter.follow(bus)) continue;
                 final IMEInventory<?> inventory = bus.getInventory();
                 IMEInventory<?> view = inventory instanceof MEMonitorPassThrough<?>passThrough
@@ -63,6 +65,7 @@ final class SubnetTraversal {
                 if (view instanceof NetworkInventoryHandler<?>nested) {
                     if (!collectTargets(nested, filter, buses, completed)) return false;
                 } else if (filter == null || filter.accepts(bus)) {
+                    if (filter == null && inventory instanceof MEMonitorPassThrough<?>) return false;
                     buses.add(bus);
                 }
             } else if (!handler.isAutoCraftingInventory() || (filter != null && filter.acceptsCraftingInput(handler))) {

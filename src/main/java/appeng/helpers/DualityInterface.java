@@ -110,6 +110,7 @@ import appeng.api.util.IConfigManager;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
+import appeng.crafting.target.SubnetInterfaceName;
 import appeng.crafting.target.SubnetPatternTarget;
 import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
@@ -1573,6 +1574,8 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     @Override
     public ItemStack getCrafterIcon() {
+        final SubnetPatternTarget.Display display = getSubnetDisplay();
+        if (display != null) return display.icon().copy();
         final TileEntity hostTile = this.iHost.getTileEntity();
         final World hostWorld = hostTile.getWorldObj();
 
@@ -1607,7 +1610,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                 final ItemStack icon = craftingIconProvider.getMachineCraftingIcon();
                 if (icon != null) {
                     if (customName != null) {
-                        icon.setStackDisplayName(customName);
+                        return icon.copy().setStackDisplayName(customName);
                     }
                     return icon;
                 }
@@ -1801,11 +1804,48 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         return getAdjacentMachineSuffix();
     }
 
+    private SubnetPatternTarget.Display getSubnetDisplay() {
+        if (((ICustomNameObject) this.iHost).hasCustomName()) return null;
+        final TileEntity tile = this.iHost.getTileEntity();
+        if (tile == null || tile.getWorldObj() == null) return null;
+        DualityInterface destination = null;
+        for (ForgeDirection direction : this.iHost.getTargets()) {
+            final TileEntity neighbor = Platform.getLoadedTileEntity(
+                    tile.getWorldObj(),
+                    tile.xCoord + direction.offsetX,
+                    tile.yCoord + direction.offsetY,
+                    tile.zCoord + direction.offsetZ);
+            if (neighbor == null) continue;
+            final ForgeDirection face = direction.getOpposite();
+            final IInterfaceHost host = neighbor instanceof IInterfaceHost block ? block
+                    : Platform.getPartFromTE(neighbor, face) instanceof IInterfaceHost part ? part : null;
+            if (host == null) {
+                if (getCapability(neighbor, ICraftingIconProvider.class) != null || neighbor instanceof IInventory
+                        || neighbor instanceof IFluidHandler)
+                    return null;
+                continue;
+            }
+            final DualityInterface next = host.getInterfaceDuality();
+            try {
+                if (next.sameGrid(this.gridProxy.getGrid())) continue;
+            } catch (GridAccessException e) {
+                return null;
+            }
+            if (!next.getProxy().isActive() || destination != null) return null;
+            destination = next;
+        }
+        return destination == null ? null : SubnetInterfaceName.resolve(destination);
+    }
+
     public IChatComponent getAdjacentMachineSuffix() {
+        final SubnetPatternTarget.Display display = getSubnetDisplay();
+        if (display != null) return display.suffix();
         return findAdjacentNameData(IInterfaceNameProvider::getInterfaceNameSuffix);
     }
 
     public List<ItemStack> getAdjacentMachineConfigIcons() {
+        final SubnetPatternTarget.Display display = getSubnetDisplay();
+        if (display != null) return display.configIcons();
         final List<ItemStack> icons = findAdjacentNameData(provider -> {
             final List<ItemStack> stacks = provider.getMachineConfigIcons();
             return stacks.isEmpty() ? null : stacks;
