@@ -4,6 +4,7 @@ import static com.gtnewhorizon.gtnhlib.capability.Capabilities.getCapability;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -137,24 +138,46 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
     }
 
     @Nullable
-    @SuppressWarnings({ "rawtypes", "unchecked" })
     static List<StorageBusInventoryHandler<?>> findStorageBusTargets(NetworkInventoryHandler<?> network,
             IAEStack<?> input) {
         final List<StorageBusInventoryHandler<?>> buses = new ArrayList<>();
+        return collectTargets(network, input, buses, new IdentityHashMap<>()) ? buses : null;
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static boolean collectTargets(NetworkInventoryHandler<?> network, IAEStack<?> input,
+            List<StorageBusInventoryHandler<?>> buses, Map<NetworkInventoryHandler<?>, Boolean> completed) {
+        // A second path may reuse a finished network. A path back to an unfinished one forms a cycle.
+        final Boolean done = completed.putIfAbsent(network, false);
+        if (done != null) return done;
         for (IMEInventoryHandler handler : network.getHandlers()) {
             if (!handler.getAccess().hasPermission(AccessRestriction.WRITE)) continue;
             if (handler instanceof StorageBusInventoryHandler<?>bus) {
-                if (canInsert(bus, input)) buses.add(bus);
+                if (!handler.canAccept(input)) continue;
+                final IMEInventory<?> inventory = bus.getInventory();
+                IMEInventory<?> view = inventory instanceof MEMonitorPassThrough<?>passThrough
+                        ? passThrough.getInternal()
+                        : inventory;
+                if (view instanceof NetworkMonitor<?>monitor) {
+                    if (monitor.isIntercepted(input)) return false;
+                    view = monitor.getHandler();
+                    if (!(view instanceof NetworkInventoryHandler<?>)) return false;
+                }
+                if (view instanceof NetworkInventoryHandler<?>nested) {
+                    if (!collectTargets(nested, input, buses, completed)) return false;
+                } else if (canInsert(bus, input)) {
+                    buses.add(bus);
+                }
             } else if (!handler.isAutoCraftingInventory() || canInsert(handler, input)) {
                 // A fallback inventory may receive the batch when the storage bus fills up.
-                return null;
+                return false;
             }
         }
-        return buses;
+        completed.put(network, true);
+        return true;
     }
 
     private static boolean canInsert(StorageBusInventoryHandler<?> bus, IAEStack<?> input) {
-        if (!((IMEInventoryHandler) bus).canAccept(input)) return false;
         if (input == null) return true;
         final IMEInventory<?> inventory = bus.getInventory();
         if (inventory instanceof MEMonitorIInventory items && input instanceof IAEItemStack item) {
