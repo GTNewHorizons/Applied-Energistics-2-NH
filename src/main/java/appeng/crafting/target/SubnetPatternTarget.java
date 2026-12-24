@@ -123,7 +123,7 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
     }
 
     @Nullable
-    private static Display describe(Set<TileEntity> inputTiles) {
+    static Display describe(Set<TileEntity> inputTiles) {
         ItemStack icon = null;
         final List<IInterfaceNameProvider> providers = new ArrayList<>();
         for (TileEntity tile : inputTiles) {
