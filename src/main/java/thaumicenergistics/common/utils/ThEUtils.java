@@ -10,12 +10,10 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.oredict.OreDictionary;
 
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import thaumcraft.common.items.wands.ItemWandCasting;
-import thaumicenergistics.common.network.packet.client.Packet_C_Sync;
 
 /**
  * Houses commonly used methods.
@@ -34,7 +32,7 @@ public final class ThEUtils {
      * Plays a sound for this player.
      */
     @SideOnly(Side.CLIENT)
-    private static final void playLocalSound(final ResourceLocation sound) {
+    public static void playLocalSound(final ResourceLocation sound) {
         Minecraft.getMinecraft().getSoundHandler().playSound(PositionedSoundRecord.func_147674_a(sound, 1.0F));
     }
 
@@ -90,8 +88,7 @@ public final class ThEUtils {
      * @param tile
      * @return
      */
-    public static final boolean canPlayerInteractWith(@NonNull final EntityPlayer player,
-            @NonNull final TileEntity tile) {
+    public static boolean canPlayerInteractWith(@NonNull final EntityPlayer player, @NonNull final TileEntity tile) {
         TileEntity tileAtCoords = tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord);
 
         // Null check
@@ -111,7 +108,7 @@ public final class ThEUtils {
      * @param allowStaves
      * @return
      */
-    public static final boolean isItemValidWand(final ItemStack stack, final boolean allowStaves) {
+    public static boolean isItemValidWand(final ItemStack stack, final boolean allowStaves) {
         Item potentialWand;
 
         // Ensure it is not null
@@ -154,7 +151,7 @@ public final class ThEUtils {
      * @param maxValue
      * @return
      */
-    public static final float pingPongFromTime(double speedReduction, final float minValue, final float maxValue) {
+    public static float pingPongFromTime(double speedReduction, final float minValue, final float maxValue) {
         // Sanity check for situations like pingPongFromTime( ?, 1.0F, 1.0F )
         if (minValue == maxValue) {
             return minValue;
@@ -179,31 +176,5 @@ public final class ThEUtils {
 
         // Add the range position back to min
         return minValue + rangePercentage;
-    }
-
-    /**
-     * Plays a sound only the specified player can hear.
-     *
-     * @param player        Can be null on client side.
-     * @param soundLocation
-     */
-    public static final void playClientSound(@Nullable final EntityPlayer player, final String soundLocation) {
-        // Ensure there is a sound
-        if ((soundLocation == null) || (soundLocation == "")) {
-            return;
-        }
-
-        if (EffectiveSide.isClientSide()) {
-            // Create the resource
-            ResourceLocation sound = new ResourceLocation(soundLocation);
-
-            // Play the sound
-            ThEUtils.playLocalSound(sound);
-        } else {
-            // Send to the player
-            if (player != null) {
-                Packet_C_Sync.sendPlaySound(player, soundLocation);
-            }
-        }
     }
 }

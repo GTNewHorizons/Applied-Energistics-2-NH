@@ -332,6 +332,8 @@ public enum GuiText implements Localization {
     CPUOnlyAllowNonPlayer,
     CPUOnlyAllowPlayer,
     CPUSourcePlayer,
+    CPUPriority,
+    CPUPriorityHint,
     CPUSourceMachineRequested,
 
     ReshuffleTooltipDesc1,
@@ -436,6 +438,8 @@ public enum GuiText implements Localization {
     PatternTargetsUnknown,
     PatternTargetsNotReady,
     PatternTargetsNone,
+    PatternTargetsShowUnconfirmed,
+    PatternTargetsHideUnconfirmed,
     PatternTargetsFreeSlots,
     PatternTargetsCardFromInventory,
     PatternTargetsCardFromNetwork,

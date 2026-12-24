@@ -1,7 +1,6 @@
 package net.p455w0rd.wirelesscraftingterminal.items;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 import net.minecraft.entity.Entity;
@@ -16,6 +15,8 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerPickupXpEvent;
 import net.minecraftforge.oredict.OreDictionary;
 import net.p455w0rd.wirelesscraftingterminal.api.IWirelessCraftingTerminalItem;
 import net.p455w0rd.wirelesscraftingterminal.common.WCTGuiHandler;
@@ -257,17 +258,15 @@ public class ItemMagnet extends Item {
             return;
         }
 
-        // List<ItemStack> filteredList = getFilteredItems(getItemStack());
-        // items
-        Iterator<? extends Entity> iterator = getEntitiesInRange(
+        final List<EntityItem> entityItems = getEntitiesInRange(
                 EntityItem.class,
                 world,
                 (int) player.posX,
                 (int) player.posY,
                 (int) player.posZ,
-                distanceFromPlayer).iterator();
-        while (iterator.hasNext()) {
-            EntityItem itemToGet = (EntityItem) iterator.next();
+                distanceFromPlayer);
+        for (EntityItem itemToGet : entityItems) {
+            // func_145800_j = player that dropped the item if any
             if (itemToGet.func_145800_j() != null && itemToGet.func_145800_j().equals(player.getCommandSenderName())) {
                 continue;
             }
@@ -278,42 +277,40 @@ public class ItemMagnet extends Item {
                 continue;
             }
 
-            if (!world.isRemote) {
-                if (itemToGet.delayBeforeCanPickup > 0) {
-                    itemToGet.delayBeforeCanPickup = 0;
-                }
-                itemToGet.motionX = itemToGet.motionY = itemToGet.motionZ = 0;
-                itemToGet.setPosition(
-                        player.posX - 0.2 + (world.rand.nextDouble() * 0.4),
-                        player.posY - 0.6,
-                        player.posZ - 0.2 + (world.rand.nextDouble() * 0.4));
+            if (itemToGet.delayBeforeCanPickup > 0) {
+                itemToGet.delayBeforeCanPickup = 0;
             }
+            itemToGet.motionX = itemToGet.motionY = itemToGet.motionZ = 0;
+            itemToGet.setPosition(
+                    player.posX - 0.2 + (world.rand.nextDouble() * 0.4),
+                    player.posY - 0.6,
+                    player.posZ - 0.2 + (world.rand.nextDouble() * 0.4));
+            // EntityTracker only syncs item positions every 20 ticks and skips small velocity changes,
+            // so force both; otherwise the client keeps simulating the item with its old motion.
+            itemToGet.isAirBorne = true; // force position update
+            itemToGet.velocityChanged = true; // force velocity update
         }
 
         // xp
-        iterator = getEntitiesInRange(
+        final List<EntityXPOrb> xpOrbs = getEntitiesInRange(
                 EntityXPOrb.class,
                 world,
                 (int) player.posX,
                 (int) player.posY,
                 (int) player.posZ,
-                distanceFromPlayer).iterator();
-        while (iterator.hasNext()) {
-            EntityXPOrb xpToGet = (EntityXPOrb) iterator.next();
-            if (xpToGet.isDead || xpToGet.isInvisible()) {
-                continue;
+                distanceFromPlayer);
+        for (EntityXPOrb orb : xpOrbs) {
+            if (orb.field_70532_c == 0 && orb.isEntityAlive()) {
+                if (MinecraftForge.EVENT_BUS.post(new PlayerPickupXpEvent(player, orb))) continue;
+                world.playSoundAtEntity(
+                        player,
+                        "random.orb",
+                        0.1F,
+                        0.5F * ((world.rand.nextFloat() - world.rand.nextFloat()) * 0.7F + 1.8F));
+                player.onItemPickup(orb, 1);
+                player.addExperience(orb.xpValue);
+                orb.setDead();
             }
-            int xpAmount = xpToGet.xpValue;
-            xpToGet.xpValue = 0;
-            player.xpCooldown = 0;
-            player.addExperience(xpAmount);
-            xpToGet.setDead();
-            xpToGet.setInvisible(true);
-            world.playSoundAtEntity(
-                    player,
-                    "random.orb",
-                    0.08F,
-                    0.5F * ((world.rand.nextFloat() - world.rand.nextFloat()) * 0.7F + 1.8F));
         }
     }
 

@@ -378,4 +378,11 @@ public class NetworkMonitor<T extends IAEStack<T>> implements IMEMonitor<T> {
     public void removeStorageInterceptor(IStorageInterceptor storageInterceptor) {
         this.storageInterceptors.remove(storageInterceptor);
     }
+
+    public boolean isIntercepted(final IAEStack<?> input) {
+        for (IStorageInterceptor storageInterceptor : this.storageInterceptors) {
+            if (storageInterceptor.canAccept(input)) return true;
+        }
+        return false;
+    }
 }
