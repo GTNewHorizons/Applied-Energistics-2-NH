@@ -10,6 +10,9 @@
 
 package appeng.entity;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
@@ -19,8 +22,10 @@ import net.minecraft.entity.item.EntityTNTPrimed;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
+import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
+import net.minecraftforge.event.ForgeEventFactory;
 
 import appeng.api.AEApi;
 import appeng.core.AEConfig;
@@ -151,24 +156,17 @@ public final class EntityTinyTNTPrimed extends EntityTNTPrimed implements IEntit
                             strength -= (resistance + 0.3F) * 0.11f;
 
                             if (strength > 0.01) {
-                                if (block.getMaterial() != Material.air) {
-                                    if (block.canDropFromExplosion(ex)) {
-                                        block.dropBlockAsItemWithChance(
-                                                this.worldObj,
-                                                x,
-                                                y,
-                                                z,
-                                                this.worldObj.getBlockMetadata(x, y, z),
-                                                1.0F / 1.0f,
-                                                0);
-                                    }
-
-                                    block.onBlockExploded(this.worldObj, x, y, z, ex);
-                                }
+                                ex.affectedBlockPositions.add(new ChunkPosition(x, y, z));
                             }
                         }
                     }
                 }
+            }
+
+            // Other mods can take blocks out of the list, for example in claimed chunks
+            ForgeEventFactory.onExplosionDetonate(this.worldObj, ex, new ArrayList<>(), 4);
+            for (final ChunkPosition pos : (List<ChunkPosition>) ex.affectedBlockPositions) {
+                this.explodeBlock(ex, pos.chunkPosX, pos.chunkPosY, pos.chunkPosZ);
             }
         }
 
@@ -180,6 +178,17 @@ public final class EntityTinyTNTPrimed extends EntityTNTPrimed implements IEntit
                 64,
                 this.worldObj,
                 new PacketMockExplosion(this.posX, this.posY, this.posZ));
+    }
+
+    private void explodeBlock(final Explosion ex, final int x, final int y, final int z) {
+        final Block block = this.worldObj.getBlock(x, y, z);
+        if (block.getMaterial() == Material.air) return;
+
+        if (block.canDropFromExplosion(ex)) {
+            block.dropBlockAsItemWithChance(this.worldObj, x, y, z, this.worldObj.getBlockMetadata(x, y, z), 1.0F, 0);
+        }
+
+        block.onBlockExploded(this.worldObj, x, y, z, ex);
     }
 
     @Override
