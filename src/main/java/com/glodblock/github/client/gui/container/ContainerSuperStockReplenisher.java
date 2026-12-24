@@ -18,6 +18,7 @@ import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.glodblock.github.network.SPacketSuperStockReplenisherUpdate;
 import com.glodblock.github.util.FluidPrimaryGui;
 
+import appeng.api.config.SecurityPermissions;
 import appeng.api.implementations.items.IStorageCell;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
@@ -93,6 +94,8 @@ public class ContainerSuperStockReplenisher extends AEBaseContainer implements I
 
     @Override
     public void detectAndSendChanges() {
+        this.verifyPermissions(SecurityPermissions.BUILD, false);
+
         super.detectAndSendChanges();
         if (Platform.isClient()) return;
 

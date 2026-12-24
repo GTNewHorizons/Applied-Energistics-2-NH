@@ -104,6 +104,8 @@ public class PartFluidFormationPlane extends PartBaseFormationPlane implements I
 
         for (int i = 0; i < this.Config.getSizeInventory(); i++) {
             if (!(this.Config.getAEStackInSlot(i) instanceof IAEFluidStack ifs)) continue;
+            final Block fluidWorldBlock = ifs.getFluid().getBlock();
+            if (fluidWorldBlock == null) continue;
             final IAEFluidStack fluid = ifs.copy().setStackSize(FluidContainerRegistry.BUCKET_VOLUME);
             final IAEFluidStack canDrain = Platform.poweredExtraction(power, monitor, fluid, src, Actionable.SIMULATE);
             if (canDrain == null || canDrain.getStackSize() < FluidContainerRegistry.BUCKET_VOLUME) {
@@ -111,7 +113,6 @@ public class PartFluidFormationPlane extends PartBaseFormationPlane implements I
                 continue;
             }
             Platform.poweredExtraction(power, monitor, fluid, src, Actionable.MODULATE);
-            final Block fluidWorldBlock = fluid.getFluid().getBlock();
             world.setBlock(x, y, z, fluidWorldBlock);
             world.markBlockForUpdate(x, y, z);
             return true;

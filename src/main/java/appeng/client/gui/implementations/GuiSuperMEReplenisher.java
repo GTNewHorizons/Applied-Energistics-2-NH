@@ -155,7 +155,8 @@ public class GuiSuperMEReplenisher extends AEBaseGui {
     @Override
     protected void keyTyped(final char character, final int key) {
         if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) {
-            this.containerSuperMEReplenisher.tickRate.set(this.getInt(this.tickRateField, 10_000));
+            this.containerSuperMEReplenisher.tickRate
+                    .set(this.getInt(this.tickRateField, TileSuperMEReplenisher.MAX_TICK_RATE));
             this.containerSuperMEReplenisher.threshold.set(this.getInt(this.thresholdField, 100));
             this.tickRateField.setFocused(false);
             this.thresholdField.setFocused(false);

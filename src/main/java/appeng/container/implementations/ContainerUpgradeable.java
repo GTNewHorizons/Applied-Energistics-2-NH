@@ -213,7 +213,8 @@ public abstract class ContainerUpgradeable extends AEBaseContainer implements IO
 
         if (currentItem == this.tbInventory.getItemStack()) return;
 
-        if (Platform.isSameItem(this.tbInventory.getItemStack(), currentItem)) {
+        // Only the client gets a new stack for the same tool, on the server it is a different tool
+        if (Platform.isClient() && Platform.isSameItem(this.tbInventory.getItemStack(), currentItem)) {
             this.getPlayerInv().setInventorySlotContents(this.tbSlot, this.tbInventory.getItemStack());
             return;
         }
