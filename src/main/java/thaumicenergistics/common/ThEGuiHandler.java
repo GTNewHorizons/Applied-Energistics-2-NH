@@ -11,6 +11,8 @@ import appeng.container.ContainerOpenContext;
 import appeng.parts.AEBasePart;
 import appeng.util.Platform;
 import cpw.mods.fml.common.network.IGuiHandler;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import thaumicenergistics.client.gui.GuiArcaneAssembler;
 import thaumicenergistics.client.gui.GuiArcaneCraftingTerminal;
 import thaumicenergistics.client.gui.GuiDistillationPatternEncoder;
@@ -115,36 +117,24 @@ public class ThEGuiHandler implements IGuiHandler {
     }
 
     @Override
+    @SideOnly(Side.CLIENT)
     public Object getClientGuiElement(int ID, final EntityPlayer player, final World world, final int x, final int y,
             final int z) {
-        // Is the ID a forge direction?
         ForgeDirection side = ForgeDirection.getOrientation(ID);
 
-        // Do we have a world and side?
         if ((world != null) && (side != ForgeDirection.UNKNOWN)) {
-            // This is an AE part, get its gui
             return ThEGuiHandler.getPartGuiElement(side, player, world, x, y, z, false);
         }
 
-        // This is not an AE part, adjust the ID
         ID -= ThEGuiHandler.DIRECTION_OFFSET;
 
-        // Check basic ID's
         return switch (ID) {
-            // Is this the arcane assembler?
             case ThEGuiHandler.ARCANE_ASSEMBLER_ID -> new GuiArcaneAssembler(player, world, x, y, z);
-
-            // Is this the knowledge inscriber?
             case ThEGuiHandler.KNOWLEDGE_INSCRIBER -> new GuiKnowledgeInscriber(player, world, x, y, z);
-
-            // Vibration chamber?
             case ThEGuiHandler.ESSENTIA_VIBRATION_CHAMBER -> new GuiEssentiaVibrationChamber(player, world, x, y, z);
-
-            // Distillation encoder?
             case ThEGuiHandler.DISTILLATION_ENCODER -> new GuiDistillationPatternEncoder(player, world, x, y, z);
             default -> null;
         };
-
     }
 
     @Override
