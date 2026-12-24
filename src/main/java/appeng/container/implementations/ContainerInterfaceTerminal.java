@@ -49,6 +49,7 @@ import appeng.api.implementations.items.IUpgradeModule;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
+import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.parts.IInterfaceTerminal;
 import appeng.api.storage.data.IAEStackType;
@@ -246,6 +247,18 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
         }
     }
 
+    /** Whether the machine is on a grid this terminal reaches and the player can modify it */
+    public boolean canModify(IActionHost machine) {
+        final IGridNode anchorNode = anchor.getActionableNode();
+        if (anchorNode == null || !anchorNode.isActive() || anchorNode.getGrid() != grid) return false;
+        final IGridNode node = machine.getActionableNode();
+        if (node == null || !node.isActive()
+                || node.getGrid() != grid && !collectReachableGrids().contains(node.getGrid()))
+            return false;
+        final ISecurityGrid security = node.getGrid().getCache(ISecurityGrid.class);
+        return security.hasPermission(getPlayerInv().player, SecurityPermissions.BUILD);
+    }
+
     private boolean canModifyUpgrades(long id) {
         final InvTracker entry = trackedById.get(id);
         if (entry == null || !(entry.machine instanceof IInterfaceHost host)
@@ -254,8 +267,6 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
                 || !isValidContainer()
                 || !hasAccess(SecurityPermissions.BUILD, true))
             return false;
-        final IGridNode anchorNode = anchor.getActionableNode();
-        if (anchorNode == null || !anchorNode.isActive() || anchorNode.getGrid() != grid) return false;
         final TileEntity tile = entry.machine.getTileEntity();
         if (tile == null || tile.isInvalid()
                 || !entry.world.blockExists(entry.x, entry.y, entry.z)
@@ -264,12 +275,7 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
         if (entry.side == ForgeDirection.UNKNOWN ? tile != entry.machine
                 : Platform.getPartFromTE(tile, entry.side) != entry.machine)
             return false;
-        final IGridNode node = entry.machine.getGridNode(ForgeDirection.UNKNOWN);
-        if (node == null || !node.isActive()
-                || node.getGrid() != grid && !collectReachableGrids().contains(node.getGrid()))
-            return false;
-        final ISecurityGrid security = node.getGrid().getCache(ISecurityGrid.class);
-        return security.hasPermission(getPlayerInv().player, SecurityPermissions.BUILD);
+        return canModify(host);
     }
 
     @Override

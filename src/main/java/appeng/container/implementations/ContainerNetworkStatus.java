@@ -20,6 +20,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.gtnewhorizon.gtnhlib.util.map.ItemStackMap;
@@ -40,6 +41,7 @@ import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
+import appeng.api.util.DimensionalCoord;
 import appeng.api.util.NamedDimensionalCoord;
 import appeng.container.AEBaseContainer;
 import appeng.container.guisync.GuiSync;
@@ -203,6 +205,16 @@ public class ContainerNetworkStatus extends AEBaseContainer {
                 this.network = node.getGrid();
             }
         }
+    }
+
+    /** Whether the network has a machine at the given position */
+    public boolean hasMachineAt(final World world, final int x, final int y, final int z) {
+        if (this.network == null) return false;
+        for (final IGridNode node : this.network.getNodes()) {
+            final DimensionalCoord loc = node.getGridBlock().getLocation();
+            if (loc != null && loc.x == x && loc.y == y && loc.z == z && loc.isInWorld(world)) return true;
+        }
+        return false;
     }
 
     private CraftingGridCache getCraftingGridCache() {
