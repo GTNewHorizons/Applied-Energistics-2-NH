@@ -148,19 +148,18 @@ public class PacketCraftingRequest implements IMessage {
 
                     if (resultStack != null) {
                         final IAEStack<?> requireToCraftStack = findCraftable(inv, resultStack);
-                        if (setCraftingAmount(grid, requireToCraftStack, message, player, container)) {
+                        if (setCraftingAmount(grid, requireToCraftStack, message, player)) {
                             message.openCraftConfirm(container, grid, requireToCraftStack, player);
                         }
                     }
                 } else if (message.command == COMMAND_CREATE_PATTERN) {
-                    final IStorageGrid inv = grid.getCache(IStorageGrid.class);
                     final ItemStack resultStack = ItemStack
                             .loadItemStackFromNBT(message.compound.getCompoundTag("out"));
-                    final IAEItemStack requireToCraftStack = getRequireToCraftStack(
-                            inv.getItemInventory(),
-                            resultStack);
+                    final IAEItemStack requireToCraftStack = resultStack != null
+                            ? AEApi.instance().storage().createItemStack(resultStack)
+                            : null;
 
-                    if (setCraftingAmount(grid, requireToCraftStack, message, player, container)
+                    if (setCraftingAmount(grid, requireToCraftStack, message, player)
                             && createRecipePattern(grid, resultStack, message.compound, player)) {
                         message.openCraftConfirm(container, grid, requireToCraftStack, player);
                     }
@@ -180,7 +179,7 @@ public class PacketCraftingRequest implements IMessage {
         }
 
         private static boolean setCraftingAmount(IGrid g, IAEStack<?> stack, PacketCraftingRequest message,
-                EntityPlayerMP player, Container container) {
+                EntityPlayerMP player) {
             if (stack != null) {
                 final boolean needToCraft = PacketCraftRequest
                         .setCraftingAmount(g, stack, message.getCraftAmount(), message.amountMode);
@@ -193,25 +192,6 @@ public class PacketCraftingRequest implements IMessage {
             } else {
                 return false;
             }
-        }
-
-        /*
-         * For some reason,the output from jei is different from the actual one, so apply ItemStack.isItemEqual to
-         * match.
-         */
-        private IAEItemStack getRequireToCraftStack(IMEMonitor<IAEItemStack> storage, ItemStack resultStack) {
-
-            if (resultStack == null) {
-                return null;
-            }
-
-            for (IAEItemStack aeStack : storage.getStorageList()) {
-                if (resultStack.isItemEqual(aeStack.getItemStack())) {
-                    return aeStack.copy();
-                }
-            }
-
-            return AEApi.instance().storage().createItemStack(resultStack);
         }
 
         private boolean createRecipePattern(IGrid grid, ItemStack resultStack, NBTTagCompound patternValue,

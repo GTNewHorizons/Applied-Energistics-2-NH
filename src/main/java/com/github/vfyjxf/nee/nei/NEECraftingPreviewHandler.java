@@ -1,6 +1,7 @@
 package com.github.vfyjxf.nee.nei;
 
 import java.util.List;
+import java.util.function.LongSupplier;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
@@ -206,11 +207,9 @@ public class NEECraftingPreviewHandler {
             }
 
             if (this.tracker != null) {
-                final long stored = getStoredAmount(this.tracker.getTermGui(), resultStack);
+                final LongSupplier stored = () -> getStoredAmount(this.tracker.getTermGui(), resultStack);
                 craftAmount = PacketCraftRequest.calculateCraftAmount(craftAmount, stored, craftGui.getAmountMode());
                 if (craftAmount <= 0) {
-                    this.tracker = null;
-                    this.isRequesting = false;
                     event.setCanceled(true);
                     Minecraft.getMinecraft().thePlayer
                             .addChatMessage(PlayerMessages.CraftingAmountAlreadyAvailable.toChat());

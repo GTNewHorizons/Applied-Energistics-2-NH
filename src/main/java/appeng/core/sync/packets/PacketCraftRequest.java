@@ -11,6 +11,7 @@
 package appeng.core.sync.packets;
 
 import java.util.concurrent.Future;
+import java.util.function.LongSupplier;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
@@ -147,7 +148,7 @@ public class PacketCraftRequest extends AppEngPacket {
 
     public static boolean setCraftingAmount(IGrid g, IAEStack<?> stack, long amount, AmountMode mode) {
         final IStorageGrid sg = g.getCache(IStorageGrid.class);
-        final long storedAmount = getStoredAmount(sg, stack);
+        final LongSupplier storedAmount = () -> getStoredAmount(sg, stack);
         final long craftAmount = calculateCraftAmount(amount, storedAmount, mode);
 
         if (craftAmount <= 0) {
@@ -159,9 +160,9 @@ public class PacketCraftRequest extends AppEngPacket {
         return true;
     }
 
-    public static long calculateCraftAmount(long craftAmount, long storedAmount, AmountMode mode) {
+    public static long calculateCraftAmount(long craftAmount, LongSupplier storedAmount, AmountMode mode) {
         if (mode == AmountMode.MATCH_TOTAL) {
-            return Math.max(0L, craftAmount - storedAmount);
+            return Math.max(0L, craftAmount - storedAmount.getAsLong());
         } else {
             return craftAmount;
         }
