@@ -70,6 +70,7 @@ public class SubnetPatternTargetTest {
             }
         };
         shared.addNewStorage(hatch);
+        assertEquals(Collections.singletonList(hatch), SubnetTraversal.findTargets(root));
         assertEquals(Collections.singletonList(hatch), SubnetPatternTarget.findStorageBusTargets(root, null));
     }
 
@@ -79,6 +80,7 @@ public class SubnetPatternTargetTest {
         final NetworkInventoryHandler<IAEFluidStack> nested = new NetworkInventoryHandler<>(null, null);
         root.addNewStorage(fluidLink(nested));
         nested.addNewStorage(fluidLink(root));
+        assertNull(SubnetTraversal.findTargets(root));
         assertNull(SubnetPatternTarget.findStorageBusTargets(root, null));
     }
 
@@ -112,31 +114,39 @@ public class SubnetPatternTargetTest {
         network.addNewStorage(bus);
         network.addNewStorage(new WritableInventory());
 
+        assertNull(SubnetTraversal.findTargets(network));
         assertNull(SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 
     @Test
     public void rejectsStorageBusThatRejectsTheInput() {
         final IAEItemStack input = null;
-        network.addNewStorage(new StorageBusInventoryHandler<>(new NullInventory<IAEItemStack>() {
+        final StorageBusInventoryHandler<IAEItemStack> filtered = new StorageBusInventoryHandler<>(
+                new NullInventory<IAEItemStack>() {
 
-            @Override
-            public AccessRestriction getAccess() {
-                return AccessRestriction.READ_WRITE;
-            }
+                    @Override
+                    public AccessRestriction getAccess() {
+                        return AccessRestriction.READ_WRITE;
+                    }
 
-            @Override
-            public boolean canAccept(IAEItemStack input) {
-                return false;
-            }
-        }, null, () -> AccessRestriction.READ_WRITE, null, null) {
+                    @Override
+                    public boolean canAccept(IAEItemStack input) {
+                        return false;
+                    }
+                },
+                null,
+                () -> AccessRestriction.READ_WRITE,
+                null,
+                null) {
 
             @Override
             public boolean isValid() {
                 return true;
             }
-        });
+        };
+        network.addNewStorage(filtered);
 
+        assertEquals(Collections.singletonList(filtered), SubnetTraversal.findTargets(network));
         assertEquals(Collections.emptyList(), SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 

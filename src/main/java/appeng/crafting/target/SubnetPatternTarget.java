@@ -4,7 +4,6 @@ import static com.gtnewhorizon.gtnhlib.capability.Capabilities.getCapability;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +16,6 @@ import net.minecraft.util.IChatComponent;
 
 import org.jspecify.annotations.Nullable;
 
-import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.crafting.ICraftingIconProvider;
 import appeng.api.crafting.IPatternTargetKey;
@@ -140,41 +138,29 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
     @Nullable
     static List<StorageBusInventoryHandler<?>> findStorageBusTargets(NetworkInventoryHandler<?> network,
             IAEStack<?> input) {
-        final List<StorageBusInventoryHandler<?>> buses = new ArrayList<>();
-        return collectTargets(network, input, buses, new IdentityHashMap<>()) ? buses : null;
-    }
+        return SubnetTraversal.findTargets(network, new SubnetTraversal.Filter() {
 
-    @SuppressWarnings({ "rawtypes", "unchecked" })
-    private static boolean collectTargets(NetworkInventoryHandler<?> network, IAEStack<?> input,
-            List<StorageBusInventoryHandler<?>> buses, Map<NetworkInventoryHandler<?>, Boolean> completed) {
-        // A second path may reuse a finished network. A path back to an unfinished one forms a cycle.
-        final Boolean done = completed.putIfAbsent(network, false);
-        if (done != null) return done;
-        for (IMEInventoryHandler handler : network.getHandlers()) {
-            if (!handler.getAccess().hasPermission(AccessRestriction.WRITE)) continue;
-            if (handler instanceof StorageBusInventoryHandler<?>bus) {
-                if (!handler.canAccept(input)) continue;
-                final IMEInventory<?> inventory = bus.getInventory();
-                IMEInventory<?> view = inventory instanceof MEMonitorPassThrough<?>passThrough
-                        ? passThrough.getInternal()
-                        : inventory;
-                if (view instanceof NetworkMonitor<?>monitor) {
-                    if (monitor.isIntercepted(input)) return false;
-                    view = monitor.getHandler();
-                    if (!(view instanceof NetworkInventoryHandler<?>)) return false;
-                }
-                if (view instanceof NetworkInventoryHandler<?>nested) {
-                    if (!collectTargets(nested, input, buses, completed)) return false;
-                } else if (canInsert(bus, input)) {
-                    buses.add(bus);
-                }
-            } else if (!handler.isAutoCraftingInventory() || canInsert(handler, input)) {
-                // A fallback inventory may receive the batch when the storage bus fills up.
-                return false;
+            @Override
+            @SuppressWarnings({ "rawtypes", "unchecked" })
+            public boolean follow(StorageBusInventoryHandler<?> bus) {
+                return ((IMEInventoryHandler) bus).canAccept(input);
             }
-        }
-        completed.put(network, true);
-        return true;
+
+            @Override
+            public boolean intercepted(NetworkMonitor<?> monitor) {
+                return monitor.isIntercepted(input);
+            }
+
+            @Override
+            public boolean accepts(StorageBusInventoryHandler<?> bus) {
+                return canInsert(bus, input);
+            }
+
+            @Override
+            public boolean acceptsCraftingInput(IMEInventoryHandler<?> handler) {
+                return canInsert(handler, input);
+            }
+        });
     }
 
     private static boolean canInsert(StorageBusInventoryHandler<?> bus, IAEStack<?> input) {
