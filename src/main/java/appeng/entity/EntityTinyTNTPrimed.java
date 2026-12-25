@@ -10,7 +10,6 @@
 
 package appeng.entity;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -105,6 +104,12 @@ public final class EntityTinyTNTPrimed extends EntityTNTPrimed implements IEntit
 
     // override :P
     void explode() {
+        final boolean inWater = this.isInWater();
+        final Explosion ex = new Explosion(this.worldObj, this, this.posX, this.posY - 0.25, this.posZ, 0.2f);
+        if (!inWater && ForgeEventFactory.onExplosionStart(this.worldObj, ex)) {
+            return;
+        }
+
         this.worldObj.playSoundEffect(
                 this.posX,
                 this.posY,
@@ -113,11 +118,11 @@ public final class EntityTinyTNTPrimed extends EntityTNTPrimed implements IEntit
                 4.0F,
                 (1.0F + (this.worldObj.rand.nextFloat() - this.worldObj.rand.nextFloat()) * 0.2F) * 32.9F);
 
-        if (this.isInWater()) {
+        if (inWater) {
             return;
         }
 
-        for (final Object e : this.worldObj.getEntitiesWithinAABBExcludingEntity(
+        final List<Entity> entities = this.worldObj.getEntitiesWithinAABBExcludingEntity(
                 this,
                 AxisAlignedBB.getBoundingBox(
                         this.posX - 1.5,
@@ -125,15 +130,10 @@ public final class EntityTinyTNTPrimed extends EntityTNTPrimed implements IEntit
                         this.posZ - 1.5,
                         this.posX + 1.5,
                         this.posY + 1.5,
-                        this.posZ + 1.5))) {
-            if (e instanceof Entity) {
-                ((Entity) e).attackEntityFrom(DamageSource.setExplosionSource(null), 6);
-            }
-        }
+                        this.posZ + 1.5));
 
         if (AEConfig.instance.isFeatureEnabled(AEFeature.TinyTNTBlockDamage)) {
             this.posY -= 0.25;
-            final Explosion ex = new Explosion(this.worldObj, this, this.posX, this.posY, this.posZ, 0.2f);
 
             for (int x = (int) (this.posX - 2); x <= this.posX + 2; x++) {
                 for (int y = (int) (this.posY - 2); y <= this.posY + 2; y++) {
@@ -162,12 +162,17 @@ public final class EntityTinyTNTPrimed extends EntityTNTPrimed implements IEntit
                     }
                 }
             }
+        }
 
-            // Other mods can take blocks out of the list, for example in claimed chunks
-            ForgeEventFactory.onExplosionDetonate(this.worldObj, ex, new ArrayList<>(), 4);
-            for (final ChunkPosition pos : (List<ChunkPosition>) ex.affectedBlockPositions) {
-                this.explodeBlock(ex, pos.chunkPosX, pos.chunkPosY, pos.chunkPosZ);
-            }
+        // Other mods can take entities and blocks out of the lists, for example in claimed chunks
+        ForgeEventFactory.onExplosionDetonate(this.worldObj, ex, entities, 4);
+
+        for (final Entity e : entities) {
+            e.attackEntityFrom(DamageSource.setExplosionSource(null), 6);
+        }
+
+        for (final ChunkPosition pos : (List<ChunkPosition>) ex.affectedBlockPositions) {
+            this.explodeBlock(ex, pos.chunkPosX, pos.chunkPosY, pos.chunkPosZ);
         }
 
         CommonHelper.proxy.sendToAllNearExcept(
