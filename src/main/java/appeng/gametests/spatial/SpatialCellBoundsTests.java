@@ -21,7 +21,6 @@ import appeng.api.util.WorldCoord;
 import appeng.core.AppEng;
 import appeng.spatial.StorageWorldProvider;
 import appeng.tile.spatial.TileSpatialLinkChamber;
-import cpw.mods.fml.common.FMLCommonHandler;
 import io.netty.channel.embedded.EmbeddedChannel;
 
 @GameTestHolder(AppEng.MOD_ID)
@@ -132,10 +131,10 @@ public class SpatialCellBoundsTests {
         NetworkManager connection = new NetworkManager(false);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         new NetHandlerPlayServer(MinecraftServer.getServer(), connection, player);
-        // Horizon-QA servers only tick the Overworld
-        helper.onEachTick(() -> {
-            if (player.worldObj.provider instanceof StorageWorldProvider) {
-                FMLCommonHandler.instance().onPostWorldTick(player.worldObj);
+        // Horizon-QA only ticks the Overworld. Run the bounds check without firing a synthetic world tick.
+        helper.onEachTick("check spatial cell bounds", () -> {
+            if (player.worldObj.provider instanceof StorageWorldProvider storage) {
+                storage.checkPlayers();
             }
         });
         helper.afterTest(() -> {
