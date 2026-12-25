@@ -88,8 +88,7 @@ public class GuiCraftingStatus extends GuiCraftingCPU implements ICraftingCPUTab
             cpuTable.cycleCPU(rightClick);
         } else if (btn == this.follow) {
             try {
-                NetworkHandler.instance.sendToServer(
-                        new PacketValueConfig("TileCrafting.Follow", this.mc.thePlayer.getCommandSenderName()));
+                NetworkHandler.instance.sendToServer(new PacketValueConfig("TileCrafting.Follow", ""));
             } catch (final IOException e) {
                 AELog.debug(e);
             }
