@@ -112,7 +112,12 @@ public class PartFluidFormationPlane extends PartBaseFormationPlane implements I
                 stockOut = true;
                 continue;
             }
-            Platform.poweredExtraction(power, monitor, fluid, src, Actionable.MODULATE);
+            final IAEFluidStack drained = Platform.poweredExtraction(power, monitor, fluid, src, Actionable.MODULATE);
+            if (drained == null || drained.getStackSize() < FluidContainerRegistry.BUCKET_VOLUME) {
+                if (drained != null) monitor.injectItems(drained, Actionable.MODULATE, src);
+                stockOut = true;
+                continue;
+            }
             world.setBlock(x, y, z, fluidWorldBlock);
             world.markBlockForUpdate(x, y, z);
             return true;

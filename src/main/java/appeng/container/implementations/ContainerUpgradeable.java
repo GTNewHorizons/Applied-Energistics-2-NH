@@ -179,8 +179,6 @@ public abstract class ContainerUpgradeable extends AEBaseContainer implements IO
             this.loadSettingsFromHost(cm);
         }
 
-        this.checkToolbox();
-
         for (final Object o : this.inventorySlots) {
             if (o instanceof OptionalSlotFake fs) {
                 if (!fs.isEnabled() && fs.getDisplayStack() != null) {
@@ -222,6 +220,7 @@ public abstract class ContainerUpgradeable extends AEBaseContainer implements IO
     }
 
     protected void standardDetectAndSendChanges() {
+        this.checkToolbox();
         super.detectAndSendChanges();
     }
 

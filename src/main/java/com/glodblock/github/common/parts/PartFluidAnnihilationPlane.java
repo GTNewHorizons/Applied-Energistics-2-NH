@@ -67,6 +67,13 @@ public class PartFluidAnnihilationPlane extends PartBaseAnnihilationPlane {
         final BaseActionSource src = new MachineSource(this);
         if (Platform.poweredInsert(power, monitor, toInject, src, Actionable.SIMULATE) != null) return;
 
+        if (fluidBlock instanceof IFluidBlock block) {
+            // The block removes itself and decides what it really gives
+            final IAEFluidStack drained = Util.FluidUtil.createAEFluidStack(block.drain(world, x, y, z, true));
+            if (drained != null) Platform.poweredInsert(power, monitor, drained, src, Actionable.MODULATE);
+            return;
+        }
+
         // Storing the fluid and updating the neighbors can both wake other planes: remove the block first, notify last
         world.setBlock(x, y, z, Blocks.air, 0, 2);
         Platform.poweredInsert(power, monitor, toInject, src, Actionable.MODULATE);
