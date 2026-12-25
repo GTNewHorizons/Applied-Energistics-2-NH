@@ -11,14 +11,17 @@
 package appeng.core.sync.packets;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import appeng.api.implementations.HasServerSideToolLogic;
 import appeng.api.implementations.items.IMemoryCard;
 import appeng.api.implementations.items.MemoryCardMessages;
+import appeng.container.implementations.ContainerNetworkStatus;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
+import appeng.parts.PartPlacement;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
@@ -69,6 +72,12 @@ public class PacketClick extends AppEngPacket {
         final Item item = is.getItem();
 
         if (item instanceof HasServerSideToolLogic hsstl) {
+            // The network status GUI can open machines on its network from further away
+            if (this.side >= 0 && !PartPlacement.isInReach((EntityPlayerMP) player, this.x, this.y, this.z, 0)
+                    && !(player.openContainer instanceof ContainerNetworkStatus status
+                            && status.hasMachineAt(player.worldObj, this.x, this.y, this.z))) {
+                return;
+            }
             hsstl.serverSideToolLogic(
                     is,
                     player,
