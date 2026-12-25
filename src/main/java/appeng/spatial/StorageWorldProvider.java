@@ -11,8 +11,10 @@
 package appeng.spatial;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.biome.WorldChunkManagerHell;
@@ -20,16 +22,77 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.client.IRenderHandler;
 
+import org.jspecify.annotations.Nullable;
+
+import appeng.api.util.WorldCoord;
 import appeng.client.render.SpatialSkyRender;
 import appeng.core.AppEng;
 import appeng.core.Registration;
+import appeng.core.worlddata.WorldData;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 public class StorageWorldProvider extends WorldProvider {
 
+    private static final double BLOCK_CENTER_OFFSET = 0.5;
+
+    private @Nullable WorldCoord storedSize;
+
     public StorageWorldProvider() {
         this.hasNoSky = true;
+    }
+
+    public void teleportInside(EntityPlayerMP player) {
+        WorldCoord size = getStoredSize();
+        if (size == null || player.width > Math.min(size.x, size.z) || player.height > size.y) return;
+
+        double x = StorageHelper.MIN_X + Math.min(1, size.x / 2.0);
+        double y = StorageHelper.MIN_Y + (player.height + 1 <= size.y ? 1 : 0);
+        double z = StorageHelper.MIN_Z + Math.min(1, size.z / 2.0);
+        StorageHelper.getInstance().teleportEntity(player, new StorageHelper.TelDestination(worldObj, x, y, z));
+    }
+
+    public void checkPlayers() {
+        if (worldObj.playerEntities.isEmpty()) return;
+        WorldCoord size = getStoredSize();
+
+        // Transferring a player removes them from this world's list
+        for (int i = worldObj.playerEntities.size() - 1; i >= 0; i--) {
+            if (worldObj.playerEntities.get(i) instanceof EntityPlayerMP player && player.isEntityAlive()
+                    && (size == null || !StorageHelper.isWithinFrame(size, player.boundingBox))) {
+                ejectPlayer(player);
+            }
+        }
+    }
+
+    private @Nullable WorldCoord getStoredSize() {
+        // AE2 fixes the cell size on the first spatial transfer
+        if (storedSize == null) {
+            WorldCoord size = WorldData.instance().dimensionData().getStoredSize(dimensionId);
+            if (size.x <= 0 || size.y <= 0 || size.z <= 0) return null;
+            storedSize = size;
+        }
+        return storedSize;
+    }
+
+    private void ejectPlayer(EntityPlayerMP player) {
+        if (player.ridingEntity != null) player.mountEntity(null);
+        if (player.riddenByEntity != null) player.riddenByEntity.mountEntity(null);
+        player.motionX = player.motionY = player.motionZ = 0;
+        player.velocityChanged = true;
+        player.fallDistance = 0;
+
+        SpatialEntangledRegistry.teleportPlayerOut(player, dimensionId);
+        if (player.worldObj == worldObj) {
+            World overworld = player.mcServer.worldServerForDimension(0);
+            ChunkCoordinates spawn = overworld.provider.getRandomizedSpawnPoint();
+            StorageHelper.getInstance().teleportPlayerToFreeSpace(
+                    player,
+                    overworld,
+                    spawn.posX + BLOCK_CENTER_OFFSET,
+                    spawn.posY,
+                    spawn.posZ + BLOCK_CENTER_OFFSET);
+        }
     }
 
     @Override

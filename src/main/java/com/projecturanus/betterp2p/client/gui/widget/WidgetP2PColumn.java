@@ -21,6 +21,7 @@ import com.projecturanus.betterp2p.network.packet.C2SLinkP2P;
 import com.projecturanus.betterp2p.network.packet.C2SRenameP2P;
 import com.projecturanus.betterp2p.network.packet.C2SUnlinkP2P;
 
+import appeng.client.gui.widgets.IScrollSource;
 import appeng.core.localization.ColorUtils;
 
 public class WidgetP2PColumn {
@@ -33,13 +34,13 @@ public class WidgetP2PColumn {
     private int x;
     private int y;
     private final Supplier<BetterMemoryCardModes> mode;
-    private final WidgetScrollBar scrollBar;
+    private final IScrollSource scrollBar;
 
     private final List<WidgetP2PDevice> entries = new ArrayList<>();
     private final IGuiTextField renameBar = new IGuiTextField(NAME_WIDTH, 12);
 
     public WidgetP2PColumn(GuiAdvancedMemoryCard gui, InfoList infos, int x, int y,
-            Supplier<BetterMemoryCardModes> mode, WidgetScrollBar scrollBar) {
+            Supplier<BetterMemoryCardModes> mode, IScrollSource scrollBar) {
         this.gui = gui;
         this.infos = infos;
         this.x = x;

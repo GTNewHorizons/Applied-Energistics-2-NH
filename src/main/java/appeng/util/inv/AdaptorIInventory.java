@@ -174,6 +174,17 @@ public class AdaptorIInventory extends InventoryAdaptor {
     }
 
     @Override
+    public boolean canAcceptStructurally(final ItemStack stack) {
+        if (stack == null) return true;
+        final ItemStack test = stack.copy();
+        test.stackSize = 1;
+        for (int slot = 0; slot < this.i.getSizeInventory(); slot++) {
+            if (this.i.isItemValidForSlot(slot, test)) return true;
+        }
+        return false;
+    }
+
+    @Override
     public boolean containsItems() {
         final int s = this.i.getSizeInventory();
         for (int x = 0; x < s; x++) {

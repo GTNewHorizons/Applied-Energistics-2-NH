@@ -51,8 +51,6 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
-import com.github.bsideup.jabel.Desugar;
-
 import appeng.api.AEApi;
 import appeng.api.config.ActionItems;
 import appeng.api.config.SaveSearchMode;
@@ -363,7 +361,6 @@ public class GuiInterfaceTerminal extends AEBaseGui
     }
 
     // Zero columns keeps the sidebar on the left; otherwise it wraps above the GUI.
-    @Desugar
     static record Layout(int left, int columns) {
 
         static Layout forScreen(int screenWidth) {

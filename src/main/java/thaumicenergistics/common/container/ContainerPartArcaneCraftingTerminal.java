@@ -14,8 +14,6 @@ import net.minecraft.item.crafting.CraftingManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerDestroyItemEvent;
 
-import com.github.bsideup.jabel.Desugar;
-
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.PlayerSource;
@@ -55,7 +53,6 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
      * @param primal       Which aspect?
      * @param hasEnoughVis Do we have enough of this aspect in the wand to perform the craft?
      */
-    @Desugar
     public record ArcaneCraftingCost(float visCost, Aspect primal, boolean hasEnoughVis) {
 
         public ArcaneCraftingCost(final float visCost, final Aspect primal, final boolean hasEnoughVis) {
