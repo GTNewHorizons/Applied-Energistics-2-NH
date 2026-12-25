@@ -108,6 +108,7 @@ import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.storage.TileChest;
 import appeng.tile.storage.TileDrive;
 import appeng.util.IterationCounter;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import io.netty.buffer.ByteBuf;
@@ -116,6 +117,11 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 public abstract class AEBaseContainer extends Container {
+
+    /** A terminal can't show anything bigger, see PacketMEInventoryUpdate */
+    private static final int MAX_TARGET_STACK_SIZE = 16 * 1024 * 1024;
+    /** The client fills every page but the last one */
+    private static final int TARGET_STACK_PAGE_SIZE = 30000;
 
     private final InventoryPlayer invPlayer;
     private final BaseActionSource mySrc;
@@ -198,8 +204,21 @@ public abstract class AEBaseContainer extends Container {
     }
 
     public void postPartial(final PacketPartialItem packetPartialItem) {
+        final int page = packetPartialItem.getPage();
+        final int pageCount = packetPartialItem.getPageCount();
+
+        if (page == 0) {
+            this.dataChunks.clear();
+        }
+
+        // pages come in order, anything else is left over from another screen
+        if (page != this.dataChunks.size() || page >= pageCount) {
+            this.dataChunks.clear();
+            return;
+        }
+
         this.dataChunks.add(packetPartialItem);
-        if (packetPartialItem.getPageCount() == this.dataChunks.size()) {
+        if (pageCount == this.dataChunks.size()) {
             this.parsePartials();
         }
     }
@@ -217,16 +236,17 @@ public abstract class AEBaseContainer extends Container {
             cursor = ppi.write(buffer, cursor);
         }
 
+        final int fullPages = total / TARGET_STACK_PAGE_SIZE;
+        final int maxSize = Math.min(PacketNBT.MAX_SIZE * (fullPages + 1), MAX_TARGET_STACK_SIZE);
+        this.dataChunks.clear();
+
         try {
-            final NBTTagCompound data = CompressedStreamTools.readCompressed(new ByteArrayInputStream(buffer));
-            if (data != null) {
-                this.setTargetStack(IAEStack.fromNBTGeneric(data));
-            }
+            final NBTTagCompound data = PacketNBT.readCompressed(new ByteArrayInputStream(buffer), maxSize);
+            this.setTargetStack(IAEStack.fromNBTGeneric(data));
         } catch (final IOException e) {
             AELog.debug(e);
+            this.setTargetStack(null);
         }
-
-        this.dataChunks.clear();
     }
 
     public IAEStack<?> getTargetStack() {
@@ -256,14 +276,13 @@ public abstract class AEBaseContainer extends Container {
             try {
                 CompressedStreamTools.writeCompressed(nbt, stream);
 
-                final int maxChunkSize = 30000;
                 final List<byte[]> miniPackets = new LinkedList<>();
 
                 final byte[] data = stream.toByteArray();
 
                 final ByteArrayInputStream bis = new ByteArrayInputStream(data, 0, stream.size());
                 while (bis.available() > 0) {
-                    final int nextBLock = Math.min(bis.available(), maxChunkSize);
+                    final int nextBLock = Math.min(bis.available(), TARGET_STACK_PAGE_SIZE);
                     final byte[] nextSegment = new byte[nextBLock];
                     bis.read(nextSegment);
                     miniPackets.add(nextSegment);

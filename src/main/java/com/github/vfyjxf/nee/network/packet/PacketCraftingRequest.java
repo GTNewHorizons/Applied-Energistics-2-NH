@@ -34,6 +34,7 @@ import appeng.core.AELog;
 import appeng.core.sync.GuiBridge;
 import appeng.me.cache.CraftingGridCache;
 import appeng.tile.inventory.AppEngInternalInventory;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -88,7 +89,7 @@ public class PacketCraftingRequest implements IMessage {
     public void fromBytes(ByteBuf buf) {
         this.modID = ByteBufUtils.readUTF8String(buf);
         this.command = buf.readInt();
-        this.compound = ByteBufUtils.readTag(buf);
+        this.compound = PacketNBT.readTag(buf);
         this.isAutoStart = buf.readBoolean();
         this.craftAmount = buf.readLong();
     }
