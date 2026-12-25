@@ -56,11 +56,13 @@ public class AdaptorIInventory extends InventoryAdaptor {
                 }
 
                 if (boundAmounts > 0) {
-                    filter = this.i.decrStackSize(x, boundAmounts);
-                    if (filter != null) {
-                        amount -= filter.stackSize;
-                        if (rv == null) rv = filter;
-                        else rv.stackSize += filter.stackSize;
+                    final ItemStack removed = this.i.decrStackSize(x, boundAmounts);
+                    if (removed != null) {
+                        // The rest has to match what came out
+                        filter = removed;
+                        amount -= removed.stackSize;
+                        if (rv == null) rv = removed;
+                        else rv.stackSize += removed.stackSize;
                     }
                     this.i.markDirty();
                 }
