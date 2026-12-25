@@ -30,6 +30,7 @@ import appeng.api.storage.ITerminalHost;
 import appeng.client.gui.IGuiSub;
 import appeng.client.gui.widgets.GuiAeButton;
 import appeng.client.gui.widgets.GuiCraftingCPUTable;
+import appeng.client.gui.widgets.GuiCraftingDependencyGraph;
 import appeng.client.gui.widgets.GuiImgButton;
 import appeng.client.gui.widgets.GuiTabButton;
 import appeng.client.gui.widgets.ICraftingCPUTableHolder;
@@ -110,6 +111,11 @@ public class GuiCraftingStatus extends GuiCraftingCPU implements ICraftingCPUTab
         recalculateScreenSize();
         super.initGui();
 
+        if (graphOpen) {
+            GuiCraftingCPUTable.CPU_TABLE_SLOTS = Math.max(1, (ySize - 27) / GuiCraftingCPUTable.CPU_TABLE_SLOT_HEIGHT);
+            GuiCraftingCPUTable.CPU_TABLE_HEIGHT = GuiCraftingCPUTable.CPU_TABLE_SLOTS
+                    * GuiCraftingCPUTable.CPU_TABLE_SLOT_HEIGHT + 27;
+        }
         if (status.getPrimaryGuiIcon() != null) initPrimaryGuiButton();
 
         this.selectCPU = new GuiAeButton(
@@ -137,6 +143,8 @@ public class GuiCraftingStatus extends GuiCraftingCPU implements ICraftingCPUTab
                 this.guiTop + this.ySize - 18,
                 Settings.TERMINAL_STYLE,
                 tallMode ? TerminalStyle.TALL : TerminalStyle.SMALL);
+        GuiCraftingDependencyGraph.alignFooter(guiLeft, selectCPU, suspend, follow, cancel);
+        switchTallMode.visible = !graphOpen;
         this.buttonList.add(switchTallMode);
         this.cpuTable.addButtons(this.buttonList, this.guiLeft, this.guiTop);
     }
@@ -158,6 +166,11 @@ public class GuiCraftingStatus extends GuiCraftingCPU implements ICraftingCPUTab
 
     @Override
     public void drawBG(int offsetX, int offsetY, int mouseX, int mouseY) {
+        if (graphOpen) {
+            GuiCraftingDependencyGraph.drawWindow(this, offsetX, offsetY, xSize, ySize);
+            this.cpuTable.drawBG(offsetX, offsetY);
+            return;
+        }
         this.bindTexture("guis/craftingcpu.png");
         if (tallMode) {
             this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, TEXTURE_BELOW_TOP_ROW_Y);
