@@ -1,13 +1,12 @@
 package appeng.core.sync.packets;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.config.Settings;
 import appeng.api.config.YesNo;
-import appeng.container.AEBaseContainer;
 import appeng.container.implementations.ContainerInterfaceTerminal;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
@@ -47,13 +46,10 @@ public class PacketToggleInterfaceVisibility extends AppEngPacket {
 
     @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
-        if (!(player.openContainer instanceof AEBaseContainer)) return;
+        if (!(player.openContainer instanceof ContainerInterfaceTerminal container)) return;
 
-        var server = MinecraftServer.getServer();
-        if (server == null) return;
-
-        var world = server.worldServerForDimension(this.dim);
-        if (world == null) return;
+        var world = DimensionManager.getWorld(this.dim);
+        if (world == null || !world.blockExists(this.x, this.y, this.z)) return;
 
         final TileEntity te = world.getTileEntity(this.x, this.y, this.z);
         final IInterfaceHost host;
@@ -65,14 +61,13 @@ public class PacketToggleInterfaceVisibility extends AppEngPacket {
         } else {
             return;
         }
+        if (!container.canModify(host)) return;
 
         final var cm = host.getInterfaceDuality().getConfigManager();
         final YesNo current = (YesNo) cm.getSetting(Settings.INTERFACE_TERMINAL);
         cm.putSetting(Settings.INTERFACE_TERMINAL, current == YesNo.YES ? YesNo.NO : YesNo.YES);
         host.saveChanges();
 
-        if (player.openContainer instanceof ContainerInterfaceTerminal container) {
-            container.scheduleUpdate();
-        }
+        container.scheduleUpdate();
     }
 }
