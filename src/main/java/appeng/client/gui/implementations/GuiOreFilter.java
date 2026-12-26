@@ -122,7 +122,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
                 ICON_CHECK_OFF,
                 tooltip(GuiText.OreFilterCheck, GuiText.OreFilterCheckHint));
         this.submitButton = new GuiSimpleImgButton(
-                this.guiLeft + this.xSize - 8 - 16,
+                this.guiLeft + TEXT_X + TEXT_WIDTH - 16,
                 this.guiTop + BUTTON_Y,
                 ICON_SUBMIT,
                 tooltip(GuiText.OreFilterSubmit, GuiText.OreFilterSubmitHint));
