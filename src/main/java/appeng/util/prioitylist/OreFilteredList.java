@@ -7,6 +7,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import java.util.stream.IntStream;
 
 import net.minecraft.item.Item;
@@ -109,13 +110,47 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
     }
 
     public static Predicate<IAEItemStack> makeFilter(String f) {
+        final ParseResult result = parse(f);
+        if (!result.isSuccess()) AELog.debug(result.error);
+        return result.predicate;
+    }
+
+    public static ParseResult parse(String f) {
         try {
             Predicate<ItemStack> matcher = makeMatcher(f);
-            if (matcher == null) return null;
-            return new OreListMatcher(matcher);
+            return new ParseResult(matcher == null ? null : new OreListMatcher(matcher), null);
         } catch (Exception ex) {
-            AELog.debug(ex);
-            return null;
+            return new ParseResult(null, ex);
+        }
+    }
+
+    private static String describeError(Exception ex) {
+        if (ex instanceof PatternSyntaxException syntaxError) {
+            final String description = syntaxError.getDescription();
+            final int index = syntaxError.getIndex();
+            return index < 0 ? description : description + " (" + index + ")";
+        }
+
+        final String message = ex.getMessage();
+        return message == null || message.isEmpty() ? ex.getClass().getSimpleName() : message;
+    }
+
+    public static final class ParseResult {
+
+        private final Predicate<IAEItemStack> predicate;
+        private final Exception error;
+
+        private ParseResult(final Predicate<IAEItemStack> predicate, final Exception error) {
+            this.predicate = predicate;
+            this.error = error;
+        }
+
+        public boolean isSuccess() {
+            return this.error == null;
+        }
+
+        public String getError() {
+            return this.error == null ? null : describeError(this.error);
         }
     }
 
