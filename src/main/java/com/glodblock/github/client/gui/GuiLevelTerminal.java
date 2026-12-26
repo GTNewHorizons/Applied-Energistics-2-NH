@@ -1142,23 +1142,9 @@ public class GuiLevelTerminal extends FCBaseMEGui implements IDropToFillTextFiel
                         ForgeDirection.getOrientation(side),
                         "");
                 if (isShiftKeyDown() && isInPlayerDimension()) {
-                    FluidCraft.proxy.netHandler.sendToServer(
-                            new CPacketLevelTerminalCommands(
-                                    Action.RENAME,
-                                    blockPos.x,
-                                    blockPos.y,
-                                    blockPos.z,
-                                    blockPos.getDimension(),
-                                    blockPos.getSide()));
+                    FluidCraft.proxy.netHandler.sendToServer(new CPacketLevelTerminalCommands(Action.RENAME, id));
                 } else if (isCtrlKeyDown() && isInPlayerDimension()) {
-                    FluidCraft.proxy.netHandler.sendToServer(
-                            new CPacketLevelTerminalCommands(
-                                    Action.EDIT,
-                                    blockPos.x,
-                                    blockPos.y,
-                                    blockPos.z,
-                                    blockPos.getDimension(),
-                                    blockPos.getSide()));
+                    FluidCraft.proxy.netHandler.sendToServer(new CPacketLevelTerminalCommands(Action.EDIT, id));
                 } else {
                     BlockPosHighlighter.highlightBlocks(
                             mc.thePlayer,
