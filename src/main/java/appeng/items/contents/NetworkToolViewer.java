@@ -12,6 +12,9 @@ package appeng.items.contents;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTBase;
+
+import org.jspecify.annotations.Nullable;
 
 import appeng.api.implementations.guiobjects.INetworkTool;
 import appeng.api.implementations.items.IUpgradeModule;
@@ -20,17 +23,39 @@ import appeng.tile.inventory.AppEngInternalInventory;
 
 public class NetworkToolViewer implements INetworkTool {
 
-    private final AppEngInternalInventory inv;
+    private static final String INV_TAG = "inv";
+
+    private AppEngInternalInventory inv;
     private final ItemStack is;
     private final IGridHost gh;
     private final int size;
+    @Nullable
+    private NBTBase loadedTag;
 
     public NetworkToolViewer(final ItemStack is, final IGridHost gHost, final int size) {
         this.is = is;
         this.gh = gHost;
         this.size = size;
-        this.inv = new AppEngInternalInventory(null, size * size);
-        this.inv.readFromNBT(is.getTagCompound(), "inv");
+        this.load();
+    }
+
+    private void load() {
+        this.inv = new AppEngInternalInventory(null, this.size * this.size);
+        this.inv.readFromNBT(this.is.getTagCompound(), INV_TAG);
+        this.loadedTag = this.getSavedTag();
+    }
+
+    @Nullable
+    private NBTBase getSavedTag() {
+        return this.is.hasTagCompound() ? this.is.getTagCompound().getTag(INV_TAG) : null;
+    }
+
+    /**
+     * The contents of the tool, loaded again if something else changed them, like a memory card taking upgrades out.
+     */
+    private AppEngInternalInventory getInv() {
+        if (this.getSavedTag() != this.loadedTag) this.load();
+        return this.inv;
     }
 
     @Override
@@ -45,22 +70,22 @@ public class NetworkToolViewer implements INetworkTool {
 
     @Override
     public ItemStack getStackInSlot(final int i) {
-        return this.inv.getStackInSlot(i);
+        return this.getInv().getStackInSlot(i);
     }
 
     @Override
     public ItemStack decrStackSize(final int i, final int j) {
-        return this.inv.decrStackSize(i, j);
+        return this.getInv().decrStackSize(i, j);
     }
 
     @Override
     public ItemStack getStackInSlotOnClosing(final int i) {
-        return this.inv.getStackInSlotOnClosing(i);
+        return this.getInv().getStackInSlotOnClosing(i);
     }
 
     @Override
     public void setInventorySlotContents(final int i, final ItemStack itemstack) {
-        this.inv.setInventorySlotContents(i, itemstack);
+        this.getInv().setInventorySlotContents(i, itemstack);
     }
 
     @Override
@@ -81,7 +106,8 @@ public class NetworkToolViewer implements INetworkTool {
     @Override
     public void markDirty() {
         this.inv.markDirty();
-        this.inv.writeToNBT(this.is, "inv");
+        this.inv.writeToNBT(this.is, INV_TAG);
+        this.loadedTag = this.getSavedTag();
     }
 
     @Override

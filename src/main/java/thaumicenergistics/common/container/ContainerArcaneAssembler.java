@@ -191,7 +191,7 @@ public class ContainerArcaneAssembler extends ContainerWithNetworkTool {
         // Ensure there is an assembler
         if (this.assembler != null) {
             // Ask it if this player can interact
-            return this.assembler.isUseableByPlayer(player);
+            return super.canInteractWith(player) && this.assembler.isUseableByPlayer(player);
         }
 
         return false;
