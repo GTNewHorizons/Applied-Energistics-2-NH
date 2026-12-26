@@ -43,6 +43,7 @@ import java.util.stream.IntStream;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
@@ -117,6 +118,7 @@ import appeng.crafting.CraftBranchFailure;
 import appeng.crafting.CraftingLink;
 import appeng.crafting.CraftingWatcher;
 import appeng.crafting.MECraftingInventory;
+import appeng.crafting.PatternPush;
 import appeng.helpers.CraftingProviderLocation;
 import appeng.helpers.DualityInterface;
 import appeng.helpers.ICustomNameObject;
@@ -827,6 +829,57 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
     }
 
+    protected int getAvailablePatternCrafts(final ICraftingPatternDetails details, final List<IAEStack<?>> inputs) {
+        if (inputs.isEmpty()) return 0;
+        int available = Integer.MAX_VALUE;
+        for (final IAEStack input : inputs) {
+            if (input.getStackSize() <= 0) return 0;
+            final IAEStack stored = this.inventory.findPrecise(input);
+            if (stored == null || stored.getStackSize() < input.getStackSize()) {
+                return details.canSubstitute() && canCraft(details, inputs) ? 1 : 0;
+            }
+            available = (int) Math.min(available, stored.getStackSize() / input.getStackSize());
+        }
+        return available;
+    }
+
+    protected PatternPush extractPatternInputs(final ICraftingPatternDetails details, final List<IAEStack<?>> inputs,
+            final int multiplier) {
+        final boolean craftable = details.isCraftable();
+        final PatternPush table = new PatternPush(craftable, inputs.size(), multiplier);
+        for (int slot = 0; slot < inputs.size(); slot++) {
+            final IAEStack<?> input = inputs.get(slot);
+            if (input == null) continue;
+            if (craftable && !details.isValidItemForSlot(slot, input, this.getWorld())) {
+                returnItems(table);
+                return null;
+            }
+
+            final long amount = input.getStackSize() * multiplier;
+            final IAEStack request = input.copy().setStackSize(amount);
+            final IAEStack<?> extracted = this.inventory.extractItems(request, Actionable.MODULATE);
+            table.setInventorySlotContents(slot, extracted);
+            if (extracted == null || extracted.getStackSize() != amount) {
+                returnItems(table);
+                return null;
+            }
+            this.postChange(extracted, this.machineSrc);
+        }
+        return table;
+    }
+
+    protected void recordPatternOutputs(final ICraftingPatternDetails details, final int multiplier,
+            final CraftingDiagnosticSessionId session) {
+        final long tick = session == null || !this.isCraftingDiagnosticsEnabled() ? 0L : getServerTick();
+        for (final IAEStack<?> output : details.getCondensedAEOutputs()) {
+            final IAEStack<?> expected = output.copy().setStackSize(output.getStackSize() * multiplier);
+            if (tick > 0L) this.diagnostics.recordExpectedOutput(expected, tick, session);
+            this.postChange(expected, this.machineSrc);
+            this.waitingFor.add(expected);
+            this.postCraftingStatusChange(expected.copy());
+        }
+    }
+
     protected void executeCrafting(final IEnergyGrid eg, final CraftingGridCache cc) {
         if (this.suspended) return;
 
@@ -835,7 +888,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
 
         int executedTasks = 0;
         while (craftingTaskIterator.hasNext()) {
-            if (this.remainingOperations <= 0) return;
+            if (this.remainingOperations <= 0) break;
 
             final Entry<ICraftingPatternDetails, TaskProgress> craftingEntry = craftingTaskIterator.next();
 
@@ -854,7 +907,9 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             if (condensedInputs == null) {
                 throw new IllegalStateException("Input-only pattern expansion failed");
             }
-            if (!this.canCraft(details, condensedInputs)) {
+            final TaskProgress progress = craftingEntry.getValue();
+            int available = getAvailablePatternCrafts(details, condensedInputs);
+            if (available == 0) {
                 craftingTaskIterator.remove(); // No need to revisit this task on next executeCrafting this tick
                 reasonProvider.put(details, ScheduledReason.NOT_ENOUGH_INGREDIENTS);
                 continue;
@@ -867,21 +922,25 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             List<ICraftingMedium> mediumListCheck = null;
 
             if (mediumsList.size() > 1) {
-                mediumListCheck = parallelismProvider.getOrDefault(details, new ArrayList<>(mediumsList));
+                mediumListCheck = parallelismProvider.getOrDefault(details, Collections.emptyList());
             }
 
             // Keep expansions local so later task visits can resolve updated tunnel patterns.
             List<IAEStack<?>> expandedInputs = null;
+            double basePower = 0;
             doWhileCraftingLoop: do {
                 MEInventoryCrafting craftingInventory = null;
                 didPatternCraft = false;
 
                 if (mediumListCheck != null) {
-                    if (mediumListCheck.isEmpty()) {
-                        mediumListCheck = new ArrayList<>(mediumsList);
-                    } else {
-                        mediumsList = new ArrayList<>(mediumListCheck);
+                    if (!mediumListCheck.isEmpty()) {
+                        final int start = mediumsList.indexOf(mediumListCheck.get(0));
+                        if (start > 0) {
+                            mediumsList = new ArrayList<>(mediumsList);
+                            Collections.rotate(mediumsList, -start);
+                        }
                     }
+                    mediumListCheck = new ArrayList<>(mediumsList);
                 }
 
                 for (final ICraftingMedium medium : mediumsList) {
@@ -897,30 +956,77 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         continue;
                     }
 
+                    int limit = (int) Math.min(progress.value, Math.min(available, this.remainingOperations));
+                    final TaskProgress.SessionCraftCount session = progress.diagnosticSessionCrafts.peekFirst();
+                    if (session != null) limit = (int) Math.min(limit, session.getRemaining());
+                    int multiplier = PatternPush.getMaxMultiplier(medium, details, limit);
+                    multiplier = PatternPush.limitByOutputSpace(details, this.waitingFor, multiplier);
+                    if (multiplier == 0) {
+                        sr = medium.getScheduledReason();
+                        continue;
+                    }
+
                     // Find a valid craftingInventory for this craft.
-                    double sum = 0;
-                    if (craftingInventory == null) {
-                        final boolean craftable = details.isCraftable();
+                    final boolean craftable = details.isCraftable();
+                    if (expandedInputs == null) {
+                        expandedInputs = craftable ? Arrays.asList(details.getAEInputs())
+                                : getExpandedInputs(details, cc);
                         if (expandedInputs == null) {
-                            expandedInputs = craftable ? Arrays.asList(details.getAEInputs())
-                                    : getExpandedInputs(details, cc);
-                            if (expandedInputs == null) {
-                                throw new IllegalStateException("Input-only pattern expansion failed");
-                            }
+                            throw new IllegalStateException("Input-only pattern expansion failed");
                         }
 
                         for (final IAEStack<?> anInput : expandedInputs) {
                             if (anInput != null) {
-                                sum += (double) anInput.getStackSize() / anInput.getAmountPerUnit();
+                                basePower += (double) anInput.getStackSize() / anInput.getAmountPerUnit();
                             }
                         }
-                        // upgraded interface uses more power
-                        if (medium instanceof DualityInterface) sum *= Math
-                                .pow(4.0, ((DualityInterface) medium).getInstalledUpgrades(Upgrades.PATTERN_CAPACITY));
+                    }
 
-                        // check if there is enough power
-                        if (eg.extractAEPower(sum, Actionable.SIMULATE, PowerMultiplier.CONFIG) < sum - 0.01) continue;
+                    // upgraded interface uses more power
+                    double sum = basePower;
+                    if (medium instanceof DualityInterface) sum *= Math
+                            .pow(4.0, ((DualityInterface) medium).getInstalledUpgrades(Upgrades.PATTERN_CAPACITY));
 
+                    // check if there is enough power
+                    final double power = eg
+                            .extractAEPower(sum * multiplier, Actionable.SIMULATE, PowerMultiplier.CONFIG);
+                    if (power < sum * multiplier - 0.01) {
+                        multiplier = (int) ((power + 0.01) / sum);
+                        if (multiplier == 0) continue;
+                    }
+
+                    final int prepared = craftingInventory instanceof PatternPush push ? push.multiplier : 1;
+                    if (craftingInventory != null && prepared != multiplier) {
+                        returnItems(craftingInventory);
+                        craftingInventory = null;
+                    }
+
+                    boolean accepted = false;
+                    for (int attempt = 0; multiplier > 1; attempt++) {
+                        final PatternPush batch = craftingInventory instanceof PatternPush cached ? cached
+                                : extractPatternInputs(details, expandedInputs, multiplier);
+                        if (batch == null) {
+                            sr = ScheduledReason.NOT_ENOUGH_INGREDIENTS;
+                            break doWhileCraftingLoop;
+                        }
+
+                        try {
+                            accepted = medium.pushPattern(details, batch, multiplier);
+                        } catch (RuntimeException | Error failure) {
+                            returnItems(batch);
+                            throw failure;
+                        }
+                        if (accepted || batch.retryMultiplier == 0) {
+                            craftingInventory = batch;
+                            break;
+                        }
+
+                        multiplier = attempt == 0 ? batch.retryMultiplier : 1;
+                        returnItems(batch);
+                        craftingInventory = null;
+                    }
+
+                    if (craftingInventory == null) {
                         craftingInventory = craftable ? new MEInventoryCrafting(new ContainerNull(), 3, 3)
                                 : new MEInventoryCrafting(new ContainerNull(), expandedInputs.size(), 1);
 
@@ -962,11 +1068,19 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         }
                     }
 
-                    if (medium.pushPattern(details, craftingInventory)) {
-                        eg.extractAEPower(sum, Actionable.MODULATE, PowerMultiplier.CONFIG);
+                    if (multiplier == 1) accepted = medium.pushPattern(details, craftingInventory);
+                    if (accepted) {
+                        eg.extractAEPower(sum * multiplier, Actionable.MODULATE, PowerMultiplier.CONFIG);
                         this.somethingChanged = true;
-                        this.remainingOperations--;
+                        this.remainingOperations -= multiplier;
                         pushedPattern = true;
+
+                        available -= multiplier;
+                        if (available == 0 && details.canSubstitute() && progress.value > multiplier) {
+                            available = getAvailablePatternCrafts(details, condensedInputs);
+                        }
+                        final CraftingDiagnosticSessionId diagnosticSessionId = progress
+                                .consumeCraftSession(multiplier);
 
                         if (!this.finalOutput.isFakeCrafting() && this.finalOutput.isFinalPattern(details)) {
                             if (medium instanceof DualityInterface di && di.isFakeCraftingMode()) {
@@ -979,8 +1093,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                             didPatternCraft = true;
                             this.markDirty();
 
-                            executedTasks += 1;
-                            craftingEntry.getValue().value--;
+                            executedTasks += multiplier;
+                            craftingEntry.getValue().value -= multiplier;
 
                             if (craftingEntry.getValue().value <= 0) {
                                 this.tasks.remove(details);
@@ -988,55 +1102,46 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                                 reasonProvider.remove(details);
                                 craftingTaskIterator.remove();
 
-                                this.finalOutput.performFakeCrafting(details);
+                                this.finalOutput.performFakeCrafting(details, multiplier);
 
                                 break doWhileCraftingLoop;
                             } else {
-                                this.finalOutput.performFakeCrafting(details);
+                                this.finalOutput.performFakeCrafting(details, multiplier);
 
-                                if (this.remainingOperations == 0) {
-                                    if (mediumListCheck != null) parallelismProvider.put(details, mediumListCheck);
-                                    return;
+                                if (this.remainingOperations == 0) break doWhileCraftingLoop;
+                                if (available == 0) {
+                                    sr = ScheduledReason.NOT_ENOUGH_INGREDIENTS;
+                                    break doWhileCraftingLoop;
                                 }
 
                                 // Smart blocking is fine sending the same recipe again.
                                 if (medium.getBlockingMode() == BlockingMode.BLOCKING) break;
 
-                                if (!this.canCraft(details, condensedInputs)) {
-                                    sr = ScheduledReason.NOT_ENOUGH_INGREDIENTS;
-                                    break;
-                                }
-
                                 continue doWhileCraftingLoop;
                             }
                         }
 
-                        final CraftingDiagnosticSessionId diagnosticSessionId = craftingEntry.getValue()
-                                .consumeCraftSession();
-                        final long outputObservedAtTick = diagnosticSessionId == null
-                                || !this.isCraftingDiagnosticsEnabled() ? 0L : getServerTick();
-                        // Process output items.
-                        for (final IAEStack<?> outputItemStack : details.getCondensedAEOutputs()) {
-                            if (outputObservedAtTick > 0L) {
-                                this.diagnostics.recordExpectedOutput(
-                                        outputItemStack,
-                                        outputObservedAtTick,
-                                        diagnosticSessionId);
-                            }
-                            this.postChange(outputItemStack, this.machineSrc);
-                            this.waitingFor.add(outputItemStack.copy());
-                            this.postCraftingStatusChange(outputItemStack.copy());
-                        }
+                        recordPatternOutputs(details, multiplier, diagnosticSessionId);
 
                         if (details.isCraftable()) {
+                            InventoryCrafting recipe = craftingInventory;
+                            if (multiplier > 1) {
+                                recipe = new InventoryCrafting(new ContainerNull(), 3, 3);
+                                for (int slot = 0; slot < expandedInputs.size(); slot++) {
+                                    final IAEItemStack input = stackConvertPacket(expandedInputs.get(slot));
+                                    if (input != null) recipe.setInventorySlotContents(slot, input.getItemStack());
+                                }
+                            }
+
                             FMLCommonHandler.instance().firePlayerCraftingEvent(
                                     Platform.getPlayer((WorldServer) this.getWorld()),
-                                    details.getOutput(craftingInventory, this.getWorld()),
-                                    craftingInventory);
-                            for (int x = 0; x < craftingInventory.getSizeInventory(); x++) {
-                                final ItemStack output = Platform.getContainerItem(craftingInventory.getStackInSlot(x));
+                                    details.getOutput(recipe, this.getWorld()),
+                                    recipe);
+                            for (int x = 0; x < recipe.getSizeInventory(); x++) {
+                                final ItemStack output = Platform.getContainerItem(recipe.getStackInSlot(x));
                                 if (output != null) {
                                     final IAEItemStack cItem = AEItemStack.create(output);
+                                    cItem.setStackSize(cItem.getStackSize() * multiplier);
                                     this.postChange(cItem, this.machineSrc);
                                     this.waitingFor.add(cItem);
                                     this.postCraftingStatusChange(cItem);
@@ -1048,24 +1153,21 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         didPatternCraft = true;
                         this.markDirty();
 
-                        executedTasks += 1;
-                        craftingEntry.getValue().value--;
+                        executedTasks += multiplier;
+                        craftingEntry.getValue().value -= multiplier;
                         if (craftingEntry.getValue().value <= 0) {
                             // This craftingEntry is done.
                             break doWhileCraftingLoop;
                         }
 
-                        if (this.remainingOperations == 0) {
-                            if (mediumListCheck != null) parallelismProvider.put(details, mediumListCheck);
-                            return;
+                        if (this.remainingOperations == 0) break doWhileCraftingLoop;
+                        if (available == 0) {
+                            sr = ScheduledReason.NOT_ENOUGH_INGREDIENTS;
+                            break doWhileCraftingLoop;
                         }
+
                         // Smart blocking is fine sending the same recipe again.
                         if (medium.getBlockingMode() == BlockingMode.BLOCKING) break;
-
-                        if (!this.canCraft(details, condensedInputs)) {
-                            sr = ScheduledReason.NOT_ENOUGH_INGREDIENTS;
-                            break;
-                        }
                     }
 
                     sr = medium.getScheduledReason();
@@ -1077,7 +1179,9 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                 }
             } while (didPatternCraft);
 
-            if (mediumListCheck != null) parallelismProvider.put(details, mediumListCheck);
+            if (mediumListCheck != null) {
+                parallelismProvider.put(details, mediumListCheck.isEmpty() ? mediumsList : mediumListCheck);
+            }
 
             if (sr != null) reasonProvider.put(details, sr);
 
@@ -2217,13 +2321,17 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
 
         protected CraftingDiagnosticSessionId consumeCraftSession() {
+            return consumeCraftSession(1);
+        }
+
+        private CraftingDiagnosticSessionId consumeCraftSession(final int multiplier) {
             final SessionCraftCount first = this.diagnosticSessionCrafts.peekFirst();
             if (first == null) {
                 return null;
             }
 
             final CraftingDiagnosticSessionId diagnosticSessionId = first.sessionId;
-            first.remaining--;
+            first.remaining -= multiplier;
             if (first.remaining <= 0L) {
                 this.diagnosticSessionCrafts.removeFirst();
             }
@@ -2440,9 +2548,13 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         }
 
         public void performFakeCrafting(ICraftingPatternDetails details) {
+            performFakeCrafting(details, 1);
+        }
+
+        public void performFakeCrafting(ICraftingPatternDetails details, int multiplier) {
             for (IAEStack<?> aes : details.getCondensedAEOutputs()) {
                 final IAEStack<?> tempAes = this.outputs.findPrecise(aes);
-                if (tempAes != null) tempAes.decStackSize(aes.getStackSize());
+                if (tempAes != null) tempAes.decStackSize(aes.getStackSize() * multiplier);
             }
 
             if (this.outputs.isEmpty()) {

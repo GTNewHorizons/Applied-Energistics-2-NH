@@ -56,6 +56,7 @@ import appeng.api.storage.data.IItemList;
 import appeng.api.util.DimensionalCoord;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.localization.PlayerMessages;
+import appeng.crafting.PatternPush;
 import appeng.helpers.Reflected;
 import appeng.me.GridAccessException;
 import appeng.me.cache.CraftingGridCache;
@@ -65,6 +66,7 @@ import appeng.me.storage.MEMonitorPassThrough;
 import appeng.me.storage.NullInventory;
 import appeng.parts.PartBasicState;
 import appeng.util.Platform;
+import appeng.util.inv.MEInventoryCrafting;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
@@ -235,13 +237,59 @@ public class PartPatternRepeater extends PartBasicState
         if (data.hasKey(NBT_ROUTE_OUTPUT)) this.routeOutput = data.getBoolean(NBT_ROUTE_OUTPUT);
     }
 
+    @Override
+    public boolean canMergePatternPush(final ICraftingPatternDetails patternDetails) {
+        return queryMediums(patternDetails, 1, true, new HashSet<>()) > 0;
+    }
+
+    @Override
+    public int getMaxPatternPushMultiplier(final ICraftingPatternDetails patternDetails, final int maxMultiplier) {
+        return queryMediums(patternDetails, maxMultiplier, false, new HashSet<>());
+    }
+
+    private int queryMediums(final ICraftingPatternDetails pattern, int limit, final boolean checkSupport,
+            final Set<CraftingGridCache> visited) {
+        if (this.targetCraftingGrid == null || limit <= 0) return 0;
+        if (this.routeOutput) limit = PatternPush.limitByOutputSpace(pattern, this.waitingStacks, limit);
+        if (limit == 0 || !visited.add(this.targetCraftingGrid)) return 0;
+
+        int best = 0;
+        for (final ICraftingMedium medium : this.targetCraftingGrid.getMediums(pattern)) {
+            if (medium instanceof PartPatternRepeater repeater) {
+                best = Math.max(best, repeater.queryMediums(pattern, limit, checkSupport, visited));
+            } else if (checkSupport) {
+                if (medium.canMergePatternPush(pattern)) return 1;
+            } else if (!medium.isBusy()) {
+                best = Math.max(best, PatternPush.getMaxMultiplier(medium, pattern, limit));
+            }
+            if (best == limit) break;
+        }
+        return best;
+    }
+
+    @Override
+    public boolean pushPattern(final ICraftingPatternDetails patternDetails, final MEInventoryCrafting table,
+            final int multiplier) {
+        if (multiplier == 1) return pushPattern(patternDetails, table);
+        return multiplier > 1 && pushPatternToRepeater(patternDetails, table, new HashSet<>(), multiplier);
+    }
+
     public boolean pushPattern(final ICraftingPatternDetails patternDetails, final InventoryCrafting table) {
         return pushPatternToRepeater(patternDetails, table, new HashSet<>());
     }
 
     public boolean pushPatternToRepeater(final ICraftingPatternDetails patternDetails, final InventoryCrafting table,
             Set<CraftingGridCache> visitedRepeaters) {
+        return pushPatternToRepeater(patternDetails, table, visitedRepeaters, 1);
+    }
+
+    private boolean pushPatternToRepeater(final ICraftingPatternDetails patternDetails, final InventoryCrafting table,
+            Set<CraftingGridCache> visitedRepeaters, final int multiplier) {
         if (this.targetCraftingGrid == null) return false;
+        if (this.routeOutput
+                && PatternPush.limitByOutputSpace(patternDetails, this.waitingStacks, multiplier) < multiplier) {
+            return false;
+        }
 
         // Keeps track of the nets of pattern repeaters that are called recursively to ensure no loops occur
         visitedRepeaters.add(this.targetCraftingGrid);
@@ -253,10 +301,10 @@ public class PartPatternRepeater extends PartBasicState
             if (medium instanceof PartPatternRepeater pushRepeater) {
                 if (pushRepeater.targetCraftingGrid != null
                         && !visitedRepeaters.contains(pushRepeater.targetCraftingGrid)
-                        && pushRepeater.pushPatternToRepeater(patternDetails, table, visitedRepeaters)) {
+                        && pushRepeater.pushPatternToRepeater(patternDetails, table, visitedRepeaters, multiplier)) {
                     if (this.routeOutput) {
                         for (IAEStack<?> outputStack : patternDetails.getCondensedAEOutputs()) {
-                            waitingStacks.add(outputStack.copy());
+                            waitingStacks.add(outputStack.copy().setStackSize(outputStack.getStackSize() * multiplier));
                         }
                         this.addInterception();
                     }
@@ -264,10 +312,14 @@ public class PartPatternRepeater extends PartBasicState
                     return true;
                 }
             } else {
-                if (medium.pushPattern(patternDetails, table)) {
+                if (medium.isBusy() || PatternPush.getMaxMultiplier(medium, patternDetails, multiplier) < multiplier)
+                    continue;
+
+                if (multiplier == 1 ? medium.pushPattern(patternDetails, table)
+                        : medium.pushPattern(patternDetails, (MEInventoryCrafting) table, multiplier)) {
                     if (this.routeOutput) {
                         for (IAEStack<?> outputStack : patternDetails.getCondensedAEOutputs()) {
-                            waitingStacks.add(outputStack.copy());
+                            waitingStacks.add(outputStack.copy().setStackSize(outputStack.getStackSize() * multiplier));
                         }
                         this.addInterception();
                     }
