@@ -138,7 +138,7 @@ public class ItemWirelessCraftingTerminal extends AERootPoweredItem
     @Override
     public ItemStack onItemRightClick(final ItemStack itemStack, final World world, final EntityPlayer player) {
         if (!world.isRemote) {
-            WCTGuiHandler.openTerminalGui(player, player.inventory.currentItem);
+            WCTGuiHandler.openTerminalGui(player, player.inventory.currentItem, false);
         }
         return itemStack;
     }
