@@ -12,9 +12,7 @@ package appeng.util.item;
 
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.security.InvalidParameterException;
@@ -49,6 +47,7 @@ import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IAETagCompound;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.common.registry.GameRegistry.UniqueIdentifier;
@@ -161,13 +160,7 @@ public final class AEItemStack extends AEStack<IAEItemStack> implements IAEItemS
         d.setByte("Count", (byte) 0);
 
         if (hasTagCompound) {
-            final int len = data.readInt();
-
-            final byte[] bd = new byte[len];
-            data.readBytes(bd);
-
-            final ByteArrayInputStream di = new ByteArrayInputStream(bd);
-            d.setTag("tag", CompressedStreamTools.read(new DataInputStream(di)));
+            d.setTag("tag", PacketNBT.readStackTag(data));
         }
 
         // long priority = getPacketValue( PriorityType, data );

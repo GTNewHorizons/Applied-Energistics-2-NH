@@ -142,6 +142,14 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         protected void write(ByteBuf buf) {
             buf.writeLong(this.entryId);
         }
+
+        protected static int readInfoSize(ByteBuf buf) {
+            int infoSize = buf.readInt();
+            if (infoSize > buf.readableBytes()) {
+                throw new IllegalArgumentException("Invalid slot count " + infoSize);
+            }
+            return infoSize;
+        }
     }
 
     public static class PacketAdd extends PacketEntry {
@@ -175,7 +183,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
             this.rows = buf.readInt();
             this.rowSize = buf.readInt();
             this.name = ByteBufUtils.readUTF8String(buf);
-            int infoSize = buf.readInt();
+            int infoSize = readInfoSize(buf);
             infolist = new LevelItemInfo[infoSize];
             for (int i = 0; i < infoSize; i++) {
                 if (!buf.readBoolean()) continue;
@@ -333,7 +341,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
 
         PacketOverwirteAllSlot(ByteBuf buf) {
             super(buf);
-            int infoSize = buf.readInt();
+            int infoSize = readInfoSize(buf);
             this.infoList = new LevelItemInfo[infoSize];
             for (int i = 0; i < infoSize; i++) {
                 if (!buf.readBoolean()) continue;

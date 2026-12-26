@@ -5,8 +5,6 @@ import java.util.List;
 
 import net.minecraftforge.common.util.ForgeDirection;
 
-import org.jspecify.annotations.Nullable;
-
 import com.projecturanus.betterp2p.util.p2p.P2PUtil;
 
 import appeng.api.networking.IGridNode;
@@ -16,6 +14,9 @@ import appeng.parts.p2p.PartP2PTunnel;
 import io.netty.buffer.ByteBuf;
 
 public final class P2PInfo {
+
+    /** Bytes that write uses for an entry with an empty name */
+    private static final int MIN_SIZE = 34;
 
     public final long frequency;
     public final int posX;
@@ -62,39 +63,23 @@ public final class P2PInfo {
                 P2PUtil.getTypeIndex(tunnel));
     }
 
-    public static @Nullable P2PInfo read(ByteBuf buf) {
-        try {
-            long freq = buf.readLong();
-            int posX = buf.readInt();
-            int posY = buf.readInt();
-            int posZ = buf.readInt();
-            int dim = buf.readInt();
-            ForgeDirection facing = ForgeDirection.values()[buf.readInt()];
-            int nameLength = buf.readShort();
-            StringBuilder name = new StringBuilder();
-            for (int i = 0; i < nameLength; i++) {
-                name.append(buf.readChar());
-            }
-            boolean output = buf.readBoolean();
-            boolean hasChannel = buf.readBoolean();
-            int channels = buf.readByte();
-            int type = buf.readByte();
-            return new P2PInfo(
-                    freq,
-                    posX,
-                    posY,
-                    posZ,
-                    dim,
-                    facing,
-                    name.toString(),
-                    output,
-                    hasChannel,
-                    channels,
-                    type);
-        } catch (Exception e) {
-            e.printStackTrace();
-            return null;
+    public static P2PInfo read(ByteBuf buf) {
+        long freq = buf.readLong();
+        int posX = buf.readInt();
+        int posY = buf.readInt();
+        int posZ = buf.readInt();
+        int dim = buf.readInt();
+        ForgeDirection facing = ForgeDirection.values()[buf.readInt()];
+        int nameLength = buf.readShort();
+        StringBuilder name = new StringBuilder();
+        for (int i = 0; i < nameLength; i++) {
+            name.append(buf.readChar());
         }
+        boolean output = buf.readBoolean();
+        boolean hasChannel = buf.readBoolean();
+        int channels = buf.readByte();
+        int type = buf.readByte();
+        return new P2PInfo(freq, posX, posY, posZ, dim, facing, name.toString(), output, hasChannel, channels, type);
     }
 
     public void write(ByteBuf buf) {
@@ -116,12 +101,12 @@ public final class P2PInfo {
 
     public static List<P2PInfo> readList(ByteBuf buf) {
         int length = buf.readInt();
+        if (length > buf.readableBytes() / MIN_SIZE) {
+            throw new IllegalArgumentException("Invalid P2P count " + length);
+        }
         List<P2PInfo> list = new ArrayList<>(length);
         for (int i = 0; i < length; i++) {
-            P2PInfo info = read(buf);
-            if (info != null) {
-                list.add(info);
-            }
+            list.add(read(buf));
         }
         return list;
     }
