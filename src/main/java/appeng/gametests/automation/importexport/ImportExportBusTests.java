@@ -15,7 +15,6 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntityChest;
 
-import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizons.horizonqa.api.GameTestHelper;
 import com.gtnewhorizons.horizonqa.api.InventoryHelper;
 import com.gtnewhorizons.horizonqa.api.TickCallbackHandle;
@@ -335,7 +334,6 @@ public class ImportExportBusTests {
         helper.assertEquals(8L, remainder.getStackSize(), "Rejected crafted stack amount should be unchanged");
     }
 
-    @Desugar
     private record BusIO(TileController controller, TileDrive drive, PartImportBus importBus, PartExportBus exportBus) {
 
     }
