@@ -19,9 +19,11 @@ public class Packet_S_DistillationEncoder extends ThEServerPacket {
 
     private static final byte MODE_ENCODE = 1;
     private static final byte MODE_RESETASPECT = 2;
+    private static final byte MODE_ENCODE_AND_MOVE = 3;
+    private static final byte MODE_ENCODE_STACK_AND_MOVE = 4;
 
     @SideOnly(Side.CLIENT)
-    public static void sendEncodePattern() {
+    public static void sendEncodePattern(boolean moveToInventory, boolean wholeStack) {
         // Create a new packet
         Packet_S_DistillationEncoder packet = new Packet_S_DistillationEncoder();
 
@@ -30,6 +32,9 @@ public class Packet_S_DistillationEncoder extends ThEServerPacket {
 
         // Set the mode
         packet.mode = MODE_ENCODE;
+        if (moveToInventory) {
+            packet.mode = wholeStack ? MODE_ENCODE_STACK_AND_MOVE : MODE_ENCODE_AND_MOVE;
+        }
 
         // Send it
         NetworkHandler.sendPacketToServer(packet);
@@ -58,20 +63,15 @@ public class Packet_S_DistillationEncoder extends ThEServerPacket {
 
     @Override
     public void execute() {
-        // Sanity check
-        if (this.mode == MODE_ENCODE) {
-            // Get the players open container
-            if (this.player.openContainer instanceof ContainerDistillationPatternEncoder container) {
-                // Send the encode
-                container.encodePattern(this.player);
-            }
-        } else if (this.mode == MODE_RESETASPECT) {
-            // Get the players open container
-            if (this.player.openContainer instanceof ContainerDistillationPatternEncoder container) {
-                // Send the reset
-                container.scanSourceItem();
-            }
+        if (!(this.player.openContainer instanceof ContainerDistillationPatternEncoder container)) {
+            return;
         }
 
+        switch (this.mode) {
+            case MODE_ENCODE -> container.encodePattern(this.player);
+            case MODE_ENCODE_AND_MOVE -> container.encodePatternAndMoveToInventory(this.player, false);
+            case MODE_ENCODE_STACK_AND_MOVE -> container.encodePatternAndMoveToInventory(this.player, true);
+            case MODE_RESETASPECT -> container.scanSourceItem();
+        }
     }
 }

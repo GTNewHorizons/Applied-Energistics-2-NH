@@ -340,6 +340,31 @@ public class ContainerDistillationPatternEncoder extends AEBaseContainer impleme
         this.slotPatternEncoded.putStack(pattern);
     }
 
+    public void encodePatternAndMoveToInventory(EntityPlayer player, boolean wholeStack) {
+        this.encodePattern(player);
+
+        ItemStack pattern = this.slotPatternEncoded.getStack();
+        if (pattern == null) {
+            return;
+        }
+
+        if (wholeStack && this.slotPatternsBlank.getHasStack()) {
+            int space = pattern.getMaxStackSize() - pattern.stackSize;
+            int copies = Math.min(space, this.slotPatternsBlank.getStack().stackSize);
+            if (copies > 0) {
+                this.slotPatternsBlank.decrStackSize(copies);
+                pattern.stackSize += copies;
+            }
+        }
+
+        this.cachedPattern = null;
+        this.slotPatternEncoded.putStack(null);
+        player.inventory.addItemStackToInventory(pattern);
+        if (pattern.stackSize > 0) {
+            player.entityDropItem(pattern, 0);
+        }
+    }
+
     public IAEStackInventory getAspectsInventory() {
         return this.encoder.aspectsInventory;
     }
