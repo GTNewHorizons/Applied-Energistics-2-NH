@@ -122,13 +122,13 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
                 ICON_CHECK_OFF,
                 tooltip(GuiText.OreFilterCheck, GuiText.OreFilterCheckHint));
         this.submitButton = new GuiSimpleImgButton(
-                this.guiLeft + 88,
+                this.guiLeft + this.xSize - 8 - 16,
                 this.guiTop + BUTTON_Y,
                 ICON_SUBMIT,
                 tooltip(GuiText.OreFilterSubmit, GuiText.OreFilterSubmitHint));
 
         this.operatorButton = new GuiSimpleImgButton(
-                this.guiLeft + 108,
+                this.guiLeft + 88,
                 this.guiTop + BUTTON_Y,
                 0,
                 GuiText.OreFilterOperatorHint.getLocal().replace("\\n", "\n")) {
@@ -353,9 +353,10 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
     }
 
     public void setFilterText(final String text) {
+        final boolean hasLocalEdits = !this.getText().equals(this.appliedFilter);
         this.appliedFilter = text;
 
-        if (!this.getText().equals(text)) {
+        if (!hasLocalEdits && !this.getText().equals(text)) {
             this.textField.setText(text, true);
             this.textField.setCursorPositionEnd();
             this.syncNeiFilter();
@@ -395,7 +396,18 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
     }
 
     private void submit() {
-        this.appliedFilter = this.getText();
+        final String filter = this.getText();
+        final OreFilteredList.ParseResult result = OreFilteredList.parse(filter);
+        if (!result.isSuccess()) {
+            this.setStatus(
+                    GuiText.OreFilterParseError.getLocal(),
+                    ColorUtils.oreFilterParseError.getColor(),
+                    result.getError());
+            this.submitButton.setIconIndex(ICON_SUBMIT_FAILED);
+            return;
+        }
+
+        this.appliedFilter = filter;
         this.updateSubmitState();
 
         try {
