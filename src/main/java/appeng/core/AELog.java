@@ -18,7 +18,7 @@ import org.jspecify.annotations.NonNull;
 
 import appeng.core.features.AEFeature;
 import appeng.tile.AEBaseTile;
-import appeng.util.Platform;
+import cpw.mods.fml.common.FMLCommonHandler;
 
 /**
  * Utility class for easier logging.
@@ -41,7 +41,8 @@ public final class AELog {
      * @return a suitable logger instance
      */
     private static Logger getLogger() {
-        final String loggerName = LOGGER_PREFIX + (Platform.isServer() ? SERVER_SUFFIX : CLIENT_SUFFIX);
+        final String loggerName = LOGGER_PREFIX
+                + (FMLCommonHandler.instance().getEffectiveSide().isServer() ? SERVER_SUFFIX : CLIENT_SUFFIX);
         final Logger logger = LogManager.getLogger(loggerName);
 
         return logger;
