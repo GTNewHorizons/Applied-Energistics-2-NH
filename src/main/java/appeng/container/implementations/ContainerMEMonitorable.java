@@ -1104,7 +1104,7 @@ public class ContainerMEMonitorable extends AEBaseContainer
                             ItemStack itemToFill = hand.copy();
                             itemToFill.stackSize = 1;
 
-                            ObjectLongPair<ItemStack> filledPair = type.fillContainer(itemToFill, aes.copy());
+                            ObjectLongPair<ItemStack> filledPair = type.fillContainer(itemToFill.copy(), aes.copy());
                             ItemStack filledContainer = filledPair.left();
                             long filledAmount = filledPair.rightLong();
                             if (filledContainer == null || filledAmount <= 0) break;

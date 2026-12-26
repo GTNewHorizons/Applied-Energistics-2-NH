@@ -102,15 +102,22 @@ public class PartEssentiaImportBus extends PartBaseImportBus<AEEssentiaStack> {
         AEEssentiaStack aes = new AEEssentiaStack(aspect);
         aes.setStackSize(toDrainAmount);
 
-        final AEEssentiaStack leftover = monitor.injectItems(aes, Actionable.MODULATE, this.mySrc);
-        if (leftover != null && leftover.getStackSize() > 0) {
-            aes.decStackSize(leftover.getStackSize());
+        final AEEssentiaStack rejected = monitor.injectItems(aes, Actionable.SIMULATE, this.mySrc);
+        if (rejected != null) {
+            aes.setStackSize(toDrainAmount - rejected.getStackSize());
             if (aes.getStackSize() <= 0) return true;
         }
 
-        if (EssentiaTileContainerHelper.INSTANCE
-                .extractFromContainer(container, (int) aes.getStackSize(), aspect, Actionable.MODULATE) > 0) {
-            this.worked = true;
+        // The container can give less than it showed, so only store what was really drained.
+        final long drained = EssentiaTileContainerHelper.INSTANCE
+                .extractFromContainer(container, (int) aes.getStackSize(), aspect, Actionable.MODULATE);
+        if (drained <= 0) return true;
+        this.worked = true;
+
+        aes.setStackSize(drained);
+        final AEEssentiaStack leftover = monitor.injectItems(aes, Actionable.MODULATE, this.mySrc);
+        if (leftover != null) {
+            container.addToContainer(aspect, (int) leftover.getStackSize());
         }
 
         return true;

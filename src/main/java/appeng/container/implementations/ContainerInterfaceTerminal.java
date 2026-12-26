@@ -198,13 +198,7 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
 
     private void checkToolbox() {
         if (toolbox == null || Platform.isClient()) return;
-        final ItemStack current = getPlayerInv().getStackInSlot(toolboxSlot);
-        if (current == toolbox.getItemStack()) return;
-        if (ItemStack.areItemStacksEqual(current, toolbox.getItemStack())) {
-            getPlayerInv().setInventorySlotContents(toolboxSlot, toolbox.getItemStack());
-        } else {
-            setValidContainer(false);
-        }
+        if (getPlayerInv().getStackInSlot(toolboxSlot) != toolbox.getItemStack()) setValidContainer(false);
     }
 
     public boolean isUpgradeSlot(Slot slot) {

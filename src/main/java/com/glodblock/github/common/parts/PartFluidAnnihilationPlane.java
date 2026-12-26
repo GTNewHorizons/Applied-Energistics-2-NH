@@ -7,7 +7,6 @@ import net.minecraft.util.IIcon;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.IFluidBlock;
 
 import com.glodblock.github.client.textures.FCPartsTexture;
@@ -46,37 +45,39 @@ public class PartFluidAnnihilationPlane extends PartBaseAnnihilationPlane {
         if (monitor == null || power == null) return;
         final World world = this.tile.getWorldObj();
         final ForgeDirection side = getSide();
-        final Block fluidBlock = world.getBlock(self.x + side.offsetX, self.y + side.offsetY, self.z + side.offsetZ);
-        final int meta = world.getBlockMetadata(self.x + side.offsetX, self.y + side.offsetY, self.z + side.offsetZ);
+        final int x = self.x + side.offsetX;
+        final int y = self.y + side.offsetY;
+        final int z = self.z + side.offsetZ;
+        final Block fluidBlock = world.getBlock(x, y, z);
+
+        final IAEFluidStack toInject;
+        if (fluidBlock instanceof IFluidBlock block) {
+            toInject = Util.FluidUtil.createAEFluidStack(block.drain(world, x, y, z, false));
+        } else if (world.getBlockMetadata(x, y, z) != 0) {
+            return;
+        } else if (fluidBlock == Blocks.flowing_water || fluidBlock == Blocks.water) {
+            toInject = Util.FluidUtil.createAEFluidStack(FluidRegistry.WATER);
+        } else if (fluidBlock == Blocks.flowing_lava || fluidBlock == Blocks.lava) {
+            toInject = Util.FluidUtil.createAEFluidStack(FluidRegistry.LAVA);
+        } else {
+            return;
+        }
+        if (toInject == null) return;
+
         final BaseActionSource src = new MachineSource(this);
+        if (Platform.poweredInsert(power, monitor, toInject, src, Actionable.SIMULATE) != null) return;
 
         if (fluidBlock instanceof IFluidBlock block) {
-            final FluidStack drained = block
-                    .drain(world, self.x + side.offsetX, self.y + side.offsetY, self.z + side.offsetZ, false);
-            if (drained == null) return;
-            final IAEFluidStack toInject = Util.FluidUtil.createAEFluidStack(drained);
-            final IAEFluidStack notInjected = Platform
-                    .poweredInsert(power, monitor, toInject, src, Actionable.SIMULATE);
-            if (notInjected != null) return;
-            Platform.poweredInsert(power, monitor, toInject, src, Actionable.MODULATE);
-            block.drain(world, self.x + side.offsetX, self.y + side.offsetY, self.z + side.offsetZ, true);
-        } else if (meta == 0) {
-            if (fluidBlock == Blocks.flowing_water || fluidBlock == Blocks.water) {
-                final IAEFluidStack toInject = Util.FluidUtil.createAEFluidStack(FluidRegistry.WATER);
-                final IAEFluidStack notInjected = Platform
-                        .poweredInsert(power, monitor, toInject, src, Actionable.SIMULATE);
-                if (notInjected != null) return;
-                Platform.poweredInsert(power, monitor, toInject, src, Actionable.MODULATE);
-                world.setBlockToAir(self.x + side.offsetX, self.y + side.offsetY, self.z + side.offsetZ);
-            } else if (fluidBlock == Blocks.flowing_lava || fluidBlock == Blocks.lava) {
-                final IAEFluidStack toInject = Util.FluidUtil.createAEFluidStack(FluidRegistry.LAVA);
-                final IAEFluidStack notInjected = Platform
-                        .poweredInsert(power, monitor, toInject, src, Actionable.SIMULATE);
-                if (notInjected != null) return;
-                Platform.poweredInsert(power, monitor, toInject, src, Actionable.MODULATE);
-                world.setBlockToAir(self.x + side.offsetX, self.y + side.offsetY, self.z + side.offsetZ);
-            }
+            // The block removes itself and decides what it really gives
+            final IAEFluidStack drained = Util.FluidUtil.createAEFluidStack(block.drain(world, x, y, z, true));
+            if (drained != null) Platform.poweredInsert(power, monitor, drained, src, Actionable.MODULATE);
+            return;
         }
+
+        // Storing the fluid and updating the neighbors can both wake other planes: remove the block first, notify last
+        world.setBlock(x, y, z, Blocks.air, 0, 2);
+        Platform.poweredInsert(power, monitor, toInject, src, Actionable.MODULATE);
+        world.notifyBlockChange(x, y, z, fluidBlock);
     }
 
     @Override

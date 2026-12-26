@@ -253,10 +253,14 @@ public class FluidPatternDetails implements ICraftingPatternDetails, Comparable<
         setCanBeSubstitute(tag.getBoolean("beSubstitute") ? 1 : 0);
         setCombine(tag.getInteger("combine"));
 
+        final IAEStack<?>[] in = readStackArray(tag.getTagList("in", Constants.NBT.TAG_COMPOUND));
+        for (final IAEStack<?> stack : in) {
+            if (stack != null && stack.getStackSize() < 0) return false;
+        }
+
         // may be possible to enter a partially-correct state if setInputs succeeds but setOutputs failed
         // but outside code should treat it as completely incorrect and not attempt to make calls
-        return setInputs(readStackArray(tag.getTagList("in", Constants.NBT.TAG_COMPOUND)))
-                && setOutputs(readStackArray(tag.getTagList("out", Constants.NBT.TAG_COMPOUND)));
+        return setInputs(in) && setOutputs(readStackArray(tag.getTagList("out", Constants.NBT.TAG_COMPOUND)));
     }
 
     public static IAEStack<?>[] readStackArray(NBTTagList listTag) {
