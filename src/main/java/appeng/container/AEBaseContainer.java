@@ -513,6 +513,9 @@ public abstract class AEBaseContainer extends Container {
     @Override
     @Nullable
     public ItemStack slotClick(final int slotId, final int clickedButton, final int mode, final EntityPlayer player) {
+        // Vanilla only checks the clicked slot, not the hotbar slot it swaps with
+        if (mode == 2 && this.locked.contains(clickedButton)) return null;
+
         final ItemStack result = super.slotClick(slotId, clickedButton, mode, player);
 
         // Shift-click transfers are not predicted on the client. Keep the transaction result identical on both sides

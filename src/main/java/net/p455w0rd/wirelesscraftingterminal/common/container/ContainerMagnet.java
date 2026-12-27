@@ -47,7 +47,8 @@ public class ContainerMagnet extends Container {
         // Add filter slots
         for (int i = 0; i < 3; i++) {
             for (int j = 0; j < 9; j++) {
-                this.addSlotToContainer(new SlotMagnetFilter(this.magnetInventory, j + i * 9, j * 18 + 8, 58 + i * 18));
+                this.addSlotToContainer(
+                        new SlotMagnetFilter(this.magnetInventory, j + i * 9, j * 18 + 8, 58 + i * 18).setPhantom());
             }
         }
     }
@@ -68,6 +69,11 @@ public class ContainerMagnet extends Container {
     @Override
     public boolean canInteractWith(EntityPlayer p) {
         return true;
+    }
+
+    @Override
+    public boolean canDragIntoSlot(Slot slot) {
+        return !(slot instanceof SlotMagnetFilter);
     }
 
     private boolean alreadyFiltered(ItemStack item) {

@@ -10,12 +10,14 @@
 
 package appeng.client.gui.implementations;
 
+import static appeng.server.ServerHelper.CONTAINER_INTERACTION_KEY;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
 import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.Slot;
@@ -497,7 +499,9 @@ public class GuiPatternTerm extends GuiMEMonitorable {
                 lines.add(ButtonToolTips.ChangeAmount.getLocal());
             }
             if (stackInSlot instanceof IAEItemStack) {
-                lines.add(ButtonToolTips.RenameItem.getLocal());
+                lines.add(
+                        ButtonToolTips.RenameItem
+                                .getLocal(GameSettings.getKeyDisplayString(CONTAINER_INTERACTION_KEY.getKeyCode())));
             }
         }
 

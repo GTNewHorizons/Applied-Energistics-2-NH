@@ -16,8 +16,6 @@ import net.minecraft.util.IChatComponent;
 
 import org.jspecify.annotations.Nullable;
 
-import com.github.bsideup.jabel.Desugar;
-
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.crafting.ICraftingIconProvider;
@@ -41,7 +39,6 @@ import appeng.me.storage.StorageBusInventoryHandler;
 
 public final class SubnetPatternTarget implements IPatternTargetKey {
 
-    @Desugar
     public record Display(ItemStack icon, @Nullable IChatComponent suffix, List<ItemStack> configIcons) {}
 
     static Display describe(ItemStack icon, List<IInterfaceNameProvider> providers) {

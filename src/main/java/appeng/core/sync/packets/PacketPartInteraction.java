@@ -1,6 +1,7 @@
 package appeng.core.sync.packets;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -65,7 +66,15 @@ public class PacketPartInteraction extends AppEngPacket {
     }
 
     private void process(final EntityPlayer player) {
+        if (!PartPlacement.isInReach((EntityPlayerMP) player, x, y, z, 0)) {
+            resync(player);
+            return;
+        }
         World world = player.worldObj;
+        if (!world.canMineBlock(player, x, y, z)) {
+            resync(player);
+            return;
+        }
         TileEntity tile = world.getTileEntity(x, y, z);
         IPartHost host = PartPlacement.getExistingHost(tile);
         if (host == null && !isWrench) {

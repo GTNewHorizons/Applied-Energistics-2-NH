@@ -55,6 +55,7 @@ public class BlockSkyChest extends AEBaseTileBlock implements ICustomCollision {
         this.lightOpacity = 0;
         this.setHardness(50);
         this.blockResistance = 150.0f;
+        this.setHarvestLevel("pickaxe", 3, 0);
         this.setFeature(EnumSet.of(AEFeature.Core, AEFeature.SkyStoneChests));
     }
 
