@@ -88,6 +88,7 @@ public enum ButtonToolTips implements Localization {
     MoveWhenFull,
     Disabled,
     Enable,
+    AutoEject,
 
     Blocking,
     NonBlocking,

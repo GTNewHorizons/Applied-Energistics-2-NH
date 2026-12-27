@@ -602,6 +602,19 @@ public class GuiImgButton extends GuiButton implements ITooltip {
             this.registerApp(16 + 2, Settings.CRAFT_ONLY, YesNo.NO, ButtonToolTips.Craft, ButtonToolTips.CraftEither);
 
             this.registerApp(
+                    16 * 7 + 12,
+                    Settings.AUTO_EJECT,
+                    YesNo.YES,
+                    ButtonToolTips.AutoEject,
+                    ButtonToolTips.Enable);
+            this.registerApp(
+                    16 * 7 + 11,
+                    Settings.AUTO_EJECT,
+                    YesNo.NO,
+                    ButtonToolTips.AutoEject,
+                    ButtonToolTips.Disabled);
+
+            this.registerApp(
                     16 * 11 + 2,
                     Settings.CRAFT_VIA_REDSTONE,
                     YesNo.YES,

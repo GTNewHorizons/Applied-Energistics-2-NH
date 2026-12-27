@@ -1,9 +1,12 @@
 package appeng.client.gui.implementations;
 
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.util.StatCollector;
 
+import appeng.api.config.Settings;
 import appeng.client.gui.AEBaseGui;
+import appeng.client.gui.widgets.GuiImgButton;
 import appeng.container.implementations.ContainerCrystalGrowthChamber;
 import appeng.container.implementations.ContainerUpgradeable;
 import appeng.core.localization.ColorUtils;
@@ -13,6 +16,7 @@ import appeng.tile.misc.TileCrystalGrowthChamber;
 public class GuiCrystalGrowthChamber extends AEBaseGui {
 
     private final ContainerCrystalGrowthChamber cg;
+    private GuiImgButton autoEject;
 
     public GuiCrystalGrowthChamber(final InventoryPlayer inventoryPlayer, final TileCrystalGrowthChamber te) {
         super(new ContainerCrystalGrowthChamber(inventoryPlayer, te));
@@ -30,7 +34,23 @@ public class GuiCrystalGrowthChamber extends AEBaseGui {
     }
 
     @Override
+    public void initGui() {
+        super.initGui();
+        autoEject = new GuiImgButton(guiLeft - 18, guiTop + 8, Settings.AUTO_EJECT, cg.getAutoEject());
+        buttonList.add(autoEject);
+    }
+
+    @Override
+    protected void actionPerformed(final GuiButton btn) {
+        super.actionPerformed(btn);
+        if (btn == autoEject) {
+            cg.toggleAutoEject();
+        }
+    }
+
+    @Override
     public void drawFG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
+        autoEject.set(cg.getAutoEject());
         fontRendererObj.drawString(
                 getGuiDisplayName(
                         StatCollector.translateToLocal("tile.appliedenergistics2.BlockCrystalGrowthChamber.name")),
