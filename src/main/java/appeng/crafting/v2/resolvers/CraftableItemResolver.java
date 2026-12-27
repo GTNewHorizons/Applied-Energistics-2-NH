@@ -326,6 +326,13 @@ public class CraftableItemResolver implements CraftingRequestResolver {
             return totalCraftsDone;
         }
 
+        public long getPlannedPrimaryOutput() {
+            for (IAEStack<?> output : patternOutputs) {
+                if (output.isSameType(recipeOutputs[0])) return output.getStackSize() * totalCraftsDone;
+            }
+            return 0;
+        }
+
         public IAEItemStack getCraftingMachine() {
             return craftingMachine;
         }

@@ -1073,10 +1073,12 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                                     details.getOutput(craftingInventory, this.getWorld()),
                                     craftingInventory);
                             for (int x = 0; x < craftingInventory.getSizeInventory(); x++) {
-                                final ItemStack output = Platform.getContainerItem(craftingInventory.getStackInSlot(x));
+                                final ItemStack input = craftingInventory.getStackInSlot(x);
+                                final ItemStack output = Platform.getContainerItem(input);
                                 if (output != null) {
                                     final IAEItemStack cItem = AEItemStack.create(output);
-                                    dependencyGraph.returnedContainer(details, cItem);
+                                    boolean reusable = actualInputs != null && Platform.isSameItemType(input, output);
+                                    dependencyGraph.returnedContainer(details, cItem, reusable);
                                     this.postChange(cItem, this.machineSrc);
                                     this.waitingFor.add(cItem);
                                     this.postCraftingStatusChange(cItem);
@@ -1908,6 +1910,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             ICraftingPatternDetails pattern = task.getKey();
             dependencyGraph.include(pattern, getExpandedCondensedInputs(pattern, cache), task.getValue().value);
         }
+        // A dispatched pattern can leave the task list before its output arrives
+        for (IAEStack<?> pending : waitingFor) dependencyGraph.expectReturn(pending);
     }
 
     protected void prepareStepCount() {

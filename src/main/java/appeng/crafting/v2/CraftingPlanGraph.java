@@ -131,9 +131,8 @@ public final class CraftingPlanGraph {
                 if (use.task instanceof CraftFromPatternTask task) {
                     Card recipe = recipe(task);
                     resolvedRecipes.put(task, recipe);
-                    long runs = task.getTotalCraftsDone();
-                    recipe.add("planned", runs * recipe.stack.getStackSize());
-                    recipe.add("runsRemaining", runs);
+                    recipe.add("planned", task.getPlannedPrimaryOutput());
+                    recipe.add("runsRemaining", task.getTotalCraftsDone());
                     for (CraftingRequest child : task.getChildRequests()) branches.add(new Branch(child, recipe));
                 }
             }

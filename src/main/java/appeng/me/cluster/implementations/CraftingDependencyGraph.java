@@ -24,10 +24,21 @@ public final class CraftingDependencyGraph {
     private final Map<IAEStack<?>, Integer> sources = new HashMap<>();
     private final Map<IAEStack<?>, Integer> primaryCounts = new HashMap<>();
     private final Map<IAEStack<?>, Integer> externalInputs = new HashMap<>();
+    private final Map<IAEStack<?>, ToolReturn> reusableReturns = new HashMap<>();
     private final List<Node> nodes = new ArrayList<>();
     private long revision;
     private long topologyRevision;
     private long rewiredRevision;
+
+    private static final class ToolReturn {
+
+        final int producer;
+        long received;
+
+        ToolReturn(int producer) {
+            this.producer = producer;
+        }
+    }
 
     private static final class Node {
 
@@ -67,10 +78,17 @@ public final class CraftingDependencyGraph {
 
     private int source(IAEStack<?> stack) {
         Integer known = sources.get(stack);
-        if (known != null) return known;
+        return known != null ? known : addSource(stack, reusableReturns.remove(stack));
+    }
+
+    private int addSource(IAEStack<?> stack, ToolReturn tool) {
         Node node = new Node(stack);
         int id = add(node);
         sources.put(node.stack, id);
+        if (tool != null) {
+            linkProduct(tool.producer, id);
+            node.returns = tool.received;
+        }
         return id;
     }
 
@@ -139,14 +157,21 @@ public final class CraftingDependencyGraph {
         }
     }
 
-    void returnedContainer(ICraftingPatternDetails pattern, IAEStack<?> stack) {
+    void returnedContainer(ICraftingPatternDetails pattern, IAEStack<?> stack, boolean reusable) {
         Integer id = patterns.get(pattern);
-        if (id != null) addProduct(id, stack, false);
+        if (id == null) return;
+        // A tool can come back with different damage on every run. Only draw a new product
+        // when it leaves this recipe or another pattern actually uses it
+        if (reusable && nodes.get(id).runsRemaining > 0 && !sources.containsKey(stack)) {
+            ToolReturn previous = reusableReturns.putIfAbsent(stack, new ToolReturn(id));
+            if (previous == null || previous.producer == id) return;
+        }
+        addProduct(id, stack, false);
     }
 
     private void addProduct(int id, IAEStack<?> output, boolean primary) {
         Node recipe = nodes.get(id);
-        if (primary && !sources.containsKey(output)) {
+        if (primary && !sources.containsKey(output) && !reusableReturns.containsKey(output)) {
             sources.put(recipe.stack, id);
             return;
         }
@@ -190,6 +215,10 @@ public final class CraftingDependencyGraph {
         if (stack.getStackSize() <= 0) return;
         int id = source(stack);
         if (nodes.get(id).outputs != null) separateMaterial(id);
+    }
+
+    void expectReturn(IAEStack<?> stack) {
+        if (stack.getStackSize() > 0 && !reusableReturns.containsKey(stack)) source(stack);
     }
 
     // Multiple possible sources need a common material node for inventory and unattributed returns
@@ -257,8 +286,23 @@ public final class CraftingDependencyGraph {
         if (actual != null) {
             for (IAEStack<?> input : actual) {
                 if (input == null) continue;
+                ToolReturn tool = reusableReturns.get(input);
+                if (tool != null && tool.producer == to && tool.received >= input.getStackSize()) {
+                    // Reuse within a recipe is not a new delivery from the declared ingredient
+                    tool.received -= input.getStackSize();
+                    if (tool.received <= 0) reusableReturns.remove(input);
+                    continue;
+                }
                 int from = inputSource(input, to);
                 recordPush(edge(from, to), dispatch);
+            }
+            if (recipe.runsRemaining == 0 && !reusableReturns.isEmpty()) {
+                // Parallel crafts may have left other tools unused when the last run started
+                reusableReturns.entrySet().removeIf(entry -> {
+                    if (entry.getValue().producer != to) return false;
+                    addSource(entry.getKey(), entry.getValue());
+                    return true;
+                });
             }
         }
     }
@@ -277,6 +321,9 @@ public final class CraftingDependencyGraph {
             Node node = nodes.get(id);
             node.returns += stack.getStackSize();
             node.changed = ++revision;
+        } else {
+            ToolReturn tool = reusableReturns.get(stack);
+            if (tool != null) tool.received += stack.getStackSize();
         }
     }
 
@@ -359,6 +406,12 @@ public final class CraftingDependencyGraph {
         NBTTagCompound data = snapshot(-1);
         data.setBoolean("patternGraph", true);
         NBTTagList entries = data.getTagList("nodes", 10);
+        reusableReturns.forEach((stack, tool) -> {
+            NBTTagCompound producer = entries.getCompoundTagAt(tool.producer);
+            NBTTagList tools = producer.getTagList("reusableReturns", 10);
+            tools.appendTag(Platform.writeStackNBT(stack.copy().setStackSize(tool.received), new NBTTagCompound()));
+            producer.setTag("reusableReturns", tools);
+        });
         for (int i = 0; i < nodes.size(); i++) {
             Node node = nodes.get(i);
             if (node.encoded != null) {
@@ -381,6 +434,13 @@ public final class CraftingDependencyGraph {
             Node node = new Node(stack);
             graph.nodes.add(node);
             if (tag.getBoolean("pattern")) {
+                if (tag.hasKey("reusableReturns")) {
+                    for (IAEStack<?> returned : readStacks(tag.getTagList("reusableReturns", 10))) {
+                        ToolReturn tool = new ToolReturn(i);
+                        tool.received = returned.getStackSize();
+                        graph.reusableReturns.put(returned, tool);
+                    }
+                }
                 List<IAEStack<?>> inputs = readStacks(tag.getTagList("inputs", 10));
                 if (tag.hasKey("declaredInputs")) {
                     node.expandedInputs = inputs;
