@@ -1001,7 +1001,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         }
                     }
                     if (medium.pushPattern(details, craftingInventory)) {
-                        dependencyGraph.pushed(details, condensedInputs, actualInputs);
+                        dependencyGraph.pushed(details, condensedInputs, actualInputs, this::canAccept);
                         eg.extractAEPower(sum, Actionable.MODULATE, PowerMultiplier.CONFIG);
                         this.somethingChanged = true;
                         this.remainingOperations--;
@@ -1814,6 +1814,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
         } else {
             dependencyGraph = new CraftingDependencyGraph();
             includeGraphPatterns();
+            // A dispatched pattern can leave the task list before its output arrives
+            for (IAEStack<?> pending : waitingFor) dependencyGraph.expectReturn(pending);
         }
 
         this.lastTime = System.nanoTime();
@@ -1910,8 +1912,6 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
             ICraftingPatternDetails pattern = task.getKey();
             dependencyGraph.include(pattern, getExpandedCondensedInputs(pattern, cache), task.getValue().value);
         }
-        // A dispatched pattern can leave the task list before its output arrives
-        for (IAEStack<?> pending : waitingFor) dependencyGraph.expectReturn(pending);
     }
 
     protected void prepareStepCount() {

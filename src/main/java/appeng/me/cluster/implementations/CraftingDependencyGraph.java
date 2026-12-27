@@ -7,6 +7,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -218,7 +219,7 @@ public final class CraftingDependencyGraph {
     }
 
     void expectReturn(IAEStack<?> stack) {
-        if (stack.getStackSize() > 0 && !reusableReturns.containsKey(stack)) source(stack);
+        if (stack.getStackSize() > 0) source(stack);
     }
 
     // Multiple possible sources need a common material node for inventory and unattributed returns
@@ -268,7 +269,8 @@ public final class CraftingDependencyGraph {
         }
     }
 
-    void pushed(ICraftingPatternDetails pattern, List<IAEStack<?>> declared, IAEStack<?>[] actual) {
+    void pushed(ICraftingPatternDetails pattern, List<IAEStack<?>> declared, IAEStack<?>[] actual,
+            Predicate<IAEStack<?>> awaitingReturn) {
         Integer to = patterns.get(pattern);
         if (to == null) return;
         long dispatch = ++revision;
@@ -290,7 +292,8 @@ public final class CraftingDependencyGraph {
                 if (tool != null && tool.producer == to && tool.received >= input.getStackSize()) {
                     // Reuse within a recipe is not a new delivery from the declared ingredient
                     tool.received -= input.getStackSize();
-                    if (tool.received <= 0) reusableReturns.remove(input);
+                    // A parallel craft may still return an identical tool
+                    if (tool.received == 0 && !awaitingReturn.test(input)) reusableReturns.remove(input);
                     continue;
                 }
                 int from = inputSource(input, to);
