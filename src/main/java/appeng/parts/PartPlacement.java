@@ -17,6 +17,7 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.Block.SoundType;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -46,6 +47,7 @@ import appeng.api.parts.IPartHost;
 import appeng.api.parts.IPartItem;
 import appeng.api.parts.PartItemStack;
 import appeng.api.parts.SelectedPart;
+import appeng.api.util.DimensionalCoord;
 import appeng.core.CommonHelper;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.network.NetworkHandler;
@@ -207,6 +209,17 @@ public class PartPlacement {
                 }
 
                 if (host.canAddPart(held, side)) {
+                    final DimensionalCoord loc = host.getLocation();
+                    final World world = player.worldObj;
+                    if (!canPlace(
+                            player,
+                            world,
+                            loc.x,
+                            loc.y,
+                            loc.z,
+                            BlockSnapshot.getBlockSnapshot(world, loc.x, loc.y, loc.z))) {
+                        return false;
+                    }
                     if (host.getFacadeContainer().addFacade(fp)) {
                         host.markForUpdate();
                         final ILiquidLogged liquidLogged = IntegrationRegistry.INSTANCE
@@ -250,17 +263,30 @@ public class PartPlacement {
         return tryPlace(held, player, world, tx, ty, tz, opposite, targetHost);
     }
 
-    public static boolean tryPlace(ItemStack held, EntityPlayer player, World world, int x, int y, int z,
-            ForgeDirection side, @Nullable IPartHost host) {
-        final IBlockDefinition multiPart = AEApi.instance().definitions().blocks().multiPart();
+    /**
+     * Server side reach check for placement packets.
+     *
+     * @param extra how many blocks past the clicked one the position can be
+     */
+    public static boolean isInReach(EntityPlayerMP player, int x, int y, int z, int extra) {
+        final double reach = player.theItemInWorldManager.getBlockReachDistance() + 1 + extra;
+        return player.getDistanceSq(x + 0.5, y + 0.5, z + 0.5) < reach * reach;
+    }
+
+    private static boolean canPlace(EntityPlayer player, World world, int x, int y, int z, BlockSnapshot replaced) {
         if (!world.canMineBlock(player, x, y, z)) {
             return false;
         }
-
-        final BlockSnapshot replaced = BlockSnapshot.getBlockSnapshot(world, x, y, z);
-        BlockEvent.PlaceEvent event = new BlockEvent.PlaceEvent(replaced, world.getBlock(x, y, z), player);
+        final BlockEvent.PlaceEvent event = new BlockEvent.PlaceEvent(replaced, world.getBlock(x, y, z), player);
         MinecraftForge.EVENT_BUS.post(event);
-        if (event.isCanceled()) {
+        return !event.isCanceled();
+    }
+
+    public static boolean tryPlace(ItemStack held, EntityPlayer player, World world, int x, int y, int z,
+            ForgeDirection side, @Nullable IPartHost host) {
+        final IBlockDefinition multiPart = AEApi.instance().definitions().blocks().multiPart();
+        final BlockSnapshot replaced = BlockSnapshot.getBlockSnapshot(world, x, y, z);
+        if (!canPlace(player, world, x, y, z, replaced)) {
             return false;
         }
 
