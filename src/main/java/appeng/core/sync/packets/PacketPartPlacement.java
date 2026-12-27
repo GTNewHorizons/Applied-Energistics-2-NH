@@ -80,6 +80,11 @@ public class PacketPartPlacement extends AppEngPacket {
             resync(player);
             return;
         }
+        // A part can go on the block next to the clicked one
+        if (!PartPlacement.isInReach(player, x, y, z, 1)) {
+            resync(player);
+            return;
+        }
         World world = player.worldObj;
         TileEntity te = world.getTileEntity(x, y, z);
         if (isFacade) {

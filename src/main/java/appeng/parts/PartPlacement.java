@@ -17,6 +17,7 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.Block.SoundType;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -46,6 +47,7 @@ import appeng.api.parts.IPartHost;
 import appeng.api.parts.IPartItem;
 import appeng.api.parts.PartItemStack;
 import appeng.api.parts.SelectedPart;
+import appeng.api.util.DimensionalCoord;
 import appeng.core.CommonHelper;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.network.NetworkHandler;
@@ -207,6 +209,17 @@ public class PartPlacement {
                 }
 
                 if (host.canAddPart(held, side)) {
+                    final DimensionalCoord loc = host.getLocation();
+                    final World world = player.worldObj;
+                    if (!canPlace(
+                            player,
+                            world,
+                            loc.x,
+                            loc.y,
+                            loc.z,
+                            BlockSnapshot.getBlockSnapshot(world, loc.x, loc.y, loc.z))) {
+                        return false;
+                    }
                     if (host.getFacadeContainer().addFacade(fp)) {
                         host.markForUpdate();
                         final ILiquidLogged liquidLogged = IntegrationRegistry.INSTANCE
@@ -250,51 +263,49 @@ public class PartPlacement {
         return tryPlace(held, player, world, tx, ty, tz, opposite, targetHost);
     }
 
-    public static boolean tryPlace(ItemStack held, EntityPlayer player, World world, int x, int y, int z,
-            ForgeDirection side, @Nullable IPartHost host) {
-        final IBlockDefinition multiPart = AEApi.instance().definitions().blocks().multiPart();
+    /**
+     * Server side reach check for placement packets.
+     *
+     * @param extra how many blocks past the clicked one the position can be
+     */
+    public static boolean isInReach(EntityPlayerMP player, int x, int y, int z, int extra) {
+        final double reach = player.theItemInWorldManager.getBlockReachDistance() + 1 + extra;
+        return player.getDistanceSq(x + 0.5, y + 0.5, z + 0.5) < reach * reach;
+    }
+
+    private static boolean canPlace(EntityPlayer player, World world, int x, int y, int z, BlockSnapshot replaced) {
         if (!world.canMineBlock(player, x, y, z)) {
             return false;
         }
-
-        BlockEvent.PlaceEvent event = new BlockEvent.PlaceEvent(
-                BlockSnapshot.getBlockSnapshot(world, x, y, z),
-                world.getBlock(x, y, z),
-                player);
+        final BlockEvent.PlaceEvent event = new BlockEvent.PlaceEvent(replaced, world.getBlock(x, y, z), player);
         MinecraftForge.EVENT_BUS.post(event);
-        if (event.isCanceled()) {
+        return !event.isCanceled();
+    }
+
+    public static boolean tryPlace(ItemStack held, EntityPlayer player, World world, int x, int y, int z,
+            ForgeDirection side, @Nullable IPartHost host) {
+        final IBlockDefinition multiPart = AEApi.instance().definitions().blocks().multiPart();
+        final BlockSnapshot replaced = BlockSnapshot.getBlockSnapshot(world, x, y, z);
+        if (!canPlace(player, world, x, y, z, replaced)) {
             return false;
         }
 
-        if (host == null) {
+        final boolean placingHost = host == null;
+        final ILiquidLogged liquidLogged = placingHost
+                ? IntegrationRegistry.INSTANCE.getInstanceIfEnabled(IntegrationType.LiquidLogged)
+                : null;
+        if (placingHost) {
             // No host, try to replace the block with cable host
             final Optional<ItemBlock> maybeMultiPartItemBlock = multiPart.maybeItemBlock();
             if (!maybeMultiPartItemBlock.isPresent()) return false;
-            if (!maybeMultiPartItemBlock.get().field_150939_a.canPlaceBlockAt(world, x, y, z)) return false;
-            // the PlaceEvent above fires before the block is placed, so LiquidLogged cannot see the replaced water
-            final ILiquidLogged liquidLogged = IntegrationRegistry.INSTANCE
-                    .getInstanceIfEnabled(IntegrationType.LiquidLogged);
-            final boolean wasWater = liquidLogged != null && liquidLogged.isWaterSource(world, x, y, z);
-            if (wasWater && world.isRemote) {
-                // only the server stores the fluid, so the client waits for it instead of flashing the water away
+            final ItemBlock item = maybeMultiPartItemBlock.get();
+            final Block block = item.field_150939_a;
+            if (!block.canPlaceBlockAt(world, x, y, z)) return false;
+            if (liquidLogged != null && liquidLogged.shouldDeferPlacement(world, x, y, z, block)) {
                 player.swingItem();
                 return true;
             }
-            maybeMultiPartItemBlock.get().placeBlockAt(
-                    new ItemStack(maybeMultiPartItemBlock.get()),
-                    player,
-                    world,
-                    x,
-                    y,
-                    z,
-                    side.ordinal(),
-                    0.5f,
-                    0.5f,
-                    0.5f,
-                    0);
-            if (wasWater) {
-                liquidLogged.fillWater(world, x, y, z);
-            }
+            item.placeBlockAt(new ItemStack(item), player, world, x, y, z, side.ordinal(), 0.5f, 0.5f, 0.5f, 0);
             host = getExistingHost(world.getTileEntity(x, y, z));
             if (host == null) return false;
         }
@@ -304,6 +315,9 @@ public class PartPlacement {
         if (world.isRemote && host instanceof FMPPlacementHelper) return true;
         final ForgeDirection mySide = host.addPart(held, side, player);
         if (mySide != null) {
+            if (!world.isRemote && liquidLogged != null) {
+                liquidLogged.finishPlacement(world, replaced);
+            }
             if (world.isRemote && host.getPart(mySide) instanceof PartCable cable) {
                 for (ForgeDirection s : ForgeDirection.VALID_DIRECTIONS) {
                     int nx = x + s.offsetX;

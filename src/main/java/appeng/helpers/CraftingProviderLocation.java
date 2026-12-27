@@ -4,13 +4,10 @@ import java.nio.charset.StandardCharsets;
 
 import net.minecraft.item.ItemStack;
 
-import com.github.bsideup.jabel.Desugar;
-
 import appeng.api.util.DimensionalCoord;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import io.netty.buffer.ByteBuf;
 
-@Desugar
 public record CraftingProviderLocation(DimensionalCoord position, String rawName, String suffix, ItemStack displayItem,
         boolean customName) {
 

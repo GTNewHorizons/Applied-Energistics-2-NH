@@ -724,6 +724,9 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
     }
 
     public void cancel() {
+        // An unloaded core still has the job saved and resumes it once it is loaded again.
+        if (this.isCoreInvalid()) return;
+
         if (this.myLastLink != null) {
             this.myLastLink.cancel();
         }

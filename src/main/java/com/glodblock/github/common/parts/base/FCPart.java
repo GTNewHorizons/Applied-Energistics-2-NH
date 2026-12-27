@@ -14,6 +14,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.chunk.EmptyChunk;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.glodblock.github.client.textures.FCPartsTexture;
@@ -246,10 +247,15 @@ public abstract class FCPart extends AEBasePart
     private int blockLight(final int emit) {
         if (this.opacity < 0) {
             final TileEntity te = this.getTile();
-            this.opacity = 255 - te.getWorldObj().getBlockLightOpacity(
-                    te.xCoord + this.getSide().offsetX,
-                    te.yCoord + this.getSide().offsetY,
-                    te.zCoord + this.getSide().offsetZ);
+            final int x = te.xCoord + this.getSide().offsetX;
+            final int y = te.yCoord + this.getSide().offsetY;
+            final int z = te.zCoord + this.getSide().offsetZ;
+
+            // Missing client chunks report full opacity, retry once the real chunk is available
+            if (te.getWorldObj().getChunkFromBlockCoords(x, z) instanceof EmptyChunk) {
+                return 0;
+            }
+            this.opacity = 255 - te.getWorldObj().getBlockLightOpacity(x, y, z);
         }
         return (int) (emit * (this.opacity / 255.0f));
     }

@@ -15,6 +15,7 @@ import appeng.api.util.DimensionalCoord;
 import appeng.parts.automation.UpgradeInventory;
 import thaumicenergistics.common.container.slot.SlotNetworkTool;
 import thaumicenergistics.common.container.slot.SlotRestrictive;
+import thaumicenergistics.common.utils.EffectiveSide;
 
 /**
  * Container that shows the network tool, player inventory, and any specified upgrade slots.
@@ -78,6 +79,16 @@ public abstract class ContainerWithNetworkTool extends ContainerWithPlayerInvent
      * True if the network tool is advanced version
      */
     protected boolean isAdvancedNetworkTool = false;
+
+    /**
+     * The network tool shown by this container
+     */
+    private INetworkTool networkTool;
+
+    /**
+     * Player inventory index of the network tool
+     */
+    private int networkToolIndex = -1;
 
     public ContainerWithNetworkTool(final EntityPlayer player) {
         super(player);
@@ -214,6 +225,8 @@ public abstract class ContainerWithNetworkTool extends ContainerWithPlayerInvent
 
                     // Mark that we have a network tool
                     this.hasNetworkTool = true;
+                    this.networkTool = networkTool;
+                    this.networkToolIndex = slotIndex;
 
                     // Done
                     return;
@@ -312,6 +325,35 @@ public abstract class ContainerWithNetworkTool extends ContainerWithPlayerInvent
 
     public boolean isAdvancedNetworkTool() {
         return this.isAdvancedNetworkTool;
+    }
+
+    /**
+     * Checks that the network tool shown by this container is still in the slot it was found in. The client gets a new
+     * stack with every sync, so only the server can tell.
+     */
+    private boolean isNetworkToolInPlace() {
+        return !this.hasNetworkTool || EffectiveSide.isClientSide()
+                || this.player.inventory.getStackInSlot(this.networkToolIndex) == this.networkTool.getItemStack();
+    }
+
+    @Override
+    public boolean canInteractWith(final EntityPlayer player) {
+        return this.isNetworkToolInPlace();
+    }
+
+    /**
+     * Keeps the network tool in its slot while its upgrade cards are shown.
+     */
+    @Override
+    public ItemStack slotClick(final int slotNumber, final int button, final int mode, final EntityPlayer player) {
+        if (this.hasNetworkTool) {
+            final Slot slot = this.getSlotOrNull(slotNumber);
+            final boolean isToolSlot = slot != null && slot.isSlotInInventory(player.inventory, this.networkToolIndex);
+            final boolean isToolHotbarSwap = mode == 2 && button == this.networkToolIndex;
+            if (isToolSlot || isToolHotbarSwap || !this.isNetworkToolInPlace()) return null;
+        }
+
+        return super.slotClick(slotNumber, button, mode, player);
     }
 
     /**

@@ -67,6 +67,11 @@ public class AdaptorDualityInterface extends AdaptorIInventory {
     }
 
     @Override
+    public boolean canAcceptStructurally(ItemStack stack) {
+        return true;
+    }
+
+    @Override
     public boolean containsItems() {
         final DualityInterface dual = interfaceHost.getInterfaceDuality();
         if (dual.getInstalledUpgrades(Upgrades.ADVANCED_BLOCKING) > 0) {
