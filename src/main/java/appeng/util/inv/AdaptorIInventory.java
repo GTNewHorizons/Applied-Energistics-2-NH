@@ -56,11 +56,13 @@ public class AdaptorIInventory extends InventoryAdaptor {
                 }
 
                 if (boundAmounts > 0) {
-                    filter = this.i.decrStackSize(x, boundAmounts);
-                    if (filter != null) {
-                        amount -= filter.stackSize;
-                        if (rv == null) rv = filter;
-                        else rv.stackSize += filter.stackSize;
+                    final ItemStack removed = this.i.decrStackSize(x, boundAmounts);
+                    if (removed != null) {
+                        // The rest has to match what came out
+                        filter = removed;
+                        amount -= removed.stackSize;
+                        if (rv == null) rv = removed;
+                        else rv.stackSize += removed.stackSize;
                     }
                     this.i.markDirty();
                 }
@@ -171,6 +173,17 @@ public class AdaptorIInventory extends InventoryAdaptor {
     @Override
     public ItemStack simulateAdd(ItemStack toBeSimulated, InsertionMode insertionMode) {
         return this.addItems(toBeSimulated, false, insertionMode);
+    }
+
+    @Override
+    public boolean canAcceptStructurally(final ItemStack stack) {
+        if (stack == null) return true;
+        final ItemStack test = stack.copy();
+        test.stackSize = 1;
+        for (int slot = 0; slot < this.i.getSizeInventory(); slot++) {
+            if (this.i.isItemValidForSlot(slot, test)) return true;
+        }
+        return false;
     }
 
     @Override

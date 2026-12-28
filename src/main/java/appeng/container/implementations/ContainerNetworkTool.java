@@ -73,7 +73,8 @@ public class ContainerNetworkTool extends AEBaseContainer {
         if (currentItem == null) {
             this.setValidContainer(false);
         } else if (currentItem != this.toolInv.getItemStack()) {
-            if (Platform.isSameItem(this.toolInv.getItemStack(), currentItem)) {
+            // Only the client gets a new stack for the same tool, on the server it is a different tool
+            if (Platform.isClient() && Platform.isSameItem(this.toolInv.getItemStack(), currentItem)) {
                 this.getPlayerInv()
                         .setInventorySlotContents(this.getPlayerInv().currentItem, this.toolInv.getItemStack());
             } else {

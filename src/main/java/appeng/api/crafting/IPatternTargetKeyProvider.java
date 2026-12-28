@@ -1,5 +1,7 @@
 package appeng.api.crafting;
 
+import java.util.Collection;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -13,4 +15,10 @@ public interface IPatternTargetKeyProvider {
      */
     @Nullable
     IPatternTargetKey getTargetKey();
+
+    /** Returns the recipe key for a shared machine behind these inputs, or null if the route is unknown. */
+    @Nullable
+    default IPatternTargetKey getSubnetTargetKey(Collection<IPatternTargetKeyProvider> inputs) {
+        return null;
+    }
 }
