@@ -3,17 +3,16 @@ package appeng.client.gui.implementations;
 import java.util.ArrayList;
 
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.player.InventoryPlayer;
 
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 import appeng.api.implementations.guiobjects.IGuiItemObject;
 import appeng.api.util.AEColor;
 import appeng.client.gui.AEBaseGui;
 import appeng.client.gui.widgets.GuiColorButton;
 import appeng.client.gui.widgets.MEGuiTextField;
+import appeng.client.input.KeyBindingHelper;
 import appeng.container.implementations.ContainerWirelessNetworkManager;
 import appeng.core.localization.GuiText;
 import appeng.server.ServerHelper;
@@ -57,7 +56,7 @@ public class GuiWirelessNetworkManager extends AEBaseGui {
                     AEColor.VALUES[y],
                     keyStatus.value(),
                     GuiText.WirelessManagerToolTips.getLocal(
-                            GameSettings.getKeyDisplayString(ServerHelper.WIRELESS_EXTRA_ACTION.getKeyCode())));
+                            KeyBindingHelper.getDisplayName(ServerHelper.WIRELESS_EXTRA_ACTION.getKeybinding())));
             btn.visible = keyStatus.key();
             this.colorButtons.add(btn);
             this.buttonList.add(btn);
@@ -90,13 +89,7 @@ public class GuiWirelessNetworkManager extends AEBaseGui {
     }
 
     public boolean isExtraAction() {
-        int keyCode = ServerHelper.WIRELESS_EXTRA_ACTION.getKeyCode();
-        if (keyCode < 0) {
-            // In vanilla code, mouse buttons are registered as keyCodes with their values offset by -100.
-            return Mouse.isButtonDown(keyCode + 100);
-        } else {
-            return Keyboard.isKeyDown(keyCode);
-        }
+        return KeyBindingHelper.isDown(ServerHelper.WIRELESS_EXTRA_ACTION.getKeybinding());
     }
 
     @Override

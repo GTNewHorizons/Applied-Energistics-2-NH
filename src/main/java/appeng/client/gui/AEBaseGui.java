@@ -61,6 +61,7 @@ import appeng.client.gui.slots.VirtualMESlot;
 import appeng.client.gui.widgets.GuiQuantityButton;
 import appeng.client.gui.widgets.GuiScrollbar;
 import appeng.client.gui.widgets.ITooltip;
+import appeng.client.input.KeyBindingHelper;
 import appeng.client.render.AppEngRenderItem;
 import appeng.client.render.StackSizeRenderer;
 import appeng.client.render.TranslatedRenderItem;
@@ -410,7 +411,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
         final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
         if (virtualSlot != null) {
             final boolean pickBlock = virtualSlot instanceof VirtualMEPatternSlot ? btn == 2
-                    : btn == this.mc.gameSettings.keyBindPickBlock.getKeyCode() + 100;
+                    : KeyBindingHelper.matchesMouse(this.mc.gameSettings.keyBindPickBlock, btn);
             if (this.handleVirtualSlotClick(virtualSlot, pickBlock ? keyBindPickBlockAction : btn)) {
                 this.draggedVirtualSlots.add(virtualSlot);
                 return;
@@ -435,7 +436,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
-        if (keyCode != Keyboard.KEY_NONE && keyCode == this.mc.gameSettings.keyBindPickBlock.getKeyCode()) {
+        if (KeyBindingHelper.matchesKey(this.mc.gameSettings.keyBindPickBlock, keyCode)) {
             final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
             if (virtualSlot != null && !(virtualSlot instanceof VirtualMEPatternSlot)
                     && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction))
@@ -1107,13 +1108,7 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
     }
 
     public static boolean isCtrlKeyDown() {
-        int keyCode = CONTAINER_INTERACTION_KEY.getKeyCode();
-        if (keyCode < 0) {
-            // In vanilla code, mouse buttons are registered as keyCodes with their values offset by -100.
-            return Mouse.isButtonDown(keyCode + 100);
-        } else {
-            return Keyboard.isKeyDown(keyCode);
-        }
+        return KeyBindingHelper.isDown(CONTAINER_INTERACTION_KEY.getKeybinding());
     }
 
     private void drawVirtualSlots(@NonNull List<VirtualMESlot> slots, int mouseX, int mouseY) {

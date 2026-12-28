@@ -134,6 +134,12 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
 
     @Override
     public void doAction(EntityPlayerMP player, InventoryAction action, int slot, long id) {
+        if (action == InventoryAction.CRAFT_ITEM || action == InventoryAction.CRAFT_STACK
+                || action == InventoryAction.CRAFT_SHIFT) {
+            // Another player using this terminal may have changed the wand or the grid
+            this.onCraftMatrixChanged(null);
+        }
+
         if (action == InventoryAction.CRAFT_ITEM) {
             this.craftOnce(player);
             return;
