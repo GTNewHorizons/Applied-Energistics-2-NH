@@ -16,7 +16,6 @@ import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizons.horizonqa.api.GameTestHelper;
 import com.gtnewhorizons.horizonqa.api.TickCallbackHandle;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTest;
@@ -298,10 +297,8 @@ public class NetworkPowerTests {
         return energyGrid;
     }
 
-    @Desugar
     private record NetworkFixture(IAEPowerStorage acceptorPower, TileDrive drive, PartExportBus exportBus,
             IPart powerProbe, long cobblestoneCount) {}
 
-    @Desugar
     private record TransferSnapshot(long networkAmount, long destinationAmount, long droppedAmount) {}
 }

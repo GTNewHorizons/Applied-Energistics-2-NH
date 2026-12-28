@@ -58,9 +58,10 @@ public class BlockWireless extends AEBaseTileBlock implements ICustomCollision {
     @Override
     public boolean onBlockActivated(final World w, final int x, final int y, final int z, final EntityPlayer p,
             final int side, final float hitX, final float hitY, final float hitZ) {
-        if (Platform.isServer() && !p.isSneaking()) {
-            final TileWireless tg = this.getTileEntity(w, x, y, z);
-            if (tg != null && Platform.canAccess(tg.getProxy(), new PlayerSource(p, tg))) {
+        final TileWireless tg = this.getTileEntity(w, x, y, z);
+
+        if (tg != null && !p.isSneaking()) {
+            if (Platform.isServer() && Platform.canAccess(tg.getProxy(), new PlayerSource(p, tg))) {
                 final ItemStack term = p.getHeldItem();
                 INetworkEncodable networkEncodable = null;
 

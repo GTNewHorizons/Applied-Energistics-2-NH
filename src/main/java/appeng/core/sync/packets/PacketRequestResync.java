@@ -1,6 +1,7 @@
 package appeng.core.sync.packets;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
 import appeng.api.parts.IPartHost;
@@ -37,6 +38,9 @@ public class PacketRequestResync extends AppEngPacket {
 
     @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
+        // Sent for the blocks around a newly placed part
+        if (!PartPlacement.isInReach((EntityPlayerMP) player, x, y, z, 2)) return;
+
         final World world = player.worldObj;
         final IPartHost host = PartPlacement.getExistingHost(world.getTileEntity(x, y, z));
         if (host != null) {

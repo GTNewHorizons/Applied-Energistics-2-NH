@@ -14,6 +14,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.util.Base64;
 import java.util.WeakHashMap;
 
 import net.minecraft.nbt.CompressedStreamTools;
@@ -63,7 +64,7 @@ public class GridStorage implements IGridStorage {
         }
         NBTTagCompound myTag = null;
         try {
-            final byte[] byteData = javax.xml.bind.DatatypeConverter.parseBase64Binary(input);
+            final byte[] byteData = Base64.getDecoder().decode(input);
             myTag = CompressedStreamTools.readCompressed(new ByteArrayInputStream(byteData));
         } catch (final Throwable ignored) {}
 
@@ -102,7 +103,7 @@ public class GridStorage implements IGridStorage {
         try {
             final ByteArrayOutputStream out = new ByteArrayOutputStream();
             CompressedStreamTools.writeCompressed(this.data, out);
-            return javax.xml.bind.DatatypeConverter.printBase64Binary(out.toByteArray());
+            return Base64.getEncoder().encodeToString(out.toByteArray());
         } catch (final IOException e) {
             AELog.debug(e);
         }

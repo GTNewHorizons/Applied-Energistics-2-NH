@@ -23,12 +23,14 @@ import com.glodblock.github.network.SPacketLevelTerminalUpdate;
 import com.glodblock.github.util.FluidPrimaryGui;
 import com.glodblock.github.util.LevelTerminalRegistry;
 
+import appeng.api.config.SecurityPermissions;
 import appeng.api.features.ILevelViewable;
 import appeng.api.features.LevelItemInfo;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionHost;
+import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.util.DimensionalCoord;
 import appeng.container.ContainerOpenContext;
@@ -171,7 +173,10 @@ public class ContainerLevelTerminal extends FCBaseContainer {
                 } else {
                     /* Add a new entry */
                     if (update == null) update = new SPacketLevelTerminalUpdate();
-                    ContainerLevelTerminal.InvTracker entry = new ContainerLevelTerminal.InvTracker(nextId++, machine);
+                    ContainerLevelTerminal.InvTracker entry = new ContainerLevelTerminal.InvTracker(
+                            nextId++,
+                            gridHost,
+                            machine);
 
                     update.addNewEntry(
                             entry.id,
@@ -206,30 +211,48 @@ public class ContainerLevelTerminal extends FCBaseContainer {
         return update;
     }
 
+    /** The machine this terminal lists under this id, or null */
+    @Nullable
+    public InvTracker getEntry(long id) {
+        return this.trackedById.get(id);
+    }
+
+    /** Whether the machine is still on this terminal's network and the player can modify it */
+    public boolean canModify(InvTracker entry) {
+        final IGridNode anchorNode = this.getActionHost().getActionableNode();
+        if (anchorNode == null || !anchorNode.isActive()) return false;
+        final IGridNode node = entry.host.getGridNode(ForgeDirection.UNKNOWN);
+        if (node == null || node.getGrid() != anchorNode.getGrid()) return false;
+        final ISecurityGrid security = node.getGrid().getCache(ISecurityGrid.class);
+        return security.hasPermission(this.getPlayerInv().player, SecurityPermissions.BUILD);
+    }
+
     @Override
     protected boolean isWirelessTerminal() {
         return false;
     }
 
-    private static class InvTracker {
+    public static class InvTracker {
 
         private final long id;
+        private final IGridHost host;
         private String name;
         private final int rowSize;
         private final int rows;
-        private final int x;
-        private final int y;
-        private final int z;
-        private final int dim;
-        private final ForgeDirection side;
+        public final int x;
+        public final int y;
+        public final int z;
+        public final int dim;
+        public final ForgeDirection side;
 
         private LevelItemInfo[] infoList;
 
-        public InvTracker(long id, ILevelViewable machine) {
+        public InvTracker(long id, IGridHost host, ILevelViewable machine) {
 
             DimensionalCoord location = machine.getLocation();
 
             this.id = id;
+            this.host = host;
             this.name = machine.getCustomName();
             this.rowSize = machine.rowSize();
             this.rows = machine.rows();
