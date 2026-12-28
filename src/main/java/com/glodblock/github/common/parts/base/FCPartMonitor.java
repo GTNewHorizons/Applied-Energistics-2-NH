@@ -139,7 +139,7 @@ public abstract class FCPartMonitor extends AbstractPartDisplay implements IPart
             return false;
         }
 
-        if (!Platform.hasPermissions(this.getLocation(), player)) {
+        if (Platform.isSpectator(player) || !Platform.hasPermissions(this.getLocation(), player)) {
             return false;
         }
 

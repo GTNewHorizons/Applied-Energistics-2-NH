@@ -29,6 +29,7 @@ import appeng.api.storage.data.IAEStack;
 import appeng.container.AEBaseContainer;
 import appeng.container.implementations.ContainerPatternTerm;
 import appeng.helpers.IContainerCraftingPacket;
+import appeng.util.Platform;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -73,6 +74,8 @@ public class PacketNEIPatternRecipe implements IMessage {
 
         @Override
         public IMessage onMessage(PacketNEIPatternRecipe message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             Container container = player.openContainer;
 

@@ -11,6 +11,7 @@ import com.github.vfyjxf.nee.utils.GuiUtils;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.container.slot.SlotRestrictedInput;
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -63,7 +64,7 @@ public class PacketValueConfigServer implements IMessage {
                     }
                 }
             } else if ("Gui.PatternInterface".equals(message.name)) {
-                if (container instanceof ContainerPatternInterface) {
+                if (container instanceof ContainerPatternInterface && !Platform.isSpectator(player)) {
                     ContainerPatternInterface cpc = (ContainerPatternInterface) container;
                     TilePatternInterface tile = (TilePatternInterface) cpc.getTileEntity();
                     tile.cancelWork(cpc.getSelectedSlotIndex());

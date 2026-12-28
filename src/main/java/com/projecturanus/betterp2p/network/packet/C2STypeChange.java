@@ -11,6 +11,7 @@ import com.projecturanus.betterp2p.network.data.MemoryInfo;
 import com.projecturanus.betterp2p.network.data.P2PLocation;
 import com.projecturanus.betterp2p.util.p2p.TunnelInfo;
 
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -44,6 +45,8 @@ public class C2STypeChange implements IMessage {
 
         @Override
         public @Nullable IMessage onMessage(C2STypeChange message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             if (message.p2p == null) {
                 return null;
             }

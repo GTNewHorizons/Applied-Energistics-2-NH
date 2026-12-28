@@ -37,6 +37,11 @@ public class PacketRequestResync extends AppEngPacket {
     }
 
     @Override
+    public boolean isAllowedForSpectators() {
+        return true;
+    }
+
+    @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
         // Sent for the blocks around a newly placed part
         if (!PartPlacement.isInReach((EntityPlayerMP) player, x, y, z, 2)) return;

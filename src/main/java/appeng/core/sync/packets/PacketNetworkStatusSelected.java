@@ -32,6 +32,11 @@ public class PacketNetworkStatusSelected extends AppEngPacket {
     }
 
     @Override
+    public boolean isAllowedForSpectators() {
+        return true;
+    }
+
+    @Override
     public void serverPacketData(INetworkInfo manager, AppEngPacket packet, EntityPlayer player) {
         if (player.openContainer instanceof ContainerNetworkStatus cns) {
             cns.setConsume(isConsume);

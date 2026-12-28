@@ -22,6 +22,7 @@ import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -55,6 +56,8 @@ public class CPacketValueConfig implements IMessage {
 
         @Override
         public IMessage onMessage(CPacketValueConfig message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             EntityPlayer player = ctx.getServerHandler().playerEntity;
             Container container = player.openContainer;
             if (container != null) {

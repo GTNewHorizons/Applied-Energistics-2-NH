@@ -8,6 +8,7 @@ import com.projecturanus.betterp2p.network.ModNetwork;
 import com.projecturanus.betterp2p.network.data.GridServerCache;
 import com.projecturanus.betterp2p.network.data.P2PLocation;
 
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -41,6 +42,8 @@ public class C2SLinkP2P implements IMessage {
 
         @Override
         public @Nullable IMessage onMessage(C2SLinkP2P message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             if (message.input == null || message.output == null) {
                 return null;
             }

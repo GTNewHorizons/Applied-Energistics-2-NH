@@ -17,6 +17,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import appeng.core.AELog;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.AppEngPacketHandlerBase;
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.internal.FMLProxyPacket;
 import io.netty.buffer.ByteBuf;
 
@@ -29,6 +30,7 @@ public class AppEngServerPacketHandler extends AppEngPacketHandlerBase implement
         try {
             final int packetType = stream.readInt();
             final AppEngPacket pack = PacketTypes.getPacket(packetType).parsePacket(stream);
+            if (Platform.isSpectator(player) && !pack.isAllowedForSpectators()) return;
             pack.serverPacketData(manager, pack, player);
         } catch (final InstantiationException | InvocationTargetException | IllegalArgumentException
                 | IllegalAccessException e) {

@@ -73,6 +73,11 @@ public class PacketSwitchGuis extends AppEngPacket {
     }
 
     @Override
+    public boolean isAllowedForSpectators() {
+        return true;
+    }
+
+    @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
         final Container c = player.openContainer;
         if (c instanceof AEBaseContainer bc) {

@@ -62,6 +62,11 @@ public class PacketCompassRequest extends AppEngPacket implements ICompassCallba
     }
 
     @Override
+    public boolean isAllowedForSpectators() {
+        return true;
+    }
+
+    @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
         this.talkBackTo = player;
 

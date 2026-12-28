@@ -6,6 +6,7 @@ import net.minecraft.inventory.Container;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
 import appeng.container.implementations.ContainerPatternTerm;
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -58,6 +59,8 @@ public class PacketStackCountChange implements IMessage {
 
         @Override
         public IMessage onMessage(PacketStackCountChange message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             Container container = player.openContainer;
             if (container instanceof ContainerPatternTerm cpt && !cpt.isCraftingMode()) {

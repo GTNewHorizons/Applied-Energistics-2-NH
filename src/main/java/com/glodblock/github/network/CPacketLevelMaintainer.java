@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.glodblock.github.client.gui.container.ContainerLevelMaintainer;
 
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -64,6 +65,8 @@ public class CPacketLevelMaintainer implements IMessage {
         @Nullable
         @Override
         public IMessage onMessage(CPacketLevelMaintainer message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             if (ctx.getServerHandler().playerEntity.openContainer instanceof final ContainerLevelMaintainer clm) {
                 switch (message.action) {
                     case Quantity -> clm.getTile().updateQuantity(message.slotIndex, message.size);

@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import com.projecturanus.betterp2p.item.ItemAdvancedMemoryCard;
 import com.projecturanus.betterp2p.network.data.MemoryInfo;
 
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -36,6 +37,8 @@ public class C2SUpdateMemoryInfo implements IMessage {
 
         @Override
         public @Nullable IMessage onMessage(C2SUpdateMemoryInfo message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             ItemStack stack = ctx.getServerHandler().playerEntity.getHeldItem();
             if (stack != null && stack.getItem() == ItemAdvancedMemoryCard.INSTANCE) {
                 ItemAdvancedMemoryCard.INSTANCE.writeInfo(stack, message.info);

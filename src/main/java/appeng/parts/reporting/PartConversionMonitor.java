@@ -54,7 +54,7 @@ public class PartConversionMonitor extends AbstractPartMonitor {
             return false;
         }
 
-        if (!Platform.hasPermissions(this.getLocation(), player)) {
+        if (Platform.isSpectator(player) || !Platform.hasPermissions(this.getLocation(), player)) {
             return false;
         }
 
