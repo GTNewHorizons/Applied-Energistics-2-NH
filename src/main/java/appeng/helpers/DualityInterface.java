@@ -1260,15 +1260,19 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         for (final ForgeDirection side : this.iHost.getTargets()) {
             final TileEntity target = getPatternTarget(tile, side);
             if (target == null) continue;
-            if (target instanceof ICraftingMachine machine && target instanceof IPatternProviderBatchTarget batch
-                    && machine.acceptsPlans()) {
-                capacity = Math.max(
-                        capacity,
-                        batch.getMaxPatternPushMultiplier(patternDetails, null, maxMultiplier, side.getOpposite()));
-                if (capacity >= maxMultiplier) return maxMultiplier;
-            } else {
-                capacity = Math.max(capacity, 1);
+            if (target instanceof ICraftingMachine machine && machine.acceptsPlans()) {
+                if (target instanceof IPatternProviderBatchTarget batch) {
+                    capacity = Math.max(
+                            capacity,
+                            batch.getMaxPatternPushMultiplier(patternDetails, null, maxMultiplier, side.getOpposite()));
+                } else {
+                    capacity = Math.max(capacity, 1);
+                }
+            } else if (capacity == 0 && InventoryAdaptor.getAdaptor(target, side.getOpposite()) != null) {
+                capacity = 1;
             }
+
+            if (capacity >= maxMultiplier) return maxMultiplier;
         }
         return capacity;
     }
