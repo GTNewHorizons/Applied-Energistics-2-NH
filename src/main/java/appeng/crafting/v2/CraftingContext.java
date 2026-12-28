@@ -44,6 +44,7 @@ import appeng.crafting.v2.resolvers.CraftingTask;
 import appeng.crafting.v2.resolvers.CraftingTask.State;
 import appeng.me.cache.CraftingGridCache;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
+import appeng.parts.misc.PartPatternRepeater;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import appeng.util.item.OreListMultiMap;
@@ -178,7 +179,8 @@ public final class CraftingContext {
     public IAEItemStack getCrafterIconForPattern(@NonNull ICraftingPatternDetails pattern) {
         return crafterIconCache.computeIfAbsent(pattern, ignored -> {
             if (craftingGrid instanceof CraftingGridCache) {
-                final List<ICraftingMedium> mediums = ((CraftingGridCache) craftingGrid).getMediums(pattern);
+                final List<ICraftingMedium> mediums = PartPatternRepeater
+                        .getMediumsBehindRepeaters((CraftingGridCache) craftingGrid, pattern);
                 for (ICraftingMedium medium : mediums) {
                     ItemStack stack = medium.getCrafterIcon();
                     if (stack != null) {
