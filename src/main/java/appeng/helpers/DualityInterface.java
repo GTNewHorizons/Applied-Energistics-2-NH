@@ -19,6 +19,7 @@ import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 import static com.gtnewhorizon.gtnhlib.capability.Capabilities.getCapability;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -148,6 +149,8 @@ import appeng.util.inv.WrapperInvSlot;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.metatileentity.BaseMetaPipeEntity;
+import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import vswe.stevesfactory.blocks.BlockCableDirectionAdvanced;
 import vswe.stevesfactory.blocks.TileEntityRelay;
 
@@ -1736,9 +1739,13 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         final List<IPatternTargetKey> keys = new ArrayList<>();
         boolean hasKnownTarget = false;
         boolean hasPlaceholderTarget = false;
+        final List<IPatternTargetKeyProvider> itemInputs = new ArrayList<>();
+        final List<IPatternTargetKeyProvider> fluidInputs = new ArrayList<>();
+        final List<IPatternTargetKey> hatchKeys = new ArrayList<>();
+        boolean hasRelayedInput = false;
 
         for (final ForgeDirection direction : this.iHost.getTargets()) {
-            final TileEntity directedTile = Platform.getLoadedTileEntity(
+            TileEntity directedTile = Platform.getLoadedTileEntity(
                     hostWorld,
                     hostTile.xCoord + direction.offsetX,
                     hostTile.yCoord + direction.offsetY,
@@ -1748,6 +1755,15 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             }
 
             final ForgeDirection face = direction.getOpposite();
+            final boolean relayed = Platform.isSFMLoaded && directedTile instanceof TileEntityRelay;
+            if (relayed) {
+                directedTile = getRelayedInput(directedTile);
+                if (directedTile == null) {
+                    keys.add(UNKNOWN_PATTERN_TARGET);
+                    hasPlaceholderTarget = true;
+                    continue;
+                }
+            }
             final IPart part = Platform.getPartFromTE(directedTile, face);
             final IInterfaceHost adjacentInterface = directedTile instanceof IInterfaceHost host ? host
                     : part instanceof IInterfaceHost host ? host : null;
@@ -1765,12 +1781,19 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             final IPatternTargetKeyProvider target = getCapability(directedTile, IPatternTargetKeyProvider.class, face);
             if (target != null) {
                 final IPatternTargetKey key = target.getTargetKey();
-                if (key == null) {
-                    keys.add(UNKNOWN_PATTERN_TARGET);
-                    hasPlaceholderTarget = true;
+                hasKnownTarget |= key != null;
+                hasPlaceholderTarget |= key == null;
+                final IPatternTargetKey effectiveKey = key == null ? UNKNOWN_PATTERN_TARGET : key;
+                if (Platform.isGTLoaded && target instanceof MTEHatchInputBus) {
+                    itemInputs.add(target);
+                    hatchKeys.add(effectiveKey);
+                    hasRelayedInput |= relayed;
+                } else if (Platform.isGTLoaded && target instanceof MTEHatchInput) {
+                    fluidInputs.add(target);
+                    hatchKeys.add(effectiveKey);
+                    hasRelayedInput |= relayed;
                 } else {
-                    keys.add(key);
-                    hasKnownTarget = true;
+                    keys.add(effectiveKey);
                 }
             } else if (directedTile instanceof ICraftingMachine
                     || InventoryAdaptor.getAdaptor(directedTile, face) != null) {
@@ -1779,13 +1802,33 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                     }
         }
 
+        final long destinationCount = hatchKeys.size()
+                + keys.stream().filter(key -> key != EXCLUDED_PATTERN_TARGET).limit(2).count();
+        if (!hasRelayedInput) {
+            keys.addAll(hatchKeys);
+        } else {
+            for (final IPatternTargetKey key : hatchKeys) {
+                keys.add(pattern -> hasMixedInputs(pattern) ? PatternMatch.UNKNOWN : key.match(pattern));
+            }
+            for (final IPatternTargetKeyProvider itemInput : itemInputs) {
+                for (final IPatternTargetKeyProvider fluidInput : fluidInputs) {
+                    final IPatternTargetKey combined = itemInput
+                            .getSubnetTargetKey(Arrays.asList(itemInput, fluidInput));
+                    if (combined != null) {
+                        keys.add(pattern -> hasMixedInputs(pattern) ? combined.match(pattern) : PatternMatch.NO_MATCH);
+                        hasKnownTarget = true;
+                    }
+                }
+            }
+        }
+
         // A tag only fills in a destination that the face scan could not confirm.
         if (!hasKnownTarget && hasPlaceholderTarget) {
             final IPatternTargetKey tagged = this.getTaggedPatternTarget();
             if (tagged != null) return Collections.singletonList(tagged);
         }
 
-        if (keys.stream().filter(key -> key != EXCLUDED_PATTERN_TARGET).limit(2).count() > 1) {
+        if (destinationCount > 1) {
             keys.replaceAll(key -> key instanceof SubnetPatternTarget ? UNKNOWN_PATTERN_TARGET : key);
         }
         return keys;
@@ -1797,6 +1840,35 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             if (gt != null) return gt.getTaggedPatternTarget(named.getCustomName());
         }
         return null;
+    }
+
+    private static boolean hasMixedInputs(ICraftingPatternDetails pattern) {
+        boolean items = false;
+        boolean fluids = false;
+        for (final IAEStack<?> input : pattern.getCondensedAEInputs()) {
+            items |= input instanceof IAEItemStack;
+            fluids |= input instanceof IAEFluidStack;
+        }
+        return items && fluids;
+    }
+
+    private static TileEntity getRelayedInput(TileEntity target) {
+        final World world = target.getWorldObj();
+        final HashSet<TileEntity> visited = new HashSet<>();
+        while (target instanceof TileEntityRelay relay) {
+            if (visited.size() >= 512 || !visited.add(relay)) {
+                return null;
+            }
+            final int side = BlockCableDirectionAdvanced.getSideMeta(relay.getBlockMetadata());
+            final ForgeDirection direction = ForgeDirection.VALID_DIRECTIONS[side
+                    % ForgeDirection.VALID_DIRECTIONS.length];
+            target = Platform.getLoadedTileEntity(
+                    world,
+                    relay.xCoord + direction.offsetX,
+                    relay.yCoord + direction.offsetY,
+                    relay.zCoord + direction.offsetZ);
+        }
+        return target;
     }
 
     private IPatternTargetKey getAdjacentInterfaceTarget(IInterfaceHost host) {
