@@ -42,6 +42,7 @@ import appeng.entity.EntityFloatingItem;
 import appeng.me.Grid;
 import appeng.me.NetworkList;
 import appeng.recipes.ores.OreDictionaryHandler;
+import appeng.spatial.StorageWorldProvider;
 import appeng.tile.AEBaseTile;
 import appeng.util.IWorldCallable;
 import appeng.util.Platform;
@@ -56,6 +57,8 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 public class TickHandler {
 
     public static final TickHandler INSTANCE = new TickHandler();
+
+    private static final int SPATIAL_BOUNDS_CHECK_INTERVAL = 10;
 
     private final Queue<IWorldCallable<?>> serverQueue = new LinkedList<>();
     private final Multimap<World, ICraftingJob> craftingJobs = LinkedListMultimap.create();
@@ -190,6 +193,11 @@ public class TickHandler {
 
         if (ev.type == Type.WORLD && ev.phase == Phase.END) {
             final WorldTickEvent wte = (WorldTickEvent) ev;
+            if (!wte.world.isRemote && wte.world.provider instanceof StorageWorldProvider storage
+                    && wte.world.getTotalWorldTime() % SPATIAL_BOUNDS_CHECK_INTERVAL == 0) {
+                storage.checkPlayers();
+            }
+
             synchronized (this.craftingJobs) {
                 final Collection<ICraftingJob> jobSet = this.craftingJobs.get(wte.world);
                 if (!jobSet.isEmpty()) {

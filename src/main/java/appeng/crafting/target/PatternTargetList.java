@@ -6,8 +6,6 @@ import java.util.List;
 
 import net.minecraft.item.ItemStack;
 
-import com.github.bsideup.jabel.Desugar;
-
 import appeng.api.crafting.PatternMatch;
 import appeng.api.storage.data.IAEStack;
 import appeng.container.sync.StreamCodec;
@@ -129,7 +127,6 @@ public final class PatternTargetList {
         this.conflictOutput = conflictOutput;
     }
 
-    @Desugar
     public record Click(int revision, int index) {
 
         public static final StreamCodec<Click> CODEC = StreamCodecs.of(Click.class.getName(), (buf, click) -> {

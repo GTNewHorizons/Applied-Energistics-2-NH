@@ -35,6 +35,8 @@ import gregtech.GTMod;
         dependencies = "required-after:appliedenergistics2;required-after:gregtech")
 public class AppengTestMod {
 
+    private static final boolean STOP_SERVER_AFTER_TESTS = Boolean.getBoolean("ae2.functionalTests.stopServer");
+
     @EventHandler
     public void preInit(FMLPreInitializationEvent ev) {
         // Disable GT5u messing with vanilla recipes for unit tests
@@ -45,11 +47,22 @@ public class AppengTestMod {
     @EventHandler
     public void onServerStarted(FMLServerStartedEvent startedEv) {
         MinecraftServer.getServer().addChatMessage(new ChatComponentText("Running AE2 unit tests..."));
-        runTests();
+        final boolean passed = runTests();
         MinecraftServer.getServer().addChatMessage(new ChatComponentText("Running AE2 unit tests finished"));
+
+        if (STOP_SERVER_AFTER_TESTS) {
+            if (passed) {
+                MinecraftServer.getServer().initiateShutdown();
+            } else {
+                // A normal shutdown always exits with code 0, so Gradle would report success
+                FMLCommonHandler.instance().exitJava(1, false);
+            }
+        } else if (!passed && FMLCommonHandler.instance().getSide().isServer()) {
+            throw new RuntimeException("Some of the unit tests failed to execute, check the log for details");
+        }
     }
 
-    public void runTests() {
+    public boolean runTests() {
         // https://junit.org/junit5/docs/current/user-guide/#launcher-api
         System.setProperty("junit.platform.reporting.open.xml.enabled", "false");
         final Path testsXmlOutDir = FileSystems.getDefault().getPath("./junit-out/").toAbsolutePath();
@@ -85,9 +98,6 @@ public class AppengTestMod {
             summary.printTo(stderrWriter);
             stderrWriter.flush();
         }
-        // Throw an exception if running via `runServer`
-        if (summary.getTotalFailureCount() > 0 && FMLCommonHandler.instance().getSide().isServer()) {
-            throw new RuntimeException("Some of the unit tests failed to execute, check the log for details");
-        }
+        return summary.getTotalFailureCount() == 0;
     }
 }

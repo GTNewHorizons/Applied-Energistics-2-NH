@@ -55,6 +55,7 @@ import appeng.api.config.TerminalFontSize;
 import appeng.api.events.GuiScrollEvent;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
+import appeng.client.gui.slots.VirtualMEPatternSlot;
 import appeng.client.gui.slots.VirtualMEPhantomSlot;
 import appeng.client.gui.slots.VirtualMESlot;
 import appeng.client.gui.widgets.GuiQuantityButton;
@@ -407,12 +408,13 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
         this.holdingNEIItem = null;
 
         final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-        if (virtualSlot != null && this.handleVirtualSlotClick(
-                virtualSlot,
-                KeyBindingHelper.matchesMouse(this.mc.gameSettings.keyBindPickBlock, btn) ? keyBindPickBlockAction
-                        : btn)) {
-            this.draggedVirtualSlots.add(virtualSlot);
-            return;
+        if (virtualSlot != null) {
+            final boolean pickBlock = virtualSlot instanceof VirtualMEPatternSlot ? btn == 2
+                    : KeyBindingHelper.matchesMouse(this.mc.gameSettings.keyBindPickBlock, btn);
+            if (this.handleVirtualSlotClick(virtualSlot, pickBlock ? keyBindPickBlockAction : btn)) {
+                this.draggedVirtualSlots.add(virtualSlot);
+                return;
+            }
         }
 
         if (btn == 1) {
@@ -435,7 +437,9 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
     protected void keyTyped(char typedChar, int keyCode) {
         if (KeyBindingHelper.matchesKey(this.mc.gameSettings.keyBindPickBlock, keyCode)) {
             final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-            if (virtualSlot != null && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction)) return;
+            if (virtualSlot != null && !(virtualSlot instanceof VirtualMEPatternSlot)
+                    && this.handleVirtualSlotClick(virtualSlot, keyBindPickBlockAction))
+                return;
         }
 
         if (this.isCloseKey(keyCode)) {
