@@ -803,6 +803,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             this.waitingToSend = null;
             this.updateStuckState(false);
         } else this.updateStuckState(true);
+        if (sentSomething) this.saveChanges();
         return sentSomething;
     }
 
@@ -1382,6 +1383,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
             for (IAEStack<?> aes : stacksToPush) {
                 this.addToSendList(aes);
             }
+            this.saveChanges();
 
             return true;
         } else if (foundTarget && scheduledReason != ScheduledReason.UNSUPPORTED_STACK
