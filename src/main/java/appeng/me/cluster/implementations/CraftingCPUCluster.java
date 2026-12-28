@@ -972,7 +972,7 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
                         pushedPattern = true;
 
                         if (!this.finalOutput.isFakeCrafting() && this.finalOutput.isFinalPattern(details)) {
-                            if (medium instanceof DualityInterface di && di.isFakeCraftingMode()) {
+                            if (medium.isFakeCraftingMode()) {
                                 this.finalOutput.setFakeCrafting();
                             }
                         }
