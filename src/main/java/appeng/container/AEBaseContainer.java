@@ -83,6 +83,7 @@ import appeng.container.sync.SyncManager;
 import appeng.container.sync.SyncRegistrar;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
+import appeng.core.features.registries.WirelessRegistry;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.GuiBridge;
 import appeng.core.sync.network.NetworkHandler;
@@ -1219,24 +1220,30 @@ public abstract class AEBaseContainer extends Container {
     }
 
     protected void checkItem(final Object obj) {
-        if (obj instanceof IPortableCell ipc) {
-            final int slotIndex = ipc.getInventorySlot();
-            final ItemStack currentItem = getItemFromPlayerInventoryBySlotIndex(
-                    this.getInventoryPlayer().player,
-                    slotIndex);
-            final ItemStack is = ipc.getItemStack();
-            if (currentItem != is) {
-                if (currentItem != null) {
-                    if (Platform.isSameItem(is, currentItem)) {
-                        setPlayerInventorySlotByIndex(this.getInventoryPlayer().player, slotIndex, is);
-                    } else {
-                        this.setValidContainer(false);
-                    }
-                } else {
-                    this.setValidContainer(false);
-                }
-            }
+        if (!(obj instanceof IPortableCell ipc)) return;
+        final EntityPlayer player = this.getInventoryPlayer().player;
+        final int slot = ipc.getInventorySlot();
+        final ItemStack current = getItemFromPlayerInventoryBySlotIndex(player, slot);
+        final ItemStack original = ipc.getItemStack();
+        if (current == original) return;
+
+        // A different terminal of the same type can have another network, battery or upgrades.
+        if (!Platform.isSameItem(original, current)
+                || (obj instanceof WirelessTerminalGuiObject && !ItemStack.areItemStacksEqual(original, current))) {
+            this.setValidContainer(false);
+            return;
         }
+        setPlayerInventorySlotByIndex(player, slot, original);
+    }
+
+    public boolean canRequestCrafting() {
+        if (this.obj instanceof WirelessTerminalGuiObject terminal && this.isValidContainer()) {
+            this.checkItem(terminal);
+            if (!this.isValidContainer()) return false;
+            final IGrid grid = WirelessRegistry.getCraftingGrid(terminal.getItemStack(), this.invPlayer.player);
+            this.setValidContainer(grid != null && grid == terminal.getGrid());
+        }
+        return this.isValidContainer();
     }
 
     // need for universal terminal, because getMode(ItemStack terminal) always have outdated mode

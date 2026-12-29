@@ -18,7 +18,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.jspecify.annotations.Nullable;
+
 import appeng.api.AEApi;
+import appeng.api.config.SecurityPermissions;
 import appeng.api.features.ILocatable;
 import appeng.api.features.IWirelessTermHandler;
 import appeng.api.features.IWirelessTermRegistry;
@@ -26,7 +29,7 @@ import appeng.api.implementations.tiles.IWirelessAccessPoint;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.IMachineSet;
+import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.util.DimensionalCoord;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.GuiBridge;
@@ -51,12 +54,7 @@ public final class WirelessRegistry implements IWirelessTermRegistry {
 
     @Override
     public boolean isWirelessTerminal(final ItemStack is) {
-        for (final IWirelessTermHandler h : this.handlers) {
-            if (h.canHandle(is)) {
-                return true;
-            }
-        }
-        return false;
+        return getWirelessTerminalHandler(is) != null;
     }
 
     @Override
@@ -69,104 +67,91 @@ public final class WirelessRegistry implements IWirelessTermRegistry {
         return null;
     }
 
-    private static boolean testWap(final IWirelessAccessPoint wap, final EntityPlayer player) {
-        double rangeLimit = wap.getRange();
-        rangeLimit *= rangeLimit;
-
-        final DimensionalCoord dc = wap.getLocation();
-
-        if (dc.getWorld() == player.worldObj) {
-            final double offX = dc.x - player.posX;
-            final double offY = dc.y - player.posY;
-            final double offZ = dc.z - player.posZ;
-
-            final double r = offX * offX + offY * offY + offZ * offZ;
-            return r < rangeLimit;
+    public static @Nullable IGrid getLinkedGrid(String key) {
+        if (key == null || key.isEmpty()) return null;
+        final long id;
+        try {
+            id = Long.parseLong(key);
+        } catch (NumberFormatException e) {
+            return null;
         }
-        return false;
+        final ILocatable station = AEApi.instance().registries().locatable().getLocatableBy(id);
+        if (!(station instanceof IGridHost host)) return null;
+        final IGridNode node = host.getGridNode(ForgeDirection.UNKNOWN);
+        return node == null ? null : node.getGrid();
     }
 
-    private static boolean checkRange(final EntityPlayer player, final ILocatable locatable,
-            final boolean infiniteRange) {
-        if (locatable instanceof IGridHost gridHost) {
-            final IGridNode node = gridHost.getGridNode(ForgeDirection.UNKNOWN);
-            if (node == null) return false;
+    private static boolean inRange(IWirelessAccessPoint wap, EntityPlayer player, boolean infiniteRange) {
+        if (!wap.isActive()) return false;
+        if (infiniteRange) return true;
+        final DimensionalCoord pos = wap.getLocation();
+        final double range = wap.getRange();
+        return pos.getWorld() == player.worldObj && player.getDistanceSq(pos.x, pos.y, pos.z) < range * range;
+    }
 
-            IGrid grid = node.getGrid();
-            if (grid == null) return false;
-
-            final IMachineSet tw = grid.getMachines(TileWireless.class);
-            for (final IGridNode n : tw) {
-                final IWirelessAccessPoint wap = (IWirelessAccessPoint) n.getMachine();
-                if (wap.isActive() && (infiniteRange || testWap(wap, player))) {
-                    return true;
-                }
-            }
+    public static @Nullable IWirelessAccessPoint findAccessPoint(IGrid grid, EntityPlayer player, boolean infiniteRange,
+            @Nullable IWirelessAccessPoint cached) {
+        if (cached != null && cached.getGrid() == grid && inRange(cached, player, infiniteRange)) return cached;
+        for (final IGridNode node : grid.getMachines(TileWireless.class)) {
+            final IWirelessAccessPoint wap = (IWirelessAccessPoint) node.getMachine();
+            if (inRange(wap, player, infiniteRange)) return wap;
         }
-
-        return false;
+        return null;
     }
 
     @Override
     public boolean checkRange(ItemStack item, EntityPlayer player) {
-        if (Platform.isClient()) {
-            return false;
-        }
-
+        if (Platform.isClient()) return false;
         final IWirelessTermHandler handler = this.getWirelessTerminalHandler(item);
-        if (handler == null) {
-            return false;
-        }
-
-        final String unparsedKey = handler.getEncryptionKey(item);
-        if (unparsedKey.isEmpty()) {
-            return false;
-        }
-
-        final long parsedKey = Long.parseLong(unparsedKey);
-        final ILocatable locatable = AEApi.instance().registries().locatable().getLocatableBy(parsedKey);
-        if (locatable == null) {
-            return false;
-        }
-
-        return checkRange(player, locatable, handler.hasInfinityRange(item));
+        if (handler == null) return false;
+        final IGrid grid = getLinkedGrid(handler.getEncryptionKey(item));
+        return grid != null && findAccessPoint(grid, player, handler.hasInfinityRange(item), null) != null;
     }
 
+    @Override
     public boolean performCheck(final ItemStack item, final EntityPlayer player) {
-        if (Platform.isClient()) {
-            return false;
-        }
+        return getCheckedGrid(item, player, this.getWirelessTerminalHandler(item)) != null;
+    }
 
-        final IWirelessTermHandler handler = this.getWirelessTerminalHandler(item);
+    public static @Nullable IGrid getCheckedGrid(ItemStack item, EntityPlayer player) {
+        return getCheckedGrid(item, player, AEApi.instance().registries().wireless().getWirelessTerminalHandler(item));
+    }
+
+    public static @Nullable IGrid getCraftingGrid(ItemStack item, EntityPlayer player) {
+        final IGrid grid = getCheckedGrid(item, player);
+        if (grid == null) return null;
+        final ISecurityGrid security = grid.getCache(ISecurityGrid.class);
+        if (security.hasPermission(player, SecurityPermissions.CRAFT)) return grid;
+        player.addChatMessage(PlayerMessages.CraftingDenied.toChat());
+        return null;
+    }
+
+    private static @Nullable IGrid getCheckedGrid(ItemStack item, EntityPlayer player, IWirelessTermHandler handler) {
+        if (Platform.isClient()) return null;
         if (handler == null) {
             player.addChatMessage(PlayerMessages.DeviceNotWirelessTerminal.toChat());
-            return false;
+            return null;
         }
 
-        final String unparsedKey = handler.getEncryptionKey(item);
-        if (unparsedKey.isEmpty()) {
-            player.addChatMessage(PlayerMessages.DeviceNotLinked.toChat());
-            return false;
+        final String key = handler.getEncryptionKey(item);
+        final IGrid grid = getLinkedGrid(key);
+        if (grid == null) {
+            player.addChatMessage(
+                    (key == null || key.isEmpty() ? PlayerMessages.DeviceNotLinked
+                            : PlayerMessages.StationCanNotBeLocated).toChat());
+            return null;
         }
-
-        final long parsedKey = Long.parseLong(unparsedKey);
-        final ILocatable securityStation = AEApi.instance().registries().locatable().getLocatableBy(parsedKey);
-        if (securityStation == null) {
-            player.addChatMessage(PlayerMessages.StationCanNotBeLocated.toChat());
-            return false;
-        }
-
-        if (!checkRange(player, securityStation, handler.hasInfinityRange(item))) {
+        if (findAccessPoint(grid, player, handler.hasInfinityRange(item), null) == null) {
             player.addChatMessage(PlayerMessages.OutOfRange.toChat());
-            return false;
+            return null;
         }
 
         if (!handler.hasInfinityPower(item) && !handler.hasPower(player, 0.5, item)) {
             player.addChatMessage(PlayerMessages.DeviceNotPowered.toChat());
-            return false;
+            return null;
         }
 
-        return true;
+        return grid;
     }
 
     @Override

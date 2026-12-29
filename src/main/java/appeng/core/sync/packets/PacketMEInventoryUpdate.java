@@ -36,6 +36,7 @@ import appeng.client.gui.implementations.GuiOptimizePatterns;
 import appeng.core.AELog;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
+import codechicken.nei.api.IGuiContainerOverlay;
 import cpw.mods.fml.common.network.internal.FMLProxyPacket;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -134,8 +135,9 @@ public class PacketMEInventoryUpdate extends AppEngPacket {
             ((GuiCraftConfirm) gs).postUpdate(this.list, this.ref);
         }
 
-        if (gs instanceof GuiMEMonitorable) {
-            ((GuiMEMonitorable) gs).postUpdate(this.list);
+        final GuiScreen parent = gs instanceof IGuiContainerOverlay overlay ? overlay.getFirstScreen() : gs;
+        if (parent instanceof GuiMEMonitorable terminal) {
+            terminal.postUpdate(this.list);
         }
 
         if (gs instanceof GuiNetworkStatus) {
