@@ -5,7 +5,6 @@ import java.util.function.Predicate;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -40,11 +39,8 @@ public class DigiVisSourceData {
         }
 
         private @Nullable IDigiVisSource findSource() {
-            World world = DimensionManager.getWorld(dimension);
-            if (world == null || !world.blockExists(x, y, z)) return null;
-
-            TileEntity tile = world.getTileEntity(x, y, z);
-            if (tile == null || tile.isInvalid()) return null;
+            TileEntity tile = Platform.getLoadedTileEntity(DimensionManager.getWorld(dimension), x, y, z);
+            if (tile == null) return null;
 
             Object target = side == ForgeDirection.UNKNOWN ? tile : Platform.getPartFromTE(tile, side);
             return target instanceof IDigiVisSource source && source.getUID() == uid ? source : null;

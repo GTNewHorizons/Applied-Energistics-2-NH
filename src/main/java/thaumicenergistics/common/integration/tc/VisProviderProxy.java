@@ -103,12 +103,10 @@ public class VisProviderProxy extends TileVisNode {
         return VisProviderProxy.VIS_RANGE;
     }
 
-    /**
-     * If the interface is a source.
-     */
     @Override
     public boolean isSource() {
-        return this.visInterface.isVisProvider();
+        // Thaumcraft checks this when removing the proxy after the interface clears its link.
+        return true;
     }
 
     @Override

@@ -10,7 +10,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.IIcon;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.event.ForgeEventFactory;
 
@@ -61,11 +60,6 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
     private static final String NBT_KEY_UID = "uid";
 
     /**
-     * NBT key for if the interface is a source or not.
-     */
-    private static final String NBT_KEY_IS_PROVIDER = "isProvider";
-
-    /**
      * NBT key for the source of this provider.
      */
     private static final String NBT_KEY_PROVIDER_SOURCE = "linkedSource";
@@ -91,11 +85,6 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
      * The last time the color was refreshed.
      */
     private long lastColorUpdate = 0;
-
-    /**
-     * True if this end of the P2P is a vis provider.
-     */
-    private boolean isProvider = false;
 
     /**
      * If this end is a provider, this stores the source.
@@ -130,7 +119,7 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
             this.setDrainColor(0);
         }
 
-        if (this.isProvider) {
+        if (this.isVisProvider()) {
             if (!this.isP2PSourceValid() || this.getRelay() == null) {
                 this.removeProvider();
             } else if (this.visProviderSubTile == null) {
@@ -216,7 +205,7 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
         if (!this.getProxy().isActive()) return 0;
 
         int received;
-        if (this.isProvider) {
+        if (this.isVisProvider()) {
             PartVisInterface input = this.resolveInput(this.visP2PSourceInfo);
             if (input == null) return 0;
             received = input.consumeVis(digiVisAspect, amount);
@@ -232,14 +221,14 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
     public @Nullable TileVisRelay getRelay() {
         TileEntity host = this.getTile();
         if (host == null) return null;
-        World world = host.getWorldObj();
-        if (world == null) return null;
 
         ForgeDirection face = this.getSide();
-        TileEntity tile = world
-                .getTileEntity(host.xCoord + face.offsetX, host.yCoord + face.offsetY, host.zCoord + face.offsetZ);
-        return tile instanceof TileVisRelay relay && !relay.isInvalid() && relay.orientation == face.ordinal() ? relay
-                : null;
+        TileEntity tile = Platform.getLoadedTileEntity(
+                host.getWorldObj(),
+                host.xCoord + face.offsetX,
+                host.yCoord + face.offsetY,
+                host.zCoord + face.offsetZ);
+        return tile instanceof TileVisRelay relay && relay.orientation == face.ordinal() ? relay : null;
     }
 
     /**
@@ -252,7 +241,7 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
 
     /** Returns true when this interface acts as the output of a vis tunnel. */
     public Boolean isVisProvider() {
-        return this.isProvider;
+        return this.visP2PSourceInfo.hasSourceData();
     }
 
     /**
@@ -301,14 +290,12 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
                 memoryCard,
                 hand,
                 this.visP2PSourceInfo,
-                this.isProvider,
+                this.isVisProvider(),
                 candidate -> this.resolveInput(candidate) != null)) {
                     return true;
                 }
 
-        // Thaumcraft checks isSource() while removing the node.
-        if (!this.visP2PSourceInfo.hasSourceData()) this.removeProvider();
-        this.isProvider = this.visP2PSourceInfo.hasSourceData();
+        if (!this.isVisProvider()) this.removeProvider();
         this.saveChanges();
         return true;
     }
@@ -318,11 +305,9 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
         super.writeToNBT(data);
 
         data.setLong(NBT_KEY_UID, this.UID);
-        if (this.isProvider) {
-            data.setBoolean(NBT_KEY_IS_PROVIDER, true);
+        if (this.isVisProvider()) {
             this.visP2PSourceInfo.writeToNBT(data, NBT_KEY_PROVIDER_SOURCE);
         } else {
-            data.removeTag(NBT_KEY_IS_PROVIDER);
             data.removeTag(NBT_KEY_PROVIDER_SOURCE);
         }
     }
@@ -336,12 +321,7 @@ public class PartVisInterface extends PartBasicState implements IGridTickable, I
         super.readFromNBT(data);
 
         if (data.hasKey(NBT_KEY_UID)) this.UID = data.getLong(NBT_KEY_UID);
-        this.isProvider = data.getBoolean(NBT_KEY_IS_PROVIDER);
-        if (this.isProvider) {
-            this.visP2PSourceInfo.readFromNBT(data, NBT_KEY_PROVIDER_SOURCE);
-        } else {
-            this.visP2PSourceInfo.clearData();
-        }
+        this.visP2PSourceInfo.readFromNBT(data, NBT_KEY_PROVIDER_SOURCE);
     }
 
     private static final String NBT_KEY_OWNER = "Owner";
