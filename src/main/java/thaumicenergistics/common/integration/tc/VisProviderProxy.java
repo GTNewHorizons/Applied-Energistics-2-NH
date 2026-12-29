@@ -1,7 +1,5 @@
 package thaumicenergistics.common.integration.tc;
 
-import java.util.HashSet;
-
 import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.util.DimensionalCoord;
@@ -19,20 +17,17 @@ public class VisProviderProxy extends TileVisNode {
      */
     private static final int VIS_RANGE = 1;
 
-    /**
-     * Tracks which proxies have been visited during a single call chain.
-     */
-    private static final HashSet<VisProviderProxy> visitedProxies = new HashSet<>();
+    private boolean consuming;
 
     /**
      * The interface associated with this source.
      */
-    private PartVisInterface visInterface;
+    private final PartVisInterface visInterface;
 
     /**
      * Where in the world this provider is.
      */
-    private WorldCoordinates location;
+    private final WorldCoordinates location;
 
     /**
      * What vis 'channel' does this node respond on?
@@ -70,25 +65,18 @@ public class VisProviderProxy extends TileVisNode {
      */
     @Override
     public int consumeVis(final Aspect aspect, final int amountRequested) {
-        // Ensure: This node is valid
-        // The interface is valid
-        // The interface is facing a relay
-        if (this.isInvalid() || (this.visInterface == null)
-                || (!this.visInterface.isVisProvider())
-                || (this.visInterface.getRelay() == null)) {
+        // A loop in the relay network can route the same request back to this proxy.
+        if (this.consuming || this.isInvalid()
+                || !this.visInterface.isVisProvider()
+                || this.visInterface.getRelay() == null)
             return 0;
+
+        this.consuming = true;
+        try {
+            return this.visInterface.consumeVis(aspect, amountRequested);
+        } finally {
+            this.consuming = false;
         }
-
-        int amountConsumed = 0;
-
-        // Prevent recursion
-        if (!VisProviderProxy.visitedProxies.contains(this)) {
-            VisProviderProxy.visitedProxies.add(this);
-            amountConsumed = this.visInterface.consumeVis(aspect, amountRequested);
-            VisProviderProxy.visitedProxies.remove(this);
-        }
-
-        return amountConsumed;
     }
 
     /**
@@ -116,14 +104,6 @@ public class VisProviderProxy extends TileVisNode {
     }
 
     /**
-     * Invalidates the provider.
-     */
-    @Override
-    public void invalidate() {
-        this.removeThisNode();
-    }
-
-    /**
      * If the interface is a source.
      */
     @Override
@@ -133,20 +113,8 @@ public class VisProviderProxy extends TileVisNode {
 
     @Override
     public void updateEntity() {
-        byte relayAttunement = -1;
-
-        // Is there an interface?
-        if (this.visInterface != null) {
-            // Get the relay
-            TileVisRelay relay = this.visInterface.getRelay();
-
-            // Is there a relay?
-            if (relay != null) {
-                // Get it's attunement
-                relayAttunement = relay.getAttunement();
-            }
-        }
-
+        TileVisRelay relay = this.visInterface.getRelay();
+        byte relayAttunement = relay == null ? -1 : relay.getAttunement();
         // Has the attunement changed?
         if (this.attunement != relayAttunement) {
             // Update our attunement
