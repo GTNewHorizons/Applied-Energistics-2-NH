@@ -30,7 +30,6 @@ import org.jspecify.annotations.Nullable;
 
 import appeng.api.storage.data.IAEStack;
 import appeng.client.gui.implementations.GuiCraftConfirm;
-import appeng.client.gui.implementations.GuiMEMonitorable;
 import appeng.client.gui.implementations.GuiNetworkStatus;
 import appeng.client.gui.implementations.GuiOptimizePatterns;
 import appeng.core.AELog;
@@ -132,10 +131,6 @@ public class PacketMEInventoryUpdate extends AppEngPacket {
 
         if (gs instanceof GuiCraftConfirm) {
             ((GuiCraftConfirm) gs).postUpdate(this.list, this.ref);
-        }
-
-        if (gs instanceof GuiMEMonitorable) {
-            ((GuiMEMonitorable) gs).postUpdate(this.list);
         }
 
         if (gs instanceof GuiNetworkStatus) {

@@ -27,7 +27,6 @@ import org.jspecify.annotations.NonNull;
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.CraftingAllow;
-import appeng.api.config.PinsRows;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.crafting.ICraftingCPU;
@@ -53,7 +52,6 @@ import appeng.core.sync.packets.PacketCraftingTreeData;
 import appeng.core.sync.packets.PacketMEInventoryUpdate;
 import appeng.crafting.MECraftingInventory;
 import appeng.crafting.v2.CraftingJobV2;
-import appeng.items.contents.PinsHandler;
 import appeng.tile.misc.TilePatternOptimizationMatrix;
 import appeng.util.Platform;
 import io.netty.buffer.ByteBuf;
@@ -341,14 +339,10 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
     private void pushCraftedItemToPins() {
         if (!(this.host instanceof ITerminalPins itp)) return;
 
-        final PinsHandler pinsHandler = itp.getPinsHandler(this.getPlayerInv().player);
-        if (pinsHandler == null || pinsHandler.getCraftingPinsRows() == PinsRows.DISABLED) return;
-
         final IAEStack<?> craftedItem = this.getItemToCraft();
         if (craftedItem == null) return;
 
-        pinsHandler.addItemsToPins(java.util.Collections.singletonList(craftedItem));
-        pinsHandler.update(true);
+        itp.getPins(this.getPlayerInv().player).recordCraft(craftedItem.getKey());
     }
 
     public void optimizePatterns() {

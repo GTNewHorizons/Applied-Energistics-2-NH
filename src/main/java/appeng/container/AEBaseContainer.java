@@ -789,7 +789,6 @@ public abstract class AEBaseContainer extends Container {
                         TileChest.class, storageBusClass, };
 
                 IGrid g = null;
-                // Pull grid
                 final IActionHost host = this.getActionHost();
                 if (host == null) return;
 
@@ -803,7 +802,6 @@ public abstract class AEBaseContainer extends Container {
                 List<ItemSearchDTO> coords = new ArrayList<>();
 
                 List<IGridNode> machineList = new ArrayList<>();
-                // Retrieve list of all grids
                 NetworkList grids = g.getAllRecursiveGridConnections(storageBusClass);
 
                 for (Grid subnet : grids) {
@@ -844,7 +842,6 @@ public abstract class AEBaseContainer extends Container {
                         }
                     }
                     if (machine instanceof PartStorageBus innerMachine) {
-                        // Check if storageBus is subnet
                         if (innerMachine.getConnectedGrid() != null
                                 || innerMachine.getStackType() != slotItem.getStackType()) {
                             continue;
@@ -893,7 +890,7 @@ public abstract class AEBaseContainer extends Container {
                 if (g == null) return;
 
                 final ItemFlowGridCache flowCache = g.getCache(ItemFlowGridCache.class);
-                final List<FlowSearchDTO> coords = flowCache.getRecentFlow(this.clientRequestedTargetItem);
+                final List<FlowSearchDTO> coords = flowCache.getRecentFlow(this.clientRequestedTargetItem.getKey());
 
                 this.highlightItemFlow(player, coords, this.clientRequestedTargetItem.getItemStackForNEI());
             }

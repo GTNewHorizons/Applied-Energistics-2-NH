@@ -40,7 +40,8 @@ import appeng.api.config.SortDir;
 import appeng.api.config.SortOrder;
 import appeng.api.config.ViewItems;
 import appeng.api.implementations.guiobjects.INetworkTool;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.util.AEColor;
 import appeng.api.util.NamedDimensionalCoord;
@@ -69,10 +70,12 @@ import appeng.core.sync.packets.PacketClick;
 import appeng.core.sync.packets.PacketNetworkStatusSelected;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.util.Platform;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
 
     private final ItemRepo repo;
+    private final Object2LongOpenHashMap<AEKey> powerUsage = new Object2LongOpenHashMap<>();
     private final int rows = 4;
     private GuiImgButton units;
     private GuiImgButton cell;
@@ -165,10 +168,8 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
 
         ItemStack is = null;
         if (tooltip > -1) {
-            final IAEStack<?> aeStack = repo.getReferenceStack(tooltip);
-
-            if (aeStack instanceof IAEItemStack ais) {
-                is = ais.getItemStack();
+            if (repo.getReferenceKey(tooltip) instanceof AEItemKey itemKey) {
+                is = itemKey.toStack();
             }
 
         }
@@ -478,9 +479,11 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
 
     public void postUpdate(final List<IAEStack<?>> list) {
         this.repo.clear();
+        this.powerUsage.clear();
 
         for (final IAEStack<?> is : list) {
-            this.repo.postUpdate(is);
+            this.repo.postUpdate(is.getKey(), is.getStackSize(), false);
+            this.powerUsage.put(is.getKey(), is.getCountRequestable());
         }
 
         this.repo.updateView();
@@ -603,14 +606,14 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
         int toolPosY = 0;
 
         for (int z = viewStart; z < Math.min(viewEnd, this.repo.size()); z++) {
-            final IAEStack<?> aes = this.repo.getReferenceStack(z);
-            if (aes instanceof IAEItemStack refStack) {
+            if (this.repo.getReferenceKey(z) instanceof AEItemKey itemKey) {
+                final long installed = this.repo.getStoredAmount(itemKey);
                 GL11.glPushMatrix();
                 GL11.glScaled(0.5, 0.5, 0.5);
 
-                String str = Long.toString(refStack.getStackSize());
-                if (refStack.getStackSize() >= 10000) {
-                    str = Long.toString(refStack.getStackSize() / 1000) + 'k';
+                String str = Long.toString(installed);
+                if (installed >= 10000) {
+                    str = Long.toString(installed / 1000) + 'k';
                 }
 
                 final int w = this.fontRendererObj.getStringWidth(str);
@@ -625,21 +628,22 @@ public class GuiNetworkStatus extends AEBaseGui implements ISortSource {
                 final int posY = y * 18 + yo;
 
                 if (this.tooltip == z - viewStart) {
-                    toolTip = Platform.getItemDisplayName(this.repo.getItem(z));
+                    toolTip = itemKey.getDisplayName();
 
                     toolTip += ('\n' + GuiText.Installed.getLocal()
                             + ": "
-                            + NumberFormat.getNumberInstance(Locale.US).format(refStack.getStackSize()));
-                    if (refStack.getCountRequestable() > 0) {
+                            + NumberFormat.getNumberInstance(Locale.US).format(installed));
+                    final long drain = this.powerUsage.getLong(itemKey);
+                    if (drain > 0) {
                         toolTip += ('\n' + GuiText.EnergyDrain.getLocal()
                                 + ": "
-                                + Platform.formatPowerLong(refStack.getCountRequestable(), true));
+                                + Platform.formatPowerLong(drain, true));
                     }
                     toolPosX = x * sectionLength + xo + sectionLength - 8;
                     toolPosY = y * 18 + yo;
                 }
 
-                this.drawItem(posX, posY, this.repo.getItem(z));
+                this.drawItem(posX, posY, itemKey.toStack());
 
                 x++;
 

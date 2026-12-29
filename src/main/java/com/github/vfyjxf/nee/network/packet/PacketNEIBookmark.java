@@ -11,12 +11,12 @@ import com.github.vfyjxf.nee.utils.ItemUtils;
 import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.BaseActionSource;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.container.implementations.ContainerMEMonitorable;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -55,39 +55,38 @@ public class PacketNEIBookmark implements IMessage {
             }
 
             if (container instanceof ContainerMEMonitorable monitorable) {
-                final IMEMonitor<IAEItemStack> monitor = monitorable.getItemMonitor();
-                if (monitor != null) {
-                    final IEnergySource energy = monitorable.getPowerSource();
-                    final BaseActionSource actionSource = monitorable.getActionSource();
-                    final InventoryAdaptor playerInventory = InventoryAdaptor
-                            .getAdaptor(player, ForgeDirection.UNKNOWN);
+                final MEStorage storage = monitorable.getStorage();
+                final IEnergySource energy = monitorable.getPowerSource();
+                if (energy == null) {
+                    return null;
+                }
+                final BaseActionSource actionSource = monitorable.getActionSource();
+                final InventoryAdaptor playerInventory = InventoryAdaptor.getAdaptor(player, ForgeDirection.UNKNOWN);
 
-                    for (String key : message.bookmarkItems.func_150296_c()) {
-                        final ItemStack bookmarkItem = ItemUtils
-                                .loadItemStackFromNBT(message.bookmarkItems.getCompoundTag(key));
-                        if (bookmarkItem == null || bookmarkItem.stackSize <= 0) {
-                            continue;
-                        }
+                for (String key : message.bookmarkItems.func_150296_c()) {
+                    final ItemStack bookmarkItem = ItemUtils
+                            .loadItemStackFromNBT(message.bookmarkItems.getCompoundTag(key));
+                    if (bookmarkItem == null || bookmarkItem.stackSize <= 0) {
+                        continue;
+                    }
 
-                        final AEItemStack requestStack = AEItemStack.create(bookmarkItem);
-                        final ItemStack overflow = playerInventory.simulateAdd(bookmarkItem);
-                        if (overflow != null) {
-                            requestStack.decStackSize(overflow.stackSize);
-                        }
-                        if (requestStack.getStackSize() <= 0) {
-                            continue;
-                        }
+                    final AEItemKey request = AEItemKey.of(bookmarkItem);
+                    final ItemStack overflow = playerInventory.simulateAdd(bookmarkItem);
+                    final long amount = bookmarkItem.stackSize - (overflow == null ? 0 : overflow.stackSize);
+                    if (amount <= 0) {
+                        continue;
+                    }
 
-                        final IAEItemStack extractedStack = Platform
-                                .poweredExtraction(energy, monitor, requestStack, actionSource);
-                        if (extractedStack != null) {
-                            final ItemStack leftover = playerInventory.addItems(extractedStack.getItemStack());
-                            if (leftover != null) {
-                                final IAEItemStack rejected = monitor
-                                        .injectItems(AEItemStack.create(leftover), Actionable.MODULATE, actionSource);
-                                if (rejected != null) {
-                                    Platform.addToPlayerInvOrDrop(player, rejected.getItemStack());
-                                }
+                    final long extracted = StorageHelper
+                            .poweredExtract(energy, storage, request, amount, actionSource, Actionable.MODULATE);
+                    if (extracted > 0) {
+                        final ItemStack leftover = playerInventory.addItems(request.toStack(extracted));
+                        if (leftover != null) {
+                            final ItemStack rejected = StorageHelper.notInserted(
+                                    leftover,
+                                    storage.insert(request, leftover.stackSize, Actionable.MODULATE, actionSource));
+                            if (rejected != null) {
+                                Platform.addToPlayerInvOrDrop(player, rejected);
                             }
                         }
                     }

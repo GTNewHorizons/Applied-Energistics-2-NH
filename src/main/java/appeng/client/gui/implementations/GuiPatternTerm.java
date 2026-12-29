@@ -35,6 +35,7 @@ import appeng.api.config.ItemSubstitution;
 import appeng.api.config.PatternBeSubstitution;
 import appeng.api.config.Settings;
 import appeng.api.parts.IPatternTerminal;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
@@ -89,7 +90,7 @@ public class GuiPatternTerm extends GuiMEMonitorable {
     protected VirtualMEPatternSlot[] outputSlots;
     private boolean craftingMode;
     @NonNull
-    private IAEItemStack blankPatternView = IPatternTerminal.createBlankPattern().setStackSize(0);
+    private final AEItemKey blankPattern = IPatternTerminal.blankPatternKey();
     private final GuiPatternTargetPanel targetPanel = new GuiPatternTargetPanel(
             this,
             new GuiPatternTargetPanel.Actions() {
@@ -509,20 +510,16 @@ public class GuiPatternTerm extends GuiMEMonitorable {
             lines.add(
                     EnumChatFormatting.GRAY + String.format(
                             ButtonToolTips.ItemsStored.getLocal(),
-                            NumberFormatUtil.formatNumber(this.blankPatternView.getStackSize(), FORMAT_OPTIONS)));
+                            NumberFormatUtil.formatNumber(this.getBlankPatternView().getStackSize(), FORMAT_OPTIONS)));
         }
 
         return lines;
     }
 
-    @Override
-    public void postUpdate(List<IAEStack<?>> list) {
-        super.postUpdate(list);
-        for (IAEStack<?> stack : list) {
-            if (stack instanceof IAEItemStack ais && blankPatternView.equals(ais)) {
-                this.blankPatternView = ais;
-            }
-        }
+    private IAEItemStack getBlankPatternView() {
+        final IAEItemStack view = this.blankPattern.toAEStack(this.getStoredAmount(this.blankPattern));
+        view.setCraftable(this.isCraftable(this.blankPattern));
+        return view;
     }
 
     @Override
@@ -530,8 +527,9 @@ public class GuiPatternTerm extends GuiMEMonitorable {
         if (s instanceof SlotRestrictedInput slot
                 && slot.getItemType() == SlotRestrictedInput.PlacableItemType.BLANK_PATTERN
                 && !slot.getHasStack()) {
-            this.blankPatternView.drawInGui(this.mc, slot.xDisplayPosition, slot.yDisplayPosition);
-            this.blankPatternView
+            final IAEItemStack blankPatternView = this.getBlankPatternView();
+            blankPatternView.drawInGui(this.mc, slot.xDisplayPosition, slot.yDisplayPosition);
+            blankPatternView
                     .drawOverlayInGui(this.mc, slot.xDisplayPosition, slot.yDisplayPosition, true, true, true, true);
         } else {
             super.func_146977_a(s);
@@ -544,10 +542,11 @@ public class GuiPatternTerm extends GuiMEMonitorable {
         if (s instanceof SlotRestrictedInput slot
                 && slot.getItemType() == SlotRestrictedInput.PlacableItemType.BLANK_PATTERN
                 && !slot.getHasStack()) {
-            if (this.blankPatternView.getStackSize() > 0) {
-                return this.blankPatternView.getItemStackForNEI();
+            final IAEItemStack blankPatternView = this.getBlankPatternView();
+            if (blankPatternView.getStackSize() > 0) {
+                return blankPatternView.getItemStackForNEI();
             } else {
-                return this.blankPatternView.getItemStackForNEI(1);
+                return blankPatternView.getItemStackForNEI(1);
             }
         }
         return super.getHoveredStack();

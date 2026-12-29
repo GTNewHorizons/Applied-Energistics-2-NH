@@ -14,14 +14,10 @@ import net.minecraft.item.crafting.CraftingManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerDestroyItemEvent;
 
-import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.stacks.AEItemKey;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.MEStorage;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IItemList;
 import appeng.container.ContainerNull;
 import appeng.container.PrimaryGui;
 import appeng.container.implementations.ContainerMEMonitorable;
@@ -33,6 +29,8 @@ import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.inv.AdaptorPlayerHand;
+import appeng.util.item.OreHelper;
+import appeng.util.item.OreReference;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
@@ -299,51 +297,31 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
      * Attempts to extract an item from the network. Used when crafting to replenish the crafting grid.
      */
     public ItemStack requestCraftingReplenishment(final ItemStack itemStack) {
-        IMEMonitor<IAEItemStack> monitor = this.getItemMonitor();
-        if (monitor == null) {
+        final MEStorage storage = this.getStorage();
+        final AEItemKey request = AEItemKey.of(itemStack);
+
+        final long extracted = storage.extract(request, 1, Actionable.MODULATE, this.playerSource);
+        if (extracted > 0) {
+            return request.toStack(extracted);
+        }
+
+        final OreReference requestOres = OreHelper.INSTANCE.getReference(request);
+        if (requestOres == null) {
             return null;
         }
-
-        // Create the AE request stack
-        IAEItemStack requestStack = AEApi.instance().storage().createItemStack(itemStack);
-
-        // Set the request amount to one
-        requestStack.setStackSize(1);
-
-        // Attempt an extraction
-        IAEItemStack replenishmentAE = monitor.extractItems(requestStack, Actionable.MODULATE, this.playerSource);
-
-        // Did we get a replenishment?
-        if (replenishmentAE != null) {
-            return replenishmentAE.getItemStack();
-        }
-
-        // Did not get a replenishment, search for items that match.
-
-        // Get a list of all items in the ME network
-        IItemList<IAEItemStack> networkItems = monitor.getStorageList();
-
-        // Search all items
-        for (IAEItemStack potentialMatch : networkItems) {
-            // Does the request match?
-            if (requestStack.isSameType(potentialMatch) || requestStack.sameOre(potentialMatch)) {
-                // Found a match
-                requestStack = potentialMatch.copy();
-
-                // Set the request amount to one
-                requestStack.setStackSize(1);
-
-                // Attempt an extraction
-                replenishmentAE = monitor.extractItems(requestStack, Actionable.MODULATE, this.playerSource);
-
-                // Did we get a replenishment?
-                if ((replenishmentAE != null) && (replenishmentAE.getStackSize() > 0)) {
-                    return replenishmentAE.getItemStack();
-                }
+        final List<AEItemKey> candidates = new ArrayList<>();
+        storage.forEachAmount((key, amount) -> {
+            if (key instanceof AEItemKey candidate
+                    && OreHelper.INSTANCE.sameOre(requestOres, OreHelper.INSTANCE.getReference(candidate))) {
+                candidates.add(candidate);
+            }
+        });
+        for (AEItemKey candidate : candidates) {
+            if (storage.extract(candidate, 1, Actionable.MODULATE, this.playerSource) > 0) {
+                return candidate.toStack(1);
             }
         }
 
-        // No matches at all :(
         return null;
     }
 

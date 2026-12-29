@@ -22,16 +22,14 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.security.ISecurityGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.StorageHelper;
 import appeng.api.util.DimensionalCoord;
 import appeng.api.util.IInterfaceViewable;
 import appeng.crafting.target.PatternTargetList;
 import appeng.crafting.target.PatternTargetQuery;
 import appeng.crafting.target.SubnetPatternTarget;
 import appeng.helpers.ICustomNameObject;
-import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
 
 /**
  * Builds the Pattern Terminal's target list and runs the panel's clicks; {@link ContainerPatternTerm} owns one.
@@ -315,13 +313,10 @@ final class PatternTargetController {
                 return PatternTargetList.CardSource.INVENTORY;
             }
         }
-        final IMEMonitor<IAEItemStack> monitor = this.container.getItemMonitor();
-        if (monitor != null && this.container.hasPermission(SecurityPermissions.EXTRACT)) {
-            final IAEItemStack simulated = monitor
-                    .extractItems(AEItemStack.create(card), Actionable.SIMULATE, this.container.getActionSource());
-            if (simulated != null && simulated.getStackSize() > 0) {
-                return PatternTargetList.CardSource.NETWORK;
-            }
+        if (this.container.hasPermission(SecurityPermissions.EXTRACT) && this.container.getStorage()
+                .extract(AEItemKey.of(card), card.stackSize, Actionable.SIMULATE, this.container.getActionSource())
+                > 0) {
+            return PatternTargetList.CardSource.NETWORK;
         }
         return PatternTargetList.CardSource.NONE;
     }
@@ -346,16 +341,17 @@ final class PatternTargetController {
             }
         }
 
-        final IMEMonitor<IAEItemStack> monitor = this.container.getItemMonitor();
-        if (monitor == null || !this.container.hasPermission(SecurityPermissions.EXTRACT)) {
+        if (!this.container.hasPermission(SecurityPermissions.EXTRACT)) {
             return false;
         }
-        final IAEItemStack extracted = Platform.poweredExtraction(
+        final long extracted = StorageHelper.poweredExtract(
                 this.container.getPowerSource(),
-                monitor,
-                AEItemStack.create(card),
-                this.container.getActionSource());
-        if (extracted == null || extracted.getStackSize() <= 0) {
+                this.container.getStorage(),
+                AEItemKey.of(card),
+                card.stackSize,
+                this.container.getActionSource(),
+                Actionable.MODULATE);
+        if (extracted <= 0) {
             return false;
         }
         PatternTargetQuery.installCapacityCard(provider, slot, card);

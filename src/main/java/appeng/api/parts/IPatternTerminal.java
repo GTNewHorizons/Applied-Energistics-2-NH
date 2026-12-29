@@ -1,15 +1,11 @@
 package appeng.api.parts;
 
-import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
-
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
-
-import org.jspecify.annotations.NonNull;
 
 import appeng.api.AEApi;
 import appeng.api.implementations.ICraftingPatternItem;
@@ -21,13 +17,13 @@ import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.MachineSource;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.storage.IConfigInventoryHost;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.ITerminalPins;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.StackConfigInventory;
-import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.helpers.PatternHelper;
 import appeng.helpers.UltimatePatternHelper;
@@ -35,7 +31,6 @@ import appeng.items.misc.ItemEncodedPattern;
 import appeng.me.helpers.ChannelPowerSrc;
 import appeng.tile.inventory.IAEAppEngInventory;
 import appeng.util.IConfigManagerHost;
-import appeng.util.item.AEItemStack;
 
 public interface IPatternTerminal extends IConfigInventoryHost, ITerminalHost, IConfigManagerHost, IViewCellStorage,
         IAEAppEngInventory, ITerminalPins, IActionHost {
@@ -135,17 +130,15 @@ public interface IPatternTerminal extends IConfigInventoryHost, ITerminalHost, I
         final IGrid g = networkNode.getGrid();
         if (g == null) return false;
         var powerSource = new ChannelPowerSrc(networkNode, g.getCache(IEnergyGrid.class));
-        var itemMonitor = (IMEMonitor<IAEItemStack>) getMEMonitor(ITEM_STACK_TYPE);
         var actionSource = new MachineSource(this);
-        return encode(powerSource, itemMonitor, actionSource, auther, world);
+        return encode(powerSource, this.getInventory(), actionSource, auther, world);
     }
 
-    boolean encode(IEnergySource powerSource, IMEMonitor<IAEItemStack> itemMonitor, BaseActionSource actionSource,
-            String auther, World world);
+    boolean encode(IEnergySource powerSource, MEStorage storage, BaseActionSource actionSource, String auther,
+            World world);
 
-    @NonNull
-    static IAEItemStack createBlankPattern() {
-        return AEItemStack.create(AEApi.instance().definitions().materials().blankPattern().maybeStack(1).get());
+    static AEItemKey blankPatternKey() {
+        return AEItemKey.of(AEApi.instance().definitions().materials().blankPattern().maybeStack(1).get());
     }
 
     static boolean isBlankPattern(final ItemStack stack) {

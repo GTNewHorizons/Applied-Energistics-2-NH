@@ -13,6 +13,9 @@ import org.jspecify.annotations.Nullable;
 
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 
+import appeng.api.AEApi;
+import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.core.features.AEFeature;
 import appeng.core.localization.GuiText;
@@ -35,6 +38,12 @@ public class ItemMEStackPacket extends AEBaseItem {
 
         final IAEStack<?> aes = toAEStack(stack);
         if (aes != null) lines.add(aes.getDisplayName() + ": " + aes.getStackSize());
+    }
+
+    public static ItemStack create(final AEKey what, final long amount) {
+        final ItemStack packet = AEApi.instance().definitions().items().itemMEStackPacket().maybeStack(1).get();
+        packet.setTagCompound(new GenericStack(what, amount).toNBT());
+        return packet;
     }
 
     @Nullable

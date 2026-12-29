@@ -456,7 +456,9 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
                         filters.writeToNBT(data);
                     }
                     if (this instanceof ITerminalPins terminal) {
-                        terminal.getPinsHandler(player).writeToNBT(data);
+                        final NBTTagCompound pins = new NBTTagCompound();
+                        terminal.getPins(player).writeToNBT(pins);
+                        data.setTag("pins", pins);
                     }
                     memoryCard.setMemoryCardContents(memCardIS, name, data);
 
@@ -489,8 +491,7 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
                         provider.saveTypeFilter();
                     }
                     if (this instanceof ITerminalPins terminal && data.hasKey("pins", NBT.TAG_COMPOUND)) {
-                        terminal.getPinsHandler(player).readFromNBT(data);
-                        this.getHost().markForSave();
+                        terminal.getPins(player).load(data.getCompoundTag("pins"));
                     }
 
                     // After insertUpgrades for the same reason as above

@@ -1,18 +1,20 @@
 package appeng.api.storage.data;
 
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
-import appeng.helpers.IPinsHandler;
+import appeng.api.stacks.AEKey;
 import appeng.me.cache.ItemFlowGridCache.FlowRate;
 
 /**
  * Used to display and filter items shown.
  */
-public interface IDisplayRepo extends IPinsHandler {
+public interface IDisplayRepo {
 
     /**
      * Set how many pin rows are currently visible (crafting and player). Only pins in these rows hide items from the
@@ -20,13 +22,19 @@ public interface IDisplayRepo extends IPinsHandler {
      */
     default void setVisiblePinRows(int craftingRows, int playerRows) {}
 
-    void postUpdate(final IAEStack<?> stack);
+    void setPins(List<AEKey> craftingPins, @Nullable AEKey[] playerPins);
+
+    @Nullable
+    IAEStack<?> getCraftingPin(int index);
+
+    @Nullable
+    IAEStack<?> getPlayerPin(int index);
+
+    void postUpdate(AEKey key, long amount, boolean craftable);
 
     void setViewCell(final ItemStack[] filters);
 
     IAEStack<?> getReferenceStack(int idx);
-
-    ItemStack getItem(int idx);
 
     void updateView();
 
@@ -50,7 +58,7 @@ public interface IDisplayRepo extends IPinsHandler {
 
     void setPaused(boolean paused);
 
-    FlowRate getFlowRate(IAEStack<?> stack);
+    FlowRate getFlowRate(AEKey what);
 
-    void updateFlowRates(final Map<IAEStack<?>, FlowRate> rates);
+    void updateFlowRates(final Map<AEKey, FlowRate> rates);
 }

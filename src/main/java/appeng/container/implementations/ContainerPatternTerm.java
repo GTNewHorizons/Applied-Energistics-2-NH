@@ -10,9 +10,7 @@
 
 package appeng.container.implementations;
 
-import static appeng.api.parts.IPatternTerminal.createBlankPattern;
 import static appeng.parts.reporting.PartPatternTerminal.*;
-import static appeng.util.IterationCounter.fetchNewId;
 import static appeng.util.Platform.isServer;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -36,10 +34,10 @@ import appeng.api.parts.IPatternTerminal;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.api.storage.ConfigInventory;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.StackConfigInventory;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
@@ -68,7 +66,6 @@ import appeng.tile.inventory.InvOperation;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.inv.AdaptorPlayerHand;
-import appeng.util.item.AEItemStack;
 
 public class ContainerPatternTerm extends ContainerMEMonitorable
         implements IAEAppEngInventory, IOptionalSlotHost, IContainerCraftingPacket, IVirtualSlotSource {
@@ -299,7 +296,7 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
         var player = this.getPlayerInv().player;
         if (patternTerminal.encode(
                 getPowerSource(),
-                getItemMonitor(),
+                getStorage(),
                 getActionSource(),
                 player.getCommandSenderName(),
                 player.worldObj)) {
@@ -334,12 +331,18 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                 return;
             }
 
-            final IAEItemStack extracted = Platform
-                    .poweredExtraction(this.getPowerSource(), this.getItemMonitor(), out, this.getActionSource());
+            final AEItemKey outKey = (AEItemKey) out.getKey();
+            final long extracted = StorageHelper.poweredExtract(
+                    this.getPowerSource(),
+                    this.getStorage(),
+                    outKey,
+                    out.getStackSize(),
+                    this.getActionSource(),
+                    Actionable.MODULATE);
             final EntityPlayer p = this.getPlayerInv().player;
 
-            if (extracted != null) {
-                inv.addItems(extracted.getItemStack());
+            if (extracted > 0) {
+                inv.addItems(outKey.toStack(extracted));
                 if (p instanceof EntityPlayerMP) {
                     this.updateHeld((EntityPlayerMP) p);
                 }
@@ -407,8 +410,9 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                 for (int x = 0; x < real.getSizeInventory(); x++) {
                     final ItemStack failed = real.getStackInSlot(x);
                     if (failed != null) {
-                        this.getItemMonitor().injectItems(
-                                AEItemStack.create(failed),
+                        this.getStorage().insert(
+                                AEItemKey.of(failed),
+                                failed.stackSize,
                                 Actionable.MODULATE,
                                 new MachineSource(this.getPatternTerminal()));
                     }
@@ -508,22 +512,20 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
             final boolean middleClick = mode == 3; // pick block
             if (!slot.getHasStack() && player.inventory.getItemStack() == null) {
 
-                IMEMonitor<IAEItemStack> monitor = getItemMonitor();
-                if (monitor == null) return null;
-
-                IAEItemStack blank = monitor.getAvailableItem(createBlankPattern(), fetchNewId());
-                if (blank != null && blank.getStackSize() > 0 && (leftClick || rightClick)) {
+                final MEStorage storage = this.getStorage();
+                final AEItemKey blank = IPatternTerminal.blankPatternKey();
+                if (storage.getAmount(blank) > 0 && (leftClick || rightClick)) {
                     if (this.getPowerSource() == null) return null;
 
                     if (leftClick) {
-                        this.pickupStoredItems(createBlankPattern(), epmp, monitor);
+                        this.pickupStoredItems(blank, epmp, storage);
                     } else {
-                        this.splitStoredItems(createBlankPattern(), epmp, monitor);
+                        this.splitStoredItems(blank, epmp, storage);
                     }
                     return null;
                 }
 
-                if (middleClick && blank != null && blank.isCraftable()) {
+                if (middleClick && this.isCraftable(blank)) {
                     final PrimaryGui pGui = this.createPrimaryGui();
                     final ContainerOpenContext context = this.getOpenContext();
                     if (context != null) {
@@ -538,7 +540,7 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
 
                         if (player.openContainer instanceof ContainerCraftAmount cca) {
                             cca.setPrimaryGui(pGui);
-                            cca.setItemToCraft(blank);
+                            cca.setItemToCraft(blank.toAEStack(0));
                             cca.setInitialCraftAmount(1);
 
                             cca.detectAndSendChanges();

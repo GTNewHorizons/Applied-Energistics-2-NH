@@ -16,14 +16,14 @@ import net.minecraftforge.common.util.ForgeDirection;
 import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.BaseActionSource;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.container.implementations.ContainerMEMonitorable;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
@@ -61,29 +61,28 @@ public class PacketNEIBookmark extends AppEngPacket {
         final EntityPlayerMP pmp = (EntityPlayerMP) player;
         final Container con = pmp.openContainer;
 
-        if (con instanceof ContainerMEMonitorable monitorable) {
-            final IMEMonitor<IAEItemStack> monitor = monitorable.getItemMonitor();
-            if (monitor != null) {
-                final IEnergySource energy = monitorable.getPowerSource();
-                final BaseActionSource actionSource = monitorable.getActionSource();
-                final InventoryAdaptor playerInventory = InventoryAdaptor.getAdaptor(player, ForgeDirection.UNKNOWN);
+        if (bookmarkItem != null && con instanceof ContainerMEMonitorable monitorable) {
+            final MEStorage storage = monitorable.getStorage();
+            final IEnergySource energy = monitorable.getPowerSource();
+            if (energy == null) return;
+            final BaseActionSource actionSource = monitorable.getActionSource();
+            final InventoryAdaptor playerInventory = InventoryAdaptor.getAdaptor(player, ForgeDirection.UNKNOWN);
 
-                final AEItemStack request = AEItemStack.create(bookmarkItem);
-                final ItemStack overflow = playerInventory.simulateAdd(bookmarkItem);
-                if (overflow != null) {
-                    request.decStackSize(overflow.stackSize);
-                }
-                if (request.getStackSize() <= 0) return;
+            final AEItemKey request = AEItemKey.of(bookmarkItem);
+            final ItemStack overflow = playerInventory.simulateAdd(bookmarkItem);
+            final long amount = bookmarkItem.stackSize - (overflow == null ? 0 : overflow.stackSize);
+            if (amount <= 0) return;
 
-                final IAEItemStack out = Platform.poweredExtraction(energy, monitor, request, actionSource);
-                if (out != null) {
-                    final ItemStack leftover = playerInventory.addItems(out.getItemStack());
-                    if (leftover != null) {
-                        final IAEItemStack rejected = monitor
-                                .injectItems(AEItemStack.create(leftover), Actionable.MODULATE, actionSource);
-                        if (rejected != null) {
-                            Platform.addToPlayerInvOrDrop(player, rejected.getItemStack());
-                        }
+            final long extracted = StorageHelper
+                    .poweredExtract(energy, storage, request, amount, actionSource, Actionable.MODULATE);
+            if (extracted > 0) {
+                final ItemStack leftover = playerInventory.addItems(request.toStack(extracted));
+                if (leftover != null) {
+                    final ItemStack rejected = StorageHelper.notInserted(
+                            leftover,
+                            storage.insert(request, leftover.stackSize, Actionable.MODULATE, actionSource));
+                    if (rejected != null) {
+                        Platform.addToPlayerInvOrDrop(player, rejected);
                     }
                 }
             }

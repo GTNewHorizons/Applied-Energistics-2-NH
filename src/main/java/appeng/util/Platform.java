@@ -107,7 +107,6 @@ import appeng.api.parts.IPartHost;
 import appeng.api.parts.SelectedPart;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
-import appeng.api.stacks.GenericStack;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.MEStorage;
@@ -134,6 +133,7 @@ import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
 import appeng.integration.abstraction.IFMP;
 import appeng.integration.abstraction.IGT;
+import appeng.items.misc.ItemMEStackPacket;
 import appeng.me.GridAccessException;
 import appeng.me.GridNode;
 import appeng.me.helpers.AENetworkProxy;
@@ -2198,9 +2198,7 @@ public class Platform {
      * full.
      */
     public static void handleLeftover(final EntityPlayer p, final AEKey what, final long amount) {
-        final ItemStack container = AEApi.instance().definitions().items().itemMEStackPacket().maybeStack(1).get();
-        container.setTagCompound(new GenericStack(what, amount).toNBT());
-        addToPlayerInvOrDrop(p, container);
+        addToPlayerInvOrDrop(p, ItemMEStackPacket.create(what, amount));
     }
 
     /**
