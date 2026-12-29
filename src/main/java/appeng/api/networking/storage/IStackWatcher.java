@@ -13,9 +13,18 @@
 
 package appeng.api.networking.storage;
 
-import java.util.Collection;
+import org.jspecify.annotations.NullMarked;
 
-import appeng.api.storage.data.IAEStack;
+import appeng.api.stacks.AEKey;
 
-public interface IStackWatcher extends Collection<IAEStack> {
+@NullMarked
+public interface IStackWatcher {
+
+    void watch(AEKey key);
+
+    void unwatch(AEKey key);
+
+    void watchAll(boolean enabled);
+
+    void clear();
 }

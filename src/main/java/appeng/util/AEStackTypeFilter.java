@@ -9,6 +9,7 @@ import net.minecraftforge.common.util.Constants.NBT;
 
 import org.jspecify.annotations.NonNull;
 
+import appeng.api.stacks.AEKeyTypeFilter;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEStackType;
 import appeng.container.guisync.IGuiPacketWritable;
@@ -101,6 +102,17 @@ public class AEStackTypeFilter implements IGuiPacketWritable {
 
     public boolean isEnabled(@NonNull final IAEStackType<?> type) {
         return this.filters.getBoolean(type);
+    }
+
+    /**
+     * Goes away together with {@link IAEStackType}.
+     */
+    public AEKeyTypeFilter toKeyTypeFilter() {
+        final AEKeyTypeFilter result = new AEKeyTypeFilter();
+        for (Reference2BooleanMap.Entry<IAEStackType<?>> entry : this.filters.reference2BooleanEntrySet()) {
+            result.setEnabled(entry.getKey().getKeyType(), entry.getBooleanValue());
+        }
+        return result;
     }
 
     public void copyFrom(@NonNull final AEStackTypeFilter other) {
