@@ -25,9 +25,9 @@ import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.parts.IPartCollisionHelper;
 import appeng.api.parts.IPartRenderHelper;
-import appeng.api.storage.IMEInventory;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.KeyConfigInventory;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.AEColor;
@@ -69,16 +69,6 @@ public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> im
     }
 
     @Override
-    @SuppressWarnings({ "unchecked" })
-    protected IMEMonitor<AEEssentiaStack> getMonitor() {
-        try {
-            return (IMEMonitor<AEEssentiaStack>) this.getProxy().getStorage().getMEMonitor(ESSENTIA_STACK_TYPE);
-        } catch (final GridAccessException e) {
-            return null;
-        }
-    }
-
-    @Override
     public int calculateAmountToSend() {
         return 4 + (this.getInstalledUpgrades(Upgrades.SPEED) * 8);
     }
@@ -116,17 +106,13 @@ public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> im
     }
 
     @Override
-    protected void pushItemIntoTarget(IEnergyGrid energy, IMEInventory<AEEssentiaStack> monitor, AEEssentiaStack aes) {
-        aes = aes.copy();
-        aes.setStackSize(this.calculateAmountToSend());
+    protected void pushItemIntoTarget(IEnergyGrid energy, MEStorage storage, AEEssentiaStack aes) {
+        final AEKey key = aes.getKey();
+        final long available = storage.extract(key, this.calculateAmountToSend(), Actionable.SIMULATE, this.mySrc);
+        if (available <= 0) return;
 
-        aes = monitor.extractItems(aes, Actionable.SIMULATE, this.mySrc);
-        if (aes == null || aes.getStackSize() == 0) return;
-
-        long injected = this.injectAspect(Actionable.MODULATE, aes.getAspect(), aes.getStackSize());
-        aes = aes.copy();
-        aes.setStackSize(injected);
-        monitor.extractItems(aes, Actionable.MODULATE, this.mySrc);
+        final long injected = this.injectAspect(Actionable.MODULATE, aes.getAspect(), available);
+        storage.extract(key, injected, Actionable.MODULATE, this.mySrc);
     }
 
     @Override
@@ -261,13 +247,12 @@ public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> im
     }
 
     @Override
-    protected void doFuzzy(AEEssentiaStack aes, FuzzyMode fzMode, IEnergyGrid energy,
-            IMEMonitor<AEEssentiaStack> gridInv) {
+    protected void doFuzzy(AEEssentiaStack aes, FuzzyMode fzMode, IEnergyGrid energy, MEStorage gridInv) {
 
     }
 
     @Override
-    protected void doOreDict(IEnergyGrid energy, IMEMonitor<AEEssentiaStack> gridInv) {
+    protected void doOreDict(IEnergyGrid energy, MEStorage gridInv) {
 
     }
 

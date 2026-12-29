@@ -22,20 +22,17 @@ import appeng.api.behaviors.ItemSlotAccess;
 import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.PlayerSource;
-import appeng.api.networking.storage.IStorageGrid;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
-import appeng.api.storage.data.IAEStackType;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.AELog;
 import appeng.helpers.Reflected;
 import appeng.me.GridAccessException;
-import appeng.me.storage.LegacyInventoryStorage;
 import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
 
 public class PartConversionMonitor extends AbstractPartMonitor {
 
@@ -110,28 +107,31 @@ public class PartConversionMonitor extends AbstractPartMonitor {
                 }
 
                 final IEnergySource energy = this.getProxy().getEnergy();
-                final IMEMonitor<IAEItemStack> cell = this.getProxy().getStorage().getItemInventory();
-                final IAEItemStack input = AEItemStack.create(item);
+                final MEStorage storage = this.getProxy().getStorage().getInventory();
+                final AEItemKey key = AEItemKey.of(item);
+                final PlayerSource source = new PlayerSource(player, this);
 
                 if (injectFromInventory) { // From player inventory
                     for (int x = 0; x < player.inventory.getSizeInventory(); x++) {
                         final ItemStack targetStack = player.inventory.getStackInSlot(x);
-                        if (input.equals(targetStack)) {
-                            final IAEItemStack insertItem = input.copy();
-                            insertItem.setStackSize(targetStack.stackSize);
-                            final IAEItemStack failedToInsert = Platform
-                                    .poweredInsert(energy, cell, insertItem, new PlayerSource(player, this));
-                            player.inventory.setInventorySlotContents(
-                                    x,
-                                    failedToInsert == null ? null : failedToInsert.getItemStack());
+                        if (key.matches(targetStack)) {
+                            final long inserted = StorageHelper.poweredInsert(
+                                    energy,
+                                    storage,
+                                    key,
+                                    targetStack.stackSize,
+                                    source,
+                                    Actionable.MODULATE);
+                            player.inventory
+                                    .setInventorySlotContents(x, StorageHelper.notInserted(targetStack, inserted));
                         }
                     }
                 } else { // From player hand
-                    final IAEItemStack failedToInsert = Platform
-                            .poweredInsert(energy, cell, input, new PlayerSource(player, this));
+                    final long inserted = StorageHelper
+                            .poweredInsert(energy, storage, key, item.stackSize, source, Actionable.MODULATE);
                     player.inventory.setInventorySlotContents(
                             player.inventory.currentItem,
-                            failedToInsert == null ? null : failedToInsert.getItemStack());
+                            StorageHelper.notInserted(item, inserted));
                 }
             } catch (final GridAccessException e) {
                 AELog.debug(e);
@@ -147,16 +147,16 @@ public class PartConversionMonitor extends AbstractPartMonitor {
                 }
 
                 final IEnergySource energy = this.getProxy().getEnergy();
-                final IMEMonitor<IAEItemStack> cell = this.getProxy().getStorage().getItemInventory();
-
-                final ItemStack is = input.getItemStack();
-                input.setStackSize(is.getMaxStackSize());
-
-                final IAEItemStack retrieved = Platform
-                        .poweredExtraction(energy, cell, input, new PlayerSource(player, this));
-                if (retrieved != null) {
-                    ItemStack newItems = retrieved.getItemStack();
-                    Platform.addToPlayerInvOrDrop(player, newItems);
+                final AEItemKey key = (AEItemKey) input.getKey();
+                final long extracted = StorageHelper.poweredExtract(
+                        energy,
+                        this.getProxy().getStorage().getInventory(),
+                        key,
+                        key.getReadonlyStack().getMaxStackSize(),
+                        new PlayerSource(player, this),
+                        Actionable.MODULATE);
+                if (extracted > 0) {
+                    Platform.addToPlayerInvOrDrop(player, key.toStack(extracted));
 
                     if (player.openContainer != null) {
                         player.openContainer.detectAndSendChanges();
@@ -175,7 +175,7 @@ public class PartConversionMonitor extends AbstractPartMonitor {
         try {
             ContainerTransfer.drainInto(
                     ItemSlotAccess.equipped(player),
-                    this.createStorage(),
+                    this.getProxy().getStorage().getInventory(),
                     this.getProxy().getEnergy(),
                     new PlayerSource(player, this),
                     key -> displayedKey == null || displayedKey.equals(key),
@@ -194,7 +194,7 @@ public class PartConversionMonitor extends AbstractPartMonitor {
         try {
             ContainerTransfer.fillFrom(
                     ItemSlotAccess.equipped(player),
-                    this.createStorage(),
+                    this.getProxy().getStorage().getInventory(),
                     this.getProxy().getEnergy(),
                     new PlayerSource(player, this),
                     displayed.getKey(),
@@ -203,12 +203,6 @@ public class PartConversionMonitor extends AbstractPartMonitor {
         } catch (final GridAccessException e) {
             AELog.debug(e);
         }
-    }
-
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    private MEStorage createStorage() throws GridAccessException {
-        final IStorageGrid storage = this.getProxy().getStorage();
-        return new LegacyInventoryStorage(type -> storage.getMEMonitor((IAEStackType) type));
     }
 
     @Override

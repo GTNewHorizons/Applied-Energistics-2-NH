@@ -40,9 +40,9 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IItemList;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.container.ContainerNull;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
@@ -144,7 +144,7 @@ public class PacketNEIRecipe extends AppEngPacket {
 
         if (is == null) return;
 
-        final IMEMonitor<IAEItemStack> storage = inv.getItemInventory();
+        final MEStorage storage = inv.getInventory();
         final IPartitionList filter = ItemViewCell.createFilter(cct.getViewCells());
 
         // Return conflicting items first
@@ -157,29 +157,27 @@ public class PacketNEIRecipe extends AppEngPacket {
                 testInv.setInventorySlotContents(x, patternItem);
 
                 if (newItemStack == null || !Platform.isSameItemPrecise(newItemStack, is)) {
-                    final IAEItemStack in = AEItemStack.create(currentItem);
-                    final IAEItemStack out = realForFake == Actionable.SIMULATE ? null
-                            : Platform.poweredInsert(energy, storage, in, cct.getActionSource());
-                    if (out != null) {
-                        craftMatrix.setInventorySlotContents(x, out.getItemStack());
-                    } else {
-                        craftMatrix.setInventorySlotContents(x, null);
-                    }
+                    final ItemStack leftover = realForFake == Actionable.SIMULATE ? null
+                            : StorageHelper.notInserted(
+                                    currentItem,
+                                    StorageHelper.poweredInsert(
+                                            energy,
+                                            storage,
+                                            AEItemKey.of(currentItem),
+                                            currentItem.stackSize,
+                                            cct.getActionSource(),
+                                            Actionable.MODULATE));
+                    craftMatrix.setInventorySlotContents(x, leftover);
                 }
             }
         }
 
-        IItemList all = null;
         for (int x = 0; x < craftMatrix.getSizeInventory(); x++) {
             final ItemStack patternItem = testInv.getStackInSlot(x);
             final ItemStack currentItem = craftMatrix.getStackInSlot(x);
 
             // True if we need to fetch an item for the recipe
             if (patternItem != null && currentItem == null) {
-                if (all == null) {
-                    all = storage.getStorageList();
-                }
-
                 // Grab from network by recipe
                 ItemStack whichItem = Platform.extractItemsByRecipe(
                         energy,
@@ -191,7 +189,6 @@ public class PacketNEIRecipe extends AppEngPacket {
                         testInv,
                         patternItem,
                         x,
-                        all,
                         realForFake,
                         filter);
 
@@ -199,16 +196,18 @@ public class PacketNEIRecipe extends AppEngPacket {
                 // TODO see if this code is necessary
                 if (whichItem == null) {
                     for (int y = 0; y < this.recipe[x].length; y++) {
-                        final IAEItemStack request = AEItemStack.create(this.recipe[x][y]);
-                        if (request != null) {
-                            if (filter == null || filter.isListed(request.getKey())) {
-                                request.setStackSize(1);
-                                final IAEItemStack out = Platform
-                                        .poweredExtraction(energy, storage, request, cct.getActionSource());
-                                if (out != null) {
-                                    whichItem = out.getItemStack();
-                                    break;
-                                }
+                        final AEItemKey request = AEItemKey.of(this.recipe[x][y]);
+                        if (request != null && (filter == null || filter.isListed(request))) {
+                            final long extracted = StorageHelper.poweredExtract(
+                                    energy,
+                                    storage,
+                                    request,
+                                    1,
+                                    cct.getActionSource(),
+                                    Actionable.MODULATE);
+                            if (extracted > 0) {
+                                whichItem = request.toStack(extracted);
+                                break;
                             }
                         }
                     }

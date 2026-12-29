@@ -42,7 +42,9 @@ import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
@@ -301,12 +303,8 @@ public class TilePatternInterface extends AENetworkInvTile
         }
 
         try {
-            final IAEItemStack out = this.getProxy().getStorage().getItemInventory()
-                    .injectItems(AEApi.instance().storage().createItemStack(stack), Actionable.SIMULATE, this.source);
-            if (out == null) {
-                return true;
-            }
-            return out.getStackSize() != stack.stackSize;
+            return this.getProxy().getStorage().getInventory()
+                    .insert(AEItemKey.of(stack), stack.stackSize, Actionable.SIMULATE, this.source) > 0;
         } catch (GridAccessException e) {
             return false;
         }
@@ -568,15 +566,12 @@ public class TilePatternInterface extends AENetworkInvTile
                 if (canExtract != null && canExtract.stackSize == itemCount) {
 
                     try {
-                        final IMEMonitor<IAEItemStack> inv = this.getProxy().getStorage().getItemInventory();
+                        final MEStorage inv = this.getProxy().getStorage().getInventory();
                         final IEnergyGrid energy = this.getProxy().getEnergy();
-                        final IAEItemStack aeStack = AEApi.instance().storage().createItemStack(stack);
-                        if (aeStack != null) {
-                            final IAEItemStack failed = Platform.poweredInsert(energy, inv, aeStack, this.source);
-
-                            if (failed != null) {
-                                itemCount -= failed.getStackSize();
-                            }
+                        final AEItemKey key = AEItemKey.of(stack);
+                        if (key != null) {
+                            itemCount = (int) StorageHelper
+                                    .poweredInsert(energy, inv, key, itemCount, this.source, Actionable.MODULATE);
 
                             if (itemCount != 0) {
                                 final ItemStack removed = adaptor.removeItems(itemCount, null, null);

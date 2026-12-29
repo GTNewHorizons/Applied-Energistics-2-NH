@@ -20,11 +20,10 @@ import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.parts.IPartCollisionHelper;
 import appeng.api.parts.IPartRenderHelper;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.KeyConfigInventory;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.AEColor;
-import appeng.me.GridAccessException;
 import appeng.parts.automation.PartBaseImportBus;
 import appeng.parts.automation.UpgradeInventory;
 import cpw.mods.fml.relauncher.Side;
@@ -68,22 +67,12 @@ public class PartEssentiaImportBus extends PartBaseImportBus<AEEssentiaStack> {
     }
 
     @Override
-    @SuppressWarnings({ "unchecked" })
-    protected IMEMonitor<AEEssentiaStack> getMonitor() {
-        try {
-            return (IMEMonitor<AEEssentiaStack>) this.getProxy().getStorage().getMEMonitor(ESSENTIA_STACK_TYPE);
-        } catch (final GridAccessException e) {
-            return null;
-        }
-    }
-
-    @Override
     public int calculateAmountToSend() {
         return 4 + (this.getInstalledUpgrades(Upgrades.SPEED) * 8);
     }
 
     @Override
-    protected boolean importStuff(Object myTarget, AEEssentiaStack whatToImport, IMEMonitor<AEEssentiaStack> monitor,
+    protected boolean importStuff(Object myTarget, AEEssentiaStack whatToImport, MEStorage storage,
             IEnergySource energy, FuzzyMode fzMode) {
         if (!(myTarget instanceof IAspectContainer container)) return true;
 
@@ -99,17 +88,11 @@ public class PartEssentiaImportBus extends PartBaseImportBus<AEEssentiaStack> {
             return true;
         }
 
-        AEEssentiaStack aes = new AEEssentiaStack(aspect);
-        aes.setStackSize(toDrainAmount);
-
-        final AEEssentiaStack leftover = monitor.injectItems(aes, Actionable.MODULATE, this.mySrc);
-        if (leftover != null && leftover.getStackSize() > 0) {
-            aes.decStackSize(leftover.getStackSize());
-            if (aes.getStackSize() <= 0) return true;
-        }
+        final long inserted = storage.insert(AEEssentiaKey.of(aspect), toDrainAmount, Actionable.MODULATE, this.mySrc);
+        if (inserted <= 0) return true;
 
         if (EssentiaTileContainerHelper.INSTANCE
-                .extractFromContainer(container, (int) aes.getStackSize(), aspect, Actionable.MODULATE) > 0) {
+                .extractFromContainer(container, (int) inserted, aspect, Actionable.MODULATE) > 0) {
             this.worked = true;
         }
 
@@ -117,8 +100,7 @@ public class PartEssentiaImportBus extends PartBaseImportBus<AEEssentiaStack> {
     }
 
     @Override
-    protected boolean doOreDict(Object myTarget, IMEMonitor<AEEssentiaStack> inv, IEnergyGrid energy,
-            FuzzyMode fzMode) {
+    protected boolean doOreDict(Object myTarget, MEStorage inv, IEnergyGrid energy, FuzzyMode fzMode) {
         return false;
     }
 

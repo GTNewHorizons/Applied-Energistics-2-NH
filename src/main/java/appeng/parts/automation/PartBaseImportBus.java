@@ -16,8 +16,7 @@ import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPartCollisionHelper;
 import appeng.api.parts.IPartRenderHelper;
 import appeng.api.stacks.AEKey;
-import appeng.api.storage.IMEInventory;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.settings.TickRates;
@@ -28,7 +27,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 public abstract class PartBaseImportBus<StackType extends IAEStack<StackType>> extends PartSharedItemBus<StackType> {
 
-    protected IMEInventory<StackType> destination = null;
+    protected MEStorage destination = null;
     protected StackType lastItemChecked = null;
     protected int itemToSend; // used in tickingRequest
     protected boolean worked; // used in tickingRequest
@@ -125,7 +124,7 @@ public abstract class PartBaseImportBus<StackType extends IAEStack<StackType>> e
                         PowerMultiplier.CONFIG);
                 this.itemToSend = Math.min(this.itemToSend, (int) (availablePower * getPowerMultiplier() + 0.01));
 
-                final IMEMonitor<StackType> inv = this.getMonitor();
+                final MEStorage inv = this.getProxy().getStorage().getInventory();
                 final IEnergyGrid energy = this.getProxy().getEnergy();
 
                 boolean configured = false;
@@ -161,10 +160,10 @@ public abstract class PartBaseImportBus<StackType extends IAEStack<StackType>> e
         return this.worked ? TickRateModulation.FASTER : TickRateModulation.SLOWER;
     }
 
-    protected abstract boolean importStuff(final Object myTarget, final StackType whatToImport,
-            final IMEMonitor<StackType> inv, final IEnergySource energy, final FuzzyMode fzMode);
+    protected abstract boolean importStuff(final Object myTarget, final StackType whatToImport, final MEStorage inv,
+            final IEnergySource energy, final FuzzyMode fzMode);
 
-    protected abstract boolean doOreDict(final Object myTarget, IMEMonitor<StackType> inv, final IEnergyGrid energy,
+    protected abstract boolean doOreDict(final Object myTarget, MEStorage inv, final IEnergyGrid energy,
             final FuzzyMode fzMode);
 
     protected abstract int getPowerMultiplier();

@@ -20,8 +20,8 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -87,12 +87,12 @@ public class CPacketValueConfig implements IMessage {
         @SuppressWarnings("unchecked")
         private void restockItems(ItemStack terminal, IGridNode gridNode, int slot, EntityPlayer player) {
             IGrid targetGrid = gridNode.getGrid();
-            IMEMonitor<IAEItemStack> itemStorage = null;
+            MEStorage itemStorage = null;
 
             if (targetGrid != null) {
                 IStorageGrid sg = targetGrid.getCache(IStorageGrid.class);
                 if (sg != null) {
-                    itemStorage = sg.getItemInventory();
+                    itemStorage = sg.getInventory();
                 }
             }
 
@@ -103,13 +103,11 @@ public class CPacketValueConfig implements IMessage {
                         int maxSize = is.getMaxStackSize();
                         if (is.stackSize < maxSize) {
                             int fillSize = maxSize - is.stackSize;
-                            IAEItemStack ias = AEApi.instance().storage().createItemStack(is);
-                            ias.setStackSize(fillSize);
-
-                            IAEItemStack extractedItem = itemStorage
-                                    .extractItems(ias, Actionable.MODULATE, new PlayerSource(player, null));
-                            if (extractedItem != null) {
-                                player.inventory.addItemStackToInventory(extractedItem.getItemStack());
+                            AEItemKey key = AEItemKey.of(is);
+                            long extracted = itemStorage
+                                    .extract(key, fillSize, Actionable.MODULATE, new PlayerSource(player, null));
+                            if (extracted > 0) {
+                                player.inventory.addItemStackToInventory(key.toStack(extracted));
                             }
                         }
                     }

@@ -1,5 +1,8 @@
 package thaumicenergistics.common.network.packet.server;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
@@ -24,13 +27,15 @@ import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IItemList;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.items.storage.ItemViewCell;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
+import appeng.util.item.OreHelper;
+import appeng.util.item.OreReference;
 import appeng.util.partitionlist.IPartitionList;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import io.netty.buffer.ByteBuf;
@@ -110,8 +115,7 @@ public class Packet_S_NEIRecipe extends ThEServerPacket {
                 final ItemStack is = r != null ? r.getCraftingResult(testInv)
                         : arcaneRecipe.getCraftingResult(workbenchTile);
                 if (is == null) return;
-                final IMEMonitor<IAEItemStack> storage = inv.getItemInventory();
-                final IItemList<IAEItemStack> all = storage.getStorageList();
+                final MEStorage storage = inv.getInventory();
                 final IPartitionList filter = ItemViewCell.createFilter(act.getViewCells());
                 final IInventory craftMatrix = act.terminal.craftingGridInventory;
                 final IInventory playerInventory = player.inventory;
@@ -131,9 +135,14 @@ public class Packet_S_NEIRecipe extends ThEServerPacket {
                         workbenchTile.setInventorySlotContents(x, patternItem);
 
                         if (newItemStack == null || !Platform.isSameItemPrecise(newItemStack, is)) {
-                            final IAEItemStack in = AEItemStack.create(currentItem);
-                            final IAEItemStack out = Platform.poweredInsert(energy, storage, in, as);
-                            craftMatrix.setInventorySlotContents(x, out != null ? out.getItemStack() : null);
+                            final long inserted = StorageHelper.poweredInsert(
+                                    energy,
+                                    storage,
+                                    AEItemKey.of(currentItem),
+                                    currentItem.stackSize,
+                                    as,
+                                    Actionable.MODULATE);
+                            craftMatrix.setInventorySlotContents(x, StorageHelper.notInserted(currentItem, inserted));
                             currentItem = craftMatrix.getStackInSlot(x);
                         }
                     }
@@ -149,7 +158,6 @@ public class Packet_S_NEIRecipe extends ThEServerPacket {
                                         testInv,
                                         patternItem,
                                         x,
-                                        all,
                                         Actionable.MODULATE,
                                         filter)
                                 : extractItemsByArcaneRecipe(
@@ -162,7 +170,6 @@ public class Packet_S_NEIRecipe extends ThEServerPacket {
                                         workbenchTile,
                                         patternItem,
                                         x,
-                                        all,
                                         Actionable.MODULATE,
                                         filter);
                         if (whichItem == null && this.recipe[x] != null) {
@@ -178,16 +185,13 @@ public class Packet_S_NEIRecipe extends ThEServerPacket {
                                         candidate,
                                         is))
                                     continue;
-                                final IAEItemStack request = AEItemStack.create(candidate);
-                                if (request != null) {
-                                    request.setStackSize(1);
-                                    if (filter == null || filter.isListed(request.getKey())) {
-                                        final IAEItemStack out = Platform
-                                                .poweredExtraction(energy, storage, request, as);
-                                        if (out != null) {
-                                            whichItem = out.getItemStack();
-                                            break;
-                                        }
+                                final AEItemKey request = AEItemKey.of(candidate);
+                                if (request != null && (filter == null || filter.isListed(request))) {
+                                    final long extracted = StorageHelper
+                                            .poweredExtract(energy, storage, request, 1, as, Actionable.MODULATE);
+                                    if (extracted > 0) {
+                                        whichItem = request.toStack(extracted);
+                                        break;
                                     }
                                 }
                             }
@@ -205,56 +209,55 @@ public class Packet_S_NEIRecipe extends ThEServerPacket {
     }
 
     ItemStack extractItemsByArcaneRecipe(final IEnergySource energySrc, final BaseActionSource mySrc,
-            final IMEMonitor<IAEItemStack> src, final World w, final IArcaneRecipe r, final ItemStack output,
+            final MEStorage src, final World w, final IArcaneRecipe r, final ItemStack output,
             final TileMagicWorkbench workbenchTile, final ItemStack providedTemplate, final int slot,
-            final IItemList<IAEItemStack> items, final Actionable realForFake, final IPartitionList filter) {
-        if (energySrc.extractAEPower(1, Actionable.SIMULATE, PowerMultiplier.CONFIG) > 0.9) {
-            if (providedTemplate == null) {
-                return null;
+            final Actionable realForFake, final IPartitionList filter) {
+        if (energySrc.extractAEPower(1, Actionable.SIMULATE, PowerMultiplier.CONFIG) <= 0.9
+                || providedTemplate == null) {
+            return null;
+        }
+
+        final AEItemKey requestKey = AEItemKey.of(providedTemplate);
+        if (filter == null || filter.isListed(requestKey)) {
+            final long extracted = src.extract(requestKey, 1, realForFake, mySrc);
+            if (extracted > 0) {
+                energySrc.extractAEPower(1, realForFake, PowerMultiplier.CONFIG);
+                return requestKey.toStack(extracted);
             }
+        }
 
-            final AEItemStack ae_req = AEItemStack.create(providedTemplate);
-            ae_req.setStackSize(1);
+        final OreReference requestOres = OreHelper.INSTANCE.getReference(requestKey);
+        if (requestOres == null && providedTemplate.getItemDamage() != OreDictionary.WILDCARD_VALUE
+                && !providedTemplate.hasTagCompound()
+                && !providedTemplate.isItemStackDamageable()) {
+            return null;
+        }
 
-            if (filter == null || filter.isListed(ae_req.getKey())) {
-                final IAEItemStack ae_ext = src.extractItems(ae_req, realForFake, mySrc);
-                if (ae_ext != null) {
-                    final ItemStack extracted = ae_ext.getItemStack();
-                    if (extracted != null) {
-                        energySrc.extractAEPower(1, realForFake, PowerMultiplier.CONFIG);
-                        return extracted;
-                    }
-                }
+        final List<AEItemKey> substitutes = new ArrayList<>();
+        src.visitAmounts((key, amount) -> {
+            if (!(key instanceof AEItemKey candidate) || (filter != null && !filter.isListed(candidate))) {
+                return true;
             }
-
-            final boolean checkFuzzy = ae_req.isOre()
-                    || providedTemplate.getItemDamage() == OreDictionary.WILDCARD_VALUE
-                    || providedTemplate.hasTagCompound()
-                    || providedTemplate.isItemStackDamageable();
-
-            if (items != null && checkFuzzy) {
-                for (final IAEItemStack x : items) {
-                    final ItemStack sh = x.getItemStack();
-                    if ((Platform.isSameItemType(providedTemplate, sh) || ae_req.sameOre(x))
-                            && !Platform.isSameItem(sh, output)) { // Platform.isSameItemType( sh, providedTemplate )
-                        final ItemStack cp = Platform.cloneItemStack(sh);
-                        cp.stackSize = 1;
-                        workbenchTile.setInventorySlotContents(slot, cp);
-                        if (r.matches(workbenchTile, w, player)
-                                && Platform.isSameItem(r.getCraftingResult(workbenchTile), output)) {
-                            final IAEItemStack ax = x.copy();
-                            ax.setStackSize(1);
-                            if (filter == null || filter.isListed(ax.getKey())) {
-                                final IAEItemStack ex = src.extractItems(ax, realForFake, mySrc);
-                                if (ex != null) {
-                                    energySrc.extractAEPower(1, realForFake, PowerMultiplier.CONFIG);
-                                    return ex.getItemStack();
-                                }
-                            }
-                        }
-                        workbenchTile.setInventorySlotContents(slot, providedTemplate);
-                    }
+            final ItemStack sh = candidate.getReadonlyStack();
+            if ((Platform.isSameItemType(providedTemplate, sh)
+                    || OreHelper.INSTANCE.sameOre(requestOres, OreHelper.INSTANCE.getReference(candidate)))
+                    && !Platform.isSameItem(sh, output)) {
+                workbenchTile.setInventorySlotContents(slot, candidate.toStack(1));
+                if (r.matches(workbenchTile, w, player)
+                        && Platform.isSameItem(r.getCraftingResult(workbenchTile), output)) {
+                    substitutes.add(candidate);
                 }
+                workbenchTile.setInventorySlotContents(slot, providedTemplate);
+            }
+            return true;
+        });
+
+        for (AEItemKey substitute : substitutes) {
+            final long extracted = src.extract(substitute, 1, realForFake, mySrc);
+            if (extracted > 0) {
+                workbenchTile.setInventorySlotContents(slot, substitute.toStack(1));
+                energySrc.extractAEPower(1, realForFake, PowerMultiplier.CONFIG);
+                return substitute.toStack(extracted);
             }
         }
         return null;

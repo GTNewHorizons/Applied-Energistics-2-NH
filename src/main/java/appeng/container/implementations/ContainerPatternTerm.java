@@ -38,11 +38,11 @@ import appeng.api.stacks.GenericStack;
 import appeng.api.storage.ConfigInventory;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.ITerminalHost;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.StackConfigInventory;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
-import appeng.api.storage.data.IItemList;
 import appeng.container.ContainerNull;
 import appeng.container.ContainerOpenContext;
 import appeng.container.PrimaryGui;
@@ -362,8 +362,7 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                 return;
             }
 
-            final IMEMonitor<IAEItemStack> storage = this.getPatternTerminal().getItemInventory();
-            final IItemList<IAEItemStack> all = storage.getStorageList();
+            final MEStorage storage = this.getPatternTerminal().getInventory();
 
             final ItemStack is = r.getCraftingResult(ic);
 
@@ -379,7 +378,6 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                             ic,
                             ic.getStackInSlot(x),
                             x,
-                            all,
                             Actionable.MODULATE,
                             ItemViewCell.createFilter(this.getViewCells()));
                     real.setInventorySlotContents(x, pulled);
