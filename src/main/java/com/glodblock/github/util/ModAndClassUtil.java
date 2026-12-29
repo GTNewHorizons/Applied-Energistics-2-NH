@@ -18,7 +18,6 @@ public final class ModAndClassUtil {
     public static boolean FTR = false;
     public static boolean OC = false;
     public static boolean ThE = false;
-    public static boolean WCT = false;
     public static boolean IC2 = false;
     public static boolean NEI = false;
     public static boolean GTPP = false;
@@ -26,7 +25,6 @@ public final class ModAndClassUtil {
     public static boolean WAILA_PLUGINS = false;
     public static boolean AVARITIA = false;
     public static boolean NEW_HORIZONS_CORE_MOD = false;
-    public static boolean BAUBLES = false;
 
     @SuppressWarnings("all")
     public static void init() {
@@ -45,7 +43,6 @@ public final class ModAndClassUtil {
         if (Loader.isModLoaded("Forestry")) FTR = true;
         if (Loader.isModLoaded("OpenComputers")) OC = true;
         if (Loader.isModLoaded("thaumicenergistics")) ThE = true;
-        if (Loader.isModLoaded("ae2wct")) WCT = true;
         if (Loader.isModLoaded("IC2")) IC2 = true;
         if (Loader.isModLoaded("NotEnoughItems")) NEI = true;
         if (Loader.isModLoaded("miscutils")) GTPP = true;
@@ -53,6 +50,5 @@ public final class ModAndClassUtil {
         if (Loader.isModLoaded("wailaplugins")) WAILA_PLUGINS = true;
         if (Loader.isModLoaded("Avaritia")) AVARITIA = true;
         if (Loader.isModLoaded("dreamcraft")) NEW_HORIZONS_CORE_MOD = true;
-        if (Loader.isModLoaded("Baubles")) BAUBLES = true;
     }
 }

@@ -32,6 +32,7 @@ import static com.glodblock.github.loader.ItemAndBlockHolder.FLUID_INTERFACE;
 import static com.glodblock.github.loader.ItemAndBlockHolder.FLUID_INTERFACE_P2P;
 import static com.glodblock.github.loader.ItemAndBlockHolder.FLUID_STORAGE_BUS;
 import static com.glodblock.github.loader.ItemAndBlockHolder.FLUID_VOID_CELL;
+import static com.glodblock.github.loader.ItemAndBlockHolder.INFINITY_BOOSTER_CARD;
 import static com.glodblock.github.loader.ItemAndBlockHolder.INFINITY_WATER_CELL;
 import static com.glodblock.github.loader.ItemAndBlockHolder.INTERFACE;
 import static com.glodblock.github.loader.ItemAndBlockHolder.LARGE_BUFFER;
@@ -44,14 +45,12 @@ import static com.glodblock.github.loader.ItemAndBlockHolder.QUANTUM_BRIDGE_CARD
 import static com.glodblock.github.loader.ItemAndBlockHolder.QUANTUM_CELL;
 import static com.glodblock.github.loader.ItemAndBlockHolder.SINGULARITY_CELL;
 import static com.glodblock.github.loader.ItemAndBlockHolder.WALRUS;
+import static com.glodblock.github.loader.ItemAndBlockHolder.WIRELESS_CRAFTING_TERM;
 import static com.glodblock.github.loader.ItemAndBlockHolder.WIRELESS_INTERFACE_TERM;
 import static com.glodblock.github.loader.ItemAndBlockHolder.WIRELESS_LEVEL_TERM;
 import static com.glodblock.github.loader.ItemAndBlockHolder.WIRELESS_PATTERN_TERM;
 import static com.glodblock.github.loader.ItemAndBlockHolder.WIRELESS_ULTRA_TERM;
 import static net.minecraft.init.Items.fish;
-
-import java.util.Arrays;
-import java.util.Objects;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -66,7 +65,6 @@ import com.glodblock.github.common.storage.CellType;
 import com.glodblock.github.loader.recipe.DisassembleRecipe;
 import com.glodblock.github.loader.recipe.WirelessTerminalEnergyRecipe;
 import com.glodblock.github.loader.recipe.WirelessTerminalQuantumBridgeRecipe;
-import com.glodblock.github.loader.recipe.WirelessTerminalRecipe;
 import com.glodblock.github.util.ModAndClassUtil;
 
 import appeng.api.AEApi;
@@ -700,22 +698,20 @@ public class RecipeLoader implements Runnable {
                 WIRELESS_INTERFACE_TERM.stack(), WIRELESS_LEVEL_TERM.stack() };
 
         for (ItemStack fc2term : fc2Terms) {
-            if (fc2term != null) {
-                if (ModAndClassUtil.WCT) { // deprecated, adding Infinity Booster Card from WCT mod
-                    GameRegistry.addRecipe(new WirelessTerminalRecipe(fc2term));
-                }
-                GameRegistry.addRecipe(new WirelessTerminalQuantumBridgeRecipe(fc2term));
-                GameRegistry.addRecipe(new WirelessTerminalEnergyRecipe(fc2term));
-            }
+            GameRegistry.addRecipe(new WirelessTerminalQuantumBridgeRecipe(fc2term, INFINITY_BOOSTER_CARD.stack()));
+            GameRegistry.addRecipe(new WirelessTerminalQuantumBridgeRecipe(fc2term, QUANTUM_BRIDGE_CARD.stack()));
+            GameRegistry.addRecipe(new WirelessTerminalEnergyRecipe(fc2term));
         }
 
-        ItemStack[] term = { AE2_WIRELESS_TERMINAL, WIRELESS_PATTERN_TERM.stack(), WIRELESS_INTERFACE_TERM.stack(),
-                WIRELESS_LEVEL_TERM.stack(),
-                ModAndClassUtil.WCT ? GameRegistry.findItemStack("ae2wct", "wirelessCraftingTerminal", 1) : null };
-        GameRegistry.addShapelessRecipe(
-                WIRELESS_ULTRA_TERM.stack(),
-                Arrays.stream(term).filter(Objects::nonNull).toArray());
-
+        if (AE2_WIRELESS_TERMINAL != null) {
+            GameRegistry.addShapelessRecipe(
+                    WIRELESS_ULTRA_TERM.stack(),
+                    AE2_WIRELESS_TERMINAL,
+                    WIRELESS_PATTERN_TERM.stack(),
+                    WIRELESS_INTERFACE_TERM.stack(),
+                    WIRELESS_LEVEL_TERM.stack(),
+                    WIRELESS_CRAFTING_TERM.stack());
+        }
     }
 
     public static void addDisassembleRecipe() {

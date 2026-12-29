@@ -14,6 +14,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerPickupXpEvent;
 
+import com.glodblock.github.common.item.ItemMagnetCard;
 import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
 
 import appeng.entity.EntityFloatingItem;
@@ -137,21 +138,29 @@ public class WirelessMagnet {
         }
     }
 
+    private static boolean supportsMagnet(ItemStack stack) {
+        return stack != null
+                && (stack.getItem() instanceof ItemWirelessUltraTerminal || stack.getItem() instanceof ItemMagnetCard);
+    }
+
     public static Mode getMode(ItemStack is) {
-        if (is != null && is.getItem() instanceof ItemWirelessUltraTerminal) {
-            NBTTagCompound data = Platform.openNbtData(is);
-            if (data.hasKey(modeKey)) {
-                return Mode.VALUES[data.getInteger(modeKey)];
-            }
-            setMode(is, Mode.Off);
+        if (!supportsMagnet(is)) return Mode.Off;
+        NBTTagCompound data = is.getTagCompound();
+        if (data != null && data.hasKey(modeKey)) return Mode.VALUES[data.getInteger(modeKey)];
+        if (is.getItem() instanceof ItemMagnetCard) {
+            return switch (is.getItemDamage()) {
+                case 1 -> Mode.Inv;
+                case 2 -> Mode.ME;
+                default -> Mode.Off;
+            };
         }
+        setMode(is, Mode.Off);
         return Mode.Off;
     }
 
     public static void setMode(ItemStack is, Mode mode) {
-        if (is != null && is.getItem() instanceof ItemWirelessUltraTerminal) {
-            NBTTagCompound data = Platform.openNbtData(is);
-            data.setInteger(modeKey, mode.ordinal());
-        }
+        if (!supportsMagnet(is)) return;
+        if (is.getItem() instanceof ItemMagnetCard) is.setItemDamage(0);
+        Platform.openNbtData(is).setInteger(modeKey, mode.ordinal());
     }
 }

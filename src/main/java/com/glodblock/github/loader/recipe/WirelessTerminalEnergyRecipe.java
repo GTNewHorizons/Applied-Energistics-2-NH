@@ -4,7 +4,6 @@ import static com.glodblock.github.loader.ItemAndBlockHolder.ENERGY_CARD;
 import static com.glodblock.github.util.Util.DimensionalCoordSide.hasEnergyCard;
 
 import java.util.Arrays;
-import java.util.Objects;
 
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
@@ -26,11 +25,6 @@ public class WirelessTerminalEnergyRecipe extends ShapelessRecipes {
         this.installedTerm = installEnergyCard(term);
     }
 
-    private boolean isEnergyCard(ItemStack is) {
-        if (is == null || is.getItem() == null) return false;
-        return (Objects.equals(energyCard.getItem(), is.getItem()));
-    }
-
     public static ItemStack getEnergyCard() {
         return energyCard;
     }
@@ -38,10 +32,9 @@ public class WirelessTerminalEnergyRecipe extends ShapelessRecipes {
     @Override
     public boolean matches(InventoryCrafting inv, World w) {
         ItemStack term = inv.getStackInSlot(0);
-        ItemStack card = inv.getStackInSlot(1);
-        return term != null && term.getItem() instanceof ItemBaseWirelessTerminal
-                && !hasEnergyCard(term)
-                && isEnergyCard(card);
+        return term != null && term.getItem() == this.installedTerm.getItem()
+                && super.matches(inv, w)
+                && !hasEnergyCard(term);
     }
 
     @Override

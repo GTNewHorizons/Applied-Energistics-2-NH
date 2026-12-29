@@ -292,13 +292,9 @@ public class NEECraftingPreviewHandler {
                 && container.getClass().getName().startsWith("com.glodblock.github.client.gui.container")) {
                     return ModIDs.FC;
                 } else
-            if (Loader.isModLoaded(ModIDs.WCT) && container.getClass().getName()
-                    .startsWith("net.p455w0rd.wirelesscraftingterminal.common.container")) {
-                        return ModIDs.WCT;
-                    } else
-                if (container instanceof AEBaseContainer) {
-                    return "AE";
-                }
+            if (container instanceof AEBaseContainer) {
+                return "AE";
+            }
 
         return "";
     }

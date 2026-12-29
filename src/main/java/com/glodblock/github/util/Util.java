@@ -17,6 +17,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidContainerRegistry;
@@ -30,6 +32,7 @@ import org.apache.commons.lang3.tuple.MutablePair;
 import com.glodblock.github.common.item.ItemBaseWirelessTerminal;
 import com.glodblock.github.common.item.ItemFluidDrop;
 import com.glodblock.github.common.item.ItemFluidPacket;
+import com.glodblock.github.common.item.ItemWirelessCraftingTerminal;
 import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
 import com.glodblock.github.inventory.IAEFluidTank;
 import com.glodblock.github.inventory.item.IFluidPortableCell;
@@ -53,6 +56,7 @@ import appeng.container.AEBaseContainer;
 import appeng.items.tools.powered.ToolWirelessTerminal;
 import appeng.me.storage.NullInventory;
 import appeng.util.Platform;
+import appeng.util.PlayerInventoryUtil;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 import baubles.api.BaublesApi;
@@ -160,37 +164,18 @@ public final class Util {
     }
 
     public static ImmutablePair<Integer, ItemStack> getUltraWirelessTerm(EntityPlayer player) {
-        final ImmutablePair<Integer, ItemStack> baublesTerminal = getBaublesUltraWirelessTerm(player);
-        return baublesTerminal != null ? baublesTerminal : getInventoryUltraWirelessTerm(player);
+        return getWirelessTermForKey(player, null);
     }
 
-    private static ImmutablePair<Integer, ItemStack> getInventoryUltraWirelessTerm(EntityPlayer player) {
-        final int invSize = player.inventory.getSizeInventory();
-        for (int i = 0; i < invSize; ++i) {
-            ItemStack is = player.inventory.getStackInSlot(i);
-            if (is != null && is.getItem() instanceof ItemWirelessUltraTerminal) {
-                return new ImmutablePair<>(i, is);
-            }
+    public static ImmutablePair<Integer, ItemStack> getWirelessTermForKey(EntityPlayer player,
+            UltraTerminalModes mode) {
+        var terminal = PlayerInventoryUtil
+                .findWirelessTerminal(player, stack -> stack.getItem() instanceof ItemWirelessUltraTerminal);
+        if (terminal == null && mode == UltraTerminalModes.CRAFTING) {
+            terminal = PlayerInventoryUtil
+                    .findWirelessTerminal(player, stack -> stack.getItem() instanceof ItemWirelessCraftingTerminal);
         }
-
-        return null;
-    }
-
-    private static ImmutablePair<Integer, ItemStack> getBaublesUltraWirelessTerm(EntityPlayer player) {
-        if (ModAndClassUtil.BAUBLES) {
-            final IInventory handler = BaublesApi.getBaubles(player);
-            if (handler != null) {
-                final int invSize = handler.getSizeInventory();
-                for (int i = 0; i < invSize; ++i) {
-                    ItemStack is = handler.getStackInSlot(i);
-                    if (is != null && is.getItem() instanceof ItemWirelessUltraTerminal) {
-                        return new ImmutablePair<>(i + Platform.baublesSlotsOffset, is);
-                    }
-                }
-            }
-        }
-
-        return null;
+        return terminal == null ? null : new ImmutablePair<>(terminal.firstInt(), terminal.second());
     }
 
     public static int findItemInPlayerInvSlot(EntityPlayer player, ItemStack itemStack) {
@@ -302,6 +287,18 @@ public final class Util {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    public static void migrateWirelessInventory(NBTTagCompound tag, String oldKey, String key) {
+        if (!tag.hasKey(oldKey, NBT.TAG_LIST)) return;
+        NBTTagList slots = tag.getTagList(oldKey, NBT.TAG_COMPOUND);
+        NBTTagCompound inventory = new NBTTagCompound();
+        for (int i = 0; i < slots.tagCount(); i++) {
+            NBTTagCompound entry = slots.getCompoundTagAt(i);
+            inventory.setTag("#" + entry.getInteger("Slot"), entry);
+        }
+        tag.removeTag(oldKey);
+        tag.setTag(key, inventory);
     }
 
     public static void writeItemStackToNBT(ItemStack itemStack, NBTTagCompound tag) {
