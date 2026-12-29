@@ -44,7 +44,7 @@ public class ContainerLevelTerminal extends FCBaseContainer {
     private final Map<IGridHost, ContainerLevelTerminal.InvTracker> tracked = new HashMap<>();
     private final Map<Long, ContainerLevelTerminal.InvTracker> trackedById = new HashMap<>();
 
-    private boolean wasOff;
+    private boolean online = true;
     private int ticksUntilUpdate;
 
     public ContainerLevelTerminal(final InventoryPlayer ip, final ITerminalHost monitorable) {
@@ -66,30 +66,27 @@ public class ContainerLevelTerminal extends FCBaseContainer {
             return;
         }
 
-        if (!node.isActive()) {
-            if (!wasOff) {
-                SPacketLevelTerminalUpdate update = new SPacketLevelTerminalUpdate();
-
-                update.addDisconnectEntry();
-                wasOff = true;
-                FluidCraft.proxy.netHandler.sendTo(update, (EntityPlayerMP) this.getPlayerInv().player);
-            }
-            return;
+        final boolean active = node.isActive();
+        SPacketLevelTerminalUpdate update = null;
+        if (active != online) {
+            online = active;
+            ticksUntilUpdate = 0;
+            update = new SPacketLevelTerminalUpdate();
+            update.addConnectionEntry(online);
         }
-        wasOff = false;
 
-        if (--ticksUntilUpdate <= 0) {
+        if (active && --ticksUntilUpdate <= 0) {
             ticksUntilUpdate = 20;
-            SPacketLevelTerminalUpdate update = updateList(node.getGrid());
-            if (update != null) {
-                FluidCraft.proxy.netHandler.sendTo(update, (EntityPlayerMP) this.getPlayerInv().player);
-            }
+            update = updateList(node.getGrid(), update);
+        }
+
+        if (update != null) {
+            FluidCraft.proxy.netHandler.sendTo(update, (EntityPlayerMP) this.getPlayerInv().player);
         }
     }
 
     @Nullable
-    private SPacketLevelTerminalUpdate updateList(IGrid grid) {
-        SPacketLevelTerminalUpdate update = null;
+    private SPacketLevelTerminalUpdate updateList(IGrid grid, @Nullable SPacketLevelTerminalUpdate update) {
         var supported = LevelTerminalRegistry.instance().getSupportedClasses();
         Set<IGridHost> visited = new HashSet<>();
 

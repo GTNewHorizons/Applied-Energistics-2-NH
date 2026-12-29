@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
 import com.glodblock.github.client.gui.GuiLevelTerminal;
@@ -41,7 +42,8 @@ public class SPacketLevelTerminalUpdate implements IMessage {
                 case ADD -> this.commands.add(new PacketAdd(buf));
                 case REMOVE -> this.commands.add(new PacketRemove(buf));
                 case RENAME -> this.commands.add(new PacketRename(buf));
-                case DISCONNECT -> this.commands.add(new PacketDisconnect(buf));
+                case DISCONNECT, RECONNECT -> this.commands
+                        .add(new PacketConnection(buf, type == PacketType.RECONNECT));
                 case OVERWRITE_SLOT -> this.commands.add(new PacketOverwriteSlot(buf));
                 case OVERWITE_ALL_SLOT -> this.commands.add(new PacketOverwirteAllSlot(buf));
             }
@@ -89,8 +91,8 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         this.commands.add(new PacketRename(id, newName));
     }
 
-    public void addDisconnectEntry() {
-        this.commands.add(new PacketDisconnect());
+    public void addConnectionEntry(boolean online) {
+        this.commands.add(new PacketConnection(online));
     }
 
     public void addOverwriteSlotEntry(long id, int index, LevelItemInfo info) {
@@ -123,6 +125,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         DISCONNECT,
         OVERWRITE_SLOT,
         OVERWITE_ALL_SLOT,
+        RECONNECT,
     }
 
     public abstract static class PacketEntry {
@@ -264,19 +267,24 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         }
     }
 
-    public static class PacketDisconnect extends PacketEntry {
+    @NullMarked
+    public static class PacketConnection extends PacketEntry {
 
-        PacketDisconnect() {
-            super(0); // Ignored id
+        public final boolean online;
+
+        PacketConnection(boolean online) {
+            super(0);
+            this.online = online;
         }
 
-        PacketDisconnect(ByteBuf buf) {
+        PacketConnection(ByteBuf buf, boolean online) {
             super(buf);
+            this.online = online;
         }
 
         @Override
         protected PacketType getType() {
-            return PacketType.DISCONNECT;
+            return online ? PacketType.RECONNECT : PacketType.DISCONNECT;
         }
     }
 
