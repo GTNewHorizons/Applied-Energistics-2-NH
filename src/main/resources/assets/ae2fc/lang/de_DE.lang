@@ -7,9 +7,6 @@ item.part_fluid_export.name=ME-Flüssigkeits-Exportbus
 item.part_fluid_storage_bus.name=ME-Flüssigkeitsspeicherbus
 item.part_level_terminal.name=ME-Füllstandkonsole
 item.portable_fluid_cell.name=Tragbare Flüssigkeitszelle
-item.wireless_crafting_terminal.name=Drahtlose Fertigungskonsole
-item.infinity_booster_card.name=Unendliche Drahtlosverstärkerkarte
-item.magnet_card.name=Magnetkarte
 item.wireless_level_terminal.name=Füllstands-Handkonsole
 item.wireless_fluid_pattern_terminal.name=Flüssigkeitsschablonen-Handkonsole
 item.wireless_interface_terminal.name=Schnittstellen-Handkonsole
@@ -156,7 +153,6 @@ ae2fc.tooltip.fill_pattern.hint=An
 ae2fc.tooltip.not_fill_pattern.hint=Aus
 ae2fc.tooltip.block_highlight=Block hervorheben
 
-ae2fc.tooltip.magnet_card.configure=Rechtsklick zum Einstellen des Filters. Beim Schleichen rechtsklicken, um den Modus zu wechseln.
 ae2fc.tooltip.magnet_card.off=Magnetkarte
 ae2fc.tooltip.magnet_card.off.hint=Aus
 ae2fc.tooltip.magnet_card.inv=Magnetkarte

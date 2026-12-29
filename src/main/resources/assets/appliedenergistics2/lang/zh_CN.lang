@@ -182,6 +182,7 @@ gui.appliedenergistics2.QuartzCuttingKnife=石英切割刀
 gui.appliedenergistics2.Inscriber=压印器
 gui.appliedenergistics2.Wireless=无线访问点
 gui.appliedenergistics2.WirelessTerminal=无线终端
+gui.appliedenergistics2.MagnetCardTooltip=右键设置过滤，潜行右键切换模式
 gui.appliedenergistics2.NoPermissions=无选定权限
 gui.appliedenergistics2.SecurityCardEditor=身份卡编辑
 gui.appliedenergistics2.Encoded=已编码
@@ -874,6 +875,9 @@ item.appliedenergistics2.ToolMemoryCard.name=内存卡
 item.appliedenergistics2.ToolPriorityCard.name=Priority Card
 item.appliedenergistics2.ToolColorApplicator.name=染色器
 item.appliedenergistics2.ToolWirelessTerminal.name=无线终端
+item.appliedenergistics2.ToolWirelessCraftingTerminal.name=无线合成终端
+item.appliedenergistics2.ItemInfinityBoosterCard.name=量子无限增幅器
+item.appliedenergistics2.ItemMagnetCard.name=磁场增幅卡
 item.appliedenergistics2.ToolBiometricCard.name=身份卡
 
 item.appliedenergistics2.ToolDebugCard.name=Dev.调试卡

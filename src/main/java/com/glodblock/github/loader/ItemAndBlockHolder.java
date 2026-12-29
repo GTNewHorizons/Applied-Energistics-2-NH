@@ -28,7 +28,6 @@ import com.glodblock.github.common.item.ItemFluidPacket;
 import com.glodblock.github.common.item.ItemFluidStorageHousing;
 import com.glodblock.github.common.item.ItemFluidVoidStorageCell;
 import com.glodblock.github.common.item.ItemInfinityWaterStorageCell;
-import com.glodblock.github.common.item.ItemMagnetCard;
 import com.glodblock.github.common.item.ItemMultiFluidStorageCell;
 import com.glodblock.github.common.item.ItemPartFluidInterface;
 import com.glodblock.github.common.item.ItemPartFluidP2PInterface;
@@ -36,12 +35,10 @@ import com.glodblock.github.common.item.ItemPartFluidStorageBus;
 import com.glodblock.github.common.item.ItemPartLevelTerminal;
 import com.glodblock.github.common.item.ItemPortableFluidCell;
 import com.glodblock.github.common.item.ItemQuantumBridgeCard;
-import com.glodblock.github.common.item.ItemWirelessCraftingTerminal;
 import com.glodblock.github.common.item.ItemWirelessInterfaceTerminal;
 import com.glodblock.github.common.item.ItemWirelessLevelTerminal;
 import com.glodblock.github.common.item.ItemWirelessPatternTerminal;
 import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
-import com.glodblock.github.common.item.ItemWirelessUpgradeCard;
 import com.glodblock.github.common.storage.CellType;
 import com.glodblock.github.util.NameConst;
 
@@ -70,7 +67,6 @@ public class ItemAndBlockHolder {
     public static ItemFluidExportBus FLUID_EXPORT_BUS = new ItemFluidExportBus().register();
     public static ItemPartFluidStorageBus FLUID_STORAGE_BUS = new ItemPartFluidStorageBus().register();
     public static ItemPortableFluidCell PORTABLE_FLUID_CELL = new ItemPortableFluidCell().register();
-    public static ItemWirelessCraftingTerminal WIRELESS_CRAFTING_TERM = new ItemWirelessCraftingTerminal().register();
     public static ItemWirelessLevelTerminal WIRELESS_LEVEL_TERM = new ItemWirelessLevelTerminal().register();
     public static ItemWirelessPatternTerminal WIRELESS_PATTERN_TERM = new ItemWirelessPatternTerminal().register();
     public static ItemWirelessUltraTerminal WIRELESS_ULTRA_TERM = new ItemWirelessUltraTerminal().register();
@@ -142,9 +138,6 @@ public class ItemAndBlockHolder {
 
     public static ItemEnergyCard ENERGY_CARD = new ItemEnergyCard().register();
     public static ItemQuantumBridgeCard QUANTUM_BRIDGE_CARD = new ItemQuantumBridgeCard().register();
-    public static ItemWirelessUpgradeCard INFINITY_BOOSTER_CARD = new ItemWirelessUpgradeCard(
-            NameConst.ITEM_INFINITY_BOOSTER_CARD).register();
-    public static ItemWirelessUpgradeCard MAGNET_CARD = new ItemMagnetCard().register();
 
     public static void loadSetting() {
         if (!Config.fluidCells) return;

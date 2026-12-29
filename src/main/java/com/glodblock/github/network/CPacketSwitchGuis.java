@@ -11,7 +11,6 @@ import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.jspecify.annotations.Nullable;
 
 import com.glodblock.github.FluidCraft;
-import com.glodblock.github.common.item.ItemWirelessCraftingTerminal;
 import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
 import com.glodblock.github.common.parts.PartFluidInterface;
 import com.glodblock.github.common.parts.PartFluidP2PInterface;
@@ -30,6 +29,7 @@ import appeng.container.PrimaryGui;
 import appeng.container.interfaces.IContainerSubGui;
 import appeng.core.sync.GuiBridge;
 import appeng.helpers.ICustomButtonProvider;
+import appeng.items.tools.powered.ToolWirelessCraftingTerminal;
 import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -80,7 +80,7 @@ public class CPacketSwitchGuis implements IMessage {
             if (message.switchTerminal) {
                 ImmutablePair<Integer, ItemStack> temp = getTerminalToSwitch(player, cont, message.mode);
                 if (temp == null) return null;
-                if (temp.getRight().getItem() instanceof ItemWirelessCraftingTerminal) {
+                if (temp.getRight().getItem() instanceof ToolWirelessCraftingTerminal) {
                     if (AEApi.instance().registries().wireless().performCheck(temp.getRight(), player)) {
                         Platform.openGUI(player, null, null, GuiBridge.GUI_CRAFTING_TERMINAL, temp.getLeft());
                     }

@@ -17,8 +17,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemPotion;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidContainerRegistry;
@@ -32,7 +30,6 @@ import org.apache.commons.lang3.tuple.MutablePair;
 import com.glodblock.github.common.item.ItemBaseWirelessTerminal;
 import com.glodblock.github.common.item.ItemFluidDrop;
 import com.glodblock.github.common.item.ItemFluidPacket;
-import com.glodblock.github.common.item.ItemWirelessCraftingTerminal;
 import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
 import com.glodblock.github.inventory.IAEFluidTank;
 import com.glodblock.github.inventory.item.IFluidPortableCell;
@@ -53,6 +50,7 @@ import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.util.DimensionalCoord;
 import appeng.container.AEBaseContainer;
+import appeng.items.tools.powered.ToolWirelessCraftingTerminal;
 import appeng.items.tools.powered.ToolWirelessTerminal;
 import appeng.me.storage.NullInventory;
 import appeng.util.Platform;
@@ -173,7 +171,7 @@ public final class Util {
                 .findWirelessTerminal(player, stack -> stack.getItem() instanceof ItemWirelessUltraTerminal);
         if (terminal == null && mode == UltraTerminalModes.CRAFTING) {
             terminal = PlayerInventoryUtil
-                    .findWirelessTerminal(player, stack -> stack.getItem() instanceof ItemWirelessCraftingTerminal);
+                    .findWirelessTerminal(player, stack -> stack.getItem() instanceof ToolWirelessCraftingTerminal);
         }
         return terminal == null ? null : new ImmutablePair<>(terminal.firstInt(), terminal.second());
     }
@@ -287,18 +285,6 @@ public final class Util {
         } catch (Exception e) {
             return "";
         }
-    }
-
-    public static void migrateWirelessInventory(NBTTagCompound tag, String oldKey, String key) {
-        if (!tag.hasKey(oldKey, NBT.TAG_LIST)) return;
-        NBTTagList slots = tag.getTagList(oldKey, NBT.TAG_COMPOUND);
-        NBTTagCompound inventory = new NBTTagCompound();
-        for (int i = 0; i < slots.tagCount(); i++) {
-            NBTTagCompound entry = slots.getCompoundTagAt(i);
-            inventory.setTag("#" + entry.getInteger("Slot"), entry);
-        }
-        tag.removeTag(oldKey);
-        tag.setTag(key, inventory);
     }
 
     public static void writeItemStackToNBT(ItemStack itemStack, NBTTagCompound tag) {

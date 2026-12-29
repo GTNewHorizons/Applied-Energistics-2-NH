@@ -40,7 +40,6 @@ public class NameConst {
     public static final String ITEM_INFINITY_WATER_FLUID_STORAGE = ITEM_INFINITY_FLUID_STORAGE + ".water";
     public static final String ITEM_CREATIVE_FLUID_STORAGE = "creative_" + ITEM_FLUID_STORAGE;
     public static final String ITEM_FLUID_PORTABLE_CELL = "portable_fluid_cell";
-    public static final String ITEM_WIRELESS_CRAFTING_TERMINAL = "wireless_crafting_terminal";
     public static final String ITEM_WIRELESS_INTERFACE_TERMINAL = "wireless_interface_terminal";
     public static final String ITEM_WIRELESS_LEVEL_TERMINAL = "wireless_level_terminal";
     public static final String ITEM_WIRELESS_ULTRA_TERMINAL = "wireless_ultra_terminal";
@@ -48,8 +47,6 @@ public class NameConst {
     public static final String ITEM_FLUID_PART = "fluid_part";
     public static final String ITEM_FLUID_STORAGE_HOUSING = "fluid_storage_housing";
     public static final String ITEM_QUANTUM_BRIDGE_CARD = "quantum_bridge_card";
-    public static final String ITEM_INFINITY_BOOSTER_CARD = "infinity_booster_card";
-    public static final String ITEM_MAGNET_CARD = "magnet_card";
     public static final String ITEM_ENERGY_CARD = "energy_card";
     public static final String ITEM_PART_FLUID_FORMATION_PLANE = "part_fluid_formation_plane";
     public static final String ITEM_PART_FLUID_ANNIHILATION_PLANE = "part_fluid_annihilation_plane";
@@ -107,7 +104,6 @@ public class NameConst {
     public static final String TT_ULTRA_TERMINAL_RESTOCK_ON = TT_ULTRA_TERMINAL_RESTOCK + ".on";
     public static final String TT_ULTRA_TERMINAL_RESTOCK_OFF = TT_ULTRA_TERMINAL_RESTOCK + ".off";
 
-    public static final String TT_MAGNET_CARD_CONFIG = TT_KEY + "magnet_card.configure";
     public static final String TT_MAGNET_CARD_OREDICT = TT_KEY + "magnet_card.oreDictFilter";
 
     public static final String WAILA_KEY = FluidCraft.MODID + ".waila.";

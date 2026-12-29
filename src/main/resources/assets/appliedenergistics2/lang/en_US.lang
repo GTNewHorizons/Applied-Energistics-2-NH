@@ -283,6 +283,7 @@ gui.appliedenergistics2.AdvancedInscriberLockOff=Unlocked - Can be removed with 
 gui.appliedenergistics2.AdvancedInscriberLockNote=If no process is ongoing and the middle slot is empty
 gui.appliedenergistics2.Wireless=Wireless Access Point
 gui.appliedenergistics2.WirelessTerminal=Wireless Term
+gui.appliedenergistics2.MagnetCardTooltip=Right-click to edit the filter. Sneak and right-click to switch modes.
 gui.appliedenergistics2.NoPermissions=No Permissions Selected
 gui.appliedenergistics2.SecurityCardEditor=Biometric Card Editor
 gui.appliedenergistics2.Encoded=Encoded
@@ -1182,6 +1183,9 @@ item.appliedenergistics2.ToolPriorityCard.name=Priority Card
 item.appliedenergistics2.ToolColorApplicator.name=Color Applicator
 item.appliedenergistics2.ToolColorizer.name=Colorizer
 item.appliedenergistics2.ToolWirelessTerminal.name=Wireless Terminal
+item.appliedenergistics2.ToolWirelessCraftingTerminal.name=Wireless Crafting Terminal
+item.appliedenergistics2.ItemInfinityBoosterCard.name=Infinity Booster Card
+item.appliedenergistics2.ItemMagnetCard.name=Magnet Card
 item.appliedenergistics2.ToolBiometricCard.name=Biometric Card
 
 item.appliedenergistics2.ToolDebugCard.name=Dev.DebugCard

@@ -1,4 +1,4 @@
-package com.glodblock.github.common.item;
+package appeng.items.tools.powered;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -6,33 +6,18 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants.NBT;
 
-import com.glodblock.github.FluidCraft;
-import com.glodblock.github.common.tabs.FluidCraftingTabs;
-import com.glodblock.github.loader.IRegister;
-import com.glodblock.github.util.NameConst;
-import com.glodblock.github.util.Util;
-
-import appeng.api.AEApi;
+import appeng.api.implementations.guiobjects.IGuiItem;
 import appeng.api.implementations.guiobjects.IGuiItemObject;
 import appeng.core.sync.GuiBridge;
 import appeng.items.contents.WirelessCraftingTerminalGuiObject;
-import cpw.mods.fml.common.registry.GameRegistry;
+import appeng.tile.inventory.AppEngInternalInventory;
+import appeng.util.Platform;
 
-public class ItemWirelessCraftingTerminal extends ItemBaseWirelessTerminal
-        implements IRegister<ItemWirelessCraftingTerminal> {
-
-    public ItemWirelessCraftingTerminal() {
-        super(GuiBridge.GUI_CRAFTING_TERMINAL);
-        setUnlocalizedName(NameConst.ITEM_WIRELESS_CRAFTING_TERMINAL);
-        setTextureName(FluidCraft.resource(NameConst.ITEM_WIRELESS_CRAFTING_TERMINAL).toString());
-    }
+public class ToolWirelessCraftingTerminal extends ToolWirelessTerminal implements IGuiItem {
 
     @Override
-    public ItemWirelessCraftingTerminal register() {
-        GameRegistry.registerItem(this, NameConst.ITEM_WIRELESS_CRAFTING_TERMINAL, FluidCraft.MODID);
-        AEApi.instance().registries().wireless().registerWirelessHandler(this);
-        setCreativeTab(FluidCraftingTabs.INSTANCE);
-        return this;
+    public void openGui(ItemStack stack, World world, EntityPlayer player, Object mode) {
+        Platform.openGUI(player, null, null, GuiBridge.GUI_CRAFTING_TERMINAL);
     }
 
     @Override
@@ -67,6 +52,6 @@ public class ItemWirelessCraftingTerminal extends ItemBaseWirelessTerminal
         if (getAECurrentPower(stack) > capacity) tag.setDouble("internalCurrentPower", capacity);
         if (tag.getDouble("internalMaxPower") > capacity) tag.setDouble("internalMaxPower", capacity);
 
-        Util.migrateWirelessInventory(tag, "CraftingMatrix", "crafting");
+        AppEngInternalInventory.migrateLegacyInventory(tag, "CraftingMatrix", "crafting");
     }
 }

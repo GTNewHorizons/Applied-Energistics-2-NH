@@ -1,7 +1,3 @@
-item.wireless_crafting_terminal.name=Terminal inalámbrico de fabricación
-item.infinity_booster_card.name=Tarjeta de alcance infinito
-item.magnet_card.name=Tarjeta de imán
-ae2fc.tooltip.magnet_card.configure=Clic derecho para editar el filtro. Agáchate y haz clic derecho para cambiar de modo.
 ae2fc.tooltip.magnet_card.off.hint=Desactivado
 ae2fc.tooltip.magnet_card.inv.hint=Recoger en el inventario
 ae2fc.tooltip.magnet_card.me.hint=Recoger en la red ME

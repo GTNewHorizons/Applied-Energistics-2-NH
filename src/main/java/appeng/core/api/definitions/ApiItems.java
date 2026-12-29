@@ -22,7 +22,9 @@ import appeng.items.materials.MaterialType;
 import appeng.items.misc.ItemCrystalSeed;
 import appeng.items.misc.ItemEncodedPattern;
 import appeng.items.misc.ItemEncodedUltimatePattern;
+import appeng.items.misc.ItemInfinityBoosterCard;
 import appeng.items.misc.ItemMEStackPacket;
+import appeng.items.misc.ItemMagnetCard;
 import appeng.items.misc.ItemPaintBall;
 import appeng.items.misc.ItemTunnelPattern;
 import appeng.items.parts.ItemFacade;
@@ -47,6 +49,7 @@ import appeng.items.tools.powered.ToolColorApplicator;
 import appeng.items.tools.powered.ToolEntropyManipulator;
 import appeng.items.tools.powered.ToolMassCannon;
 import appeng.items.tools.powered.ToolPortableCell;
+import appeng.items.tools.powered.ToolWirelessCraftingTerminal;
 import appeng.items.tools.powered.ToolWirelessTerminal;
 import appeng.items.tools.quartz.ToolQuartzAxe;
 import appeng.items.tools.quartz.ToolQuartzCuttingKnife;
@@ -79,6 +82,9 @@ public final class ApiItems implements IItems {
 
     private final IItemDefinition entropyManipulator;
     private final IItemDefinition wirelessTerminal;
+    private final IItemDefinition wirelessCraftingTerminal;
+    private final IItemDefinition infinityBoosterCard;
+    private final IItemDefinition magnetCard;
     private final IItemDefinition biometricCard;
     private final IItemDefinition chargedStaff;
     private final IItemDefinition massCannon;
@@ -156,6 +162,9 @@ public final class ApiItems implements IItems {
 
         this.entropyManipulator = constructor.registerItemDefinition(new ToolEntropyManipulator());
         this.wirelessTerminal = constructor.registerItemDefinition(new ToolWirelessTerminal());
+        this.wirelessCraftingTerminal = constructor.registerItemDefinition(new ToolWirelessCraftingTerminal());
+        this.infinityBoosterCard = constructor.registerItemDefinition(new ItemInfinityBoosterCard());
+        this.magnetCard = constructor.registerItemDefinition(new ItemMagnetCard());
         this.biometricCard = constructor.registerItemDefinition(new ToolBiometricCard());
         this.chargedStaff = constructor.registerItemDefinition(new ToolChargedStaff());
         this.massCannon = constructor.registerItemDefinition(new ToolMassCannon());
@@ -297,6 +306,21 @@ public final class ApiItems implements IItems {
     @Override
     public IItemDefinition wirelessTerminal() {
         return this.wirelessTerminal;
+    }
+
+    @Override
+    public IItemDefinition wirelessCraftingTerminal() {
+        return this.wirelessCraftingTerminal;
+    }
+
+    @Override
+    public IItemDefinition infinityBoosterCard() {
+        return this.infinityBoosterCard;
+    }
+
+    @Override
+    public IItemDefinition magnetCard() {
+        return this.magnetCard;
     }
 
     @Override

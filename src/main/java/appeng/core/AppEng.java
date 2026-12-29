@@ -20,6 +20,8 @@ import org.jspecify.annotations.NonNull;
 
 import com.google.common.base.Stopwatch;
 
+import appeng.api.AEApi;
+import appeng.api.definitions.IItems;
 import appeng.api.events.LocatableEventAnnounce;
 import appeng.api.events.LocatableEventAnnounce.LocatableEvent;
 import appeng.api.storage.data.AEStackTypeRegistry;
@@ -52,6 +54,7 @@ import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.Mod.EventHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLInterModComms;
+import cpw.mods.fml.common.event.FMLMissingMappingsEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerAboutToStartEvent;
@@ -59,6 +62,7 @@ import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.registry.GameRegistry;
 
 @Mod(
         modid = AppEng.MOD_ID,
@@ -231,6 +235,23 @@ public final class AppEng {
         if (Platform.isPosteaLoaded) {
             if (Platform.isAE2FCLoaded) ae2fcConvertor.postLoad();
             if (Platform.isThaumicEnergisticsLoaded) ThEConvertor.postLoad();
+        }
+    }
+
+    @EventHandler
+    private void onMissingMappings(final FMLMissingMappingsEvent event) {
+        final IItems items = AEApi.instance().definitions().items();
+        for (final FMLMissingMappingsEvent.MissingMapping mapping : event.getAll()) {
+            if (mapping.type != GameRegistry.Type.ITEM) continue;
+            switch (mapping.name) {
+                case "ae2wct:wirelessCraftingTerminal", "ae2fc:wirelessCraftingTerminal", "ae2fc:wireless_crafting_terminal" -> items
+                        .wirelessCraftingTerminal().maybeItem().asSet().forEach(mapping::remap);
+                case "ae2wct:infinityBoosterCard", "ae2fc:infinityBoosterCard", "ae2fc:infinity_booster_card" -> items
+                        .infinityBoosterCard().maybeItem().asSet().forEach(mapping::remap);
+                case "ae2wct:magnetCard", "ae2fc:magnetCard", "ae2fc:magnet_card" -> items.magnetCard().maybeItem()
+                        .asSet().forEach(mapping::remap);
+                case "ae2wct:infinityBoosterIcon", "ae2wct:boosterBG" -> mapping.ignore();
+            }
         }
     }
 

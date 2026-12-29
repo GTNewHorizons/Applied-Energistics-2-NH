@@ -7,9 +7,6 @@ item.part_fluid_export.name=ME Fluid Export Bus
 item.part_fluid_storage_bus.name=ME Fluid Storage Bus
 item.part_level_terminal.name=ME Level Terminal
 item.portable_fluid_cell.name=Portable Fluid Cell
-item.wireless_crafting_terminal.name=Wireless Crafting Terminal
-item.infinity_booster_card.name=Infinity Booster Card
-item.magnet_card.name=Magnet Card
 item.wireless_level_terminal.name=Wireless Level Terminal
 item.wireless_fluid_pattern_terminal.name=Wireless Pattern Terminal
 item.wireless_interface_terminal.name=Wireless Interface Terminal
@@ -168,7 +165,6 @@ ae2fc.tooltip.level_terminal.hint_rename=§6SHIFT§8 - §7Rename
 ae2fc.tooltip.level_terminal.hint_open_gui=§6CTRL§8 - §7Open GUI
 ae2fc.tooltip.level_terminal.hint_other_dimension=§eCannot perform any action: target is in another dimension
 
-ae2fc.tooltip.magnet_card.configure=Right-click to edit the filter. Sneak and right-click to switch modes.
 ae2fc.tooltip.magnet_card.off=Magnet Card
 ae2fc.tooltip.magnet_card.off.hint=Off
 ae2fc.tooltip.magnet_card.inv=Magnet Card

@@ -14,10 +14,10 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerPickupXpEvent;
 
-import com.glodblock.github.common.item.ItemMagnetCard;
 import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
 
 import appeng.entity.EntityFloatingItem;
+import appeng.items.misc.ItemMagnetCard;
 import appeng.util.Platform;
 
 public class WirelessMagnet {

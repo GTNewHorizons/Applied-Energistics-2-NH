@@ -1,5 +1,6 @@
-package com.glodblock.github.common.item;
+package appeng.items.misc;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -16,16 +17,20 @@ import com.glodblock.github.inventory.item.WirelessMagnet;
 import com.glodblock.github.inventory.item.WirelessMagnetCardFilterInventory;
 import com.glodblock.github.util.BlockPos;
 import com.glodblock.github.util.NameConst;
-import com.glodblock.github.util.Util;
 
+import appeng.core.features.AEFeature;
+import appeng.core.localization.GuiText;
+import appeng.items.AEBaseItem;
+import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
-public class ItemMagnetCard extends ItemWirelessUpgradeCard implements IItemInventory {
+public class ItemMagnetCard extends AEBaseItem implements IItemInventory {
 
     public ItemMagnetCard() {
-        super(NameConst.ITEM_MAGNET_CARD);
+        setFeature(EnumSet.of(AEFeature.WirelessAccessTerminal));
+        setMaxStackSize(1);
     }
 
     @Override
@@ -50,19 +55,20 @@ public class ItemMagnetCard extends ItemWirelessUpgradeCard implements IItemInve
     public WirelessMagnetCardFilterInventory getInventory(ItemStack stack, World world, int x, int y, int z,
             EntityPlayer player) {
         if (stack.getItemDamage() != 0) WirelessMagnet.setMode(stack, WirelessMagnet.getMode(stack));
-        Util.migrateWirelessInventory(Platform.openNbtData(stack), "MagnetFilter", WirelessMagnet.filterKey);
+        AppEngInternalInventory
+                .migrateLegacyInventory(Platform.openNbtData(stack), "MagnetFilter", WirelessMagnet.filterKey);
         return new WirelessMagnetCardFilterInventory(stack, x, null, player);
     }
 
     private static String modeHint(WirelessMagnet.Mode mode) {
-        return NameConst.TT_KEY + NameConst.ITEM_MAGNET_CARD + "." + mode.name().toLowerCase(Locale.ROOT) + ".hint";
+        return NameConst.TT_KEY + "magnet_card." + mode.name().toLowerCase(Locale.ROOT) + ".hint";
     }
 
     @Override
     @SideOnly(Side.CLIENT)
-    public void addInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
+    protected void addCheckedInformation(ItemStack stack, EntityPlayer player, List<String> lines, boolean advanced) {
         lines.add(NameConst.i18n(modeHint(WirelessMagnet.getMode(stack))));
-        lines.add(NameConst.i18n(NameConst.TT_MAGNET_CARD_CONFIG));
+        lines.add(GuiText.MagnetCardTooltip.getLocal());
     }
 
     @Override

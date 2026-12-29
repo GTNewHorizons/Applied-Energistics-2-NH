@@ -78,6 +78,7 @@ public enum GuiText implements Localization {
     SecurityCardEditor,
     NoPermissions,
     WirelessTerminal,
+    MagnetCardTooltip,
     Wireless,
 
     CraftingTerminal,

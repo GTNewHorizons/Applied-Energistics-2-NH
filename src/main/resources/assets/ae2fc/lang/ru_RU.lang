@@ -7,9 +7,6 @@ item.part_fluid_export.name=МЭ жидкостная шина экспорта
 item.part_fluid_storage_bus.name=МЭ жидкостная шина хранения
 item.part_level_terminal.name=МЭ терминал регуляторов уровня
 item.portable_fluid_cell.name=Переносная жидкостная ячейка
-item.wireless_crafting_terminal.name=Беспроводной терминал создания
-item.infinity_booster_card.name=Карта бесконечного радиуса действия
-item.magnet_card.name=Магнитная карта
 item.wireless_level_terminal.name=Беспроводной терминал уровня
 item.wireless_fluid_pattern_terminal.name=Беспроводной жидкостный терминал шаблонов
 item.wireless_interface_terminal.name=Беспроводной терминал интерфейсов
@@ -156,7 +153,6 @@ ae2fc.tooltip.fill_pattern.hint=Включено
 ae2fc.tooltip.not_fill_pattern.hint=Отключено
 ae2fc.tooltip.block_highlight=Подсветить блок
 
-ae2fc.tooltip.magnet_card.configure=ПКМ для настройки фильтра. Shift + ПКМ для смены режима.
 ae2fc.tooltip.magnet_card.off=Магнитная карта
 ae2fc.tooltip.magnet_card.off.hint=Откл.
 ae2fc.tooltip.magnet_card.inv=Магнитная карта

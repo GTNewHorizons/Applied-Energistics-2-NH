@@ -7,9 +7,6 @@ item.part_fluid_export.name=ME流体输出总线
 item.part_fluid_storage_bus.name=ME流体存储总线
 item.part_level_terminal.name=ME Level Terminal
 item.portable_fluid_cell.name=便携流体单元
-item.wireless_crafting_terminal.name=无线合成终端
-item.infinity_booster_card.name=量子无限增幅器
-item.magnet_card.name=磁场增幅卡
 item.wireless_level_terminal.name=Wireless Level Terminal
 item.wireless_fluid_pattern_terminal.name=无线样板终端
 item.wireless_interface_terminal.name=无线接口终端
@@ -150,7 +147,6 @@ ae2fc.tooltip.fill_pattern.hint=启用
 ae2fc.tooltip.not_fill_pattern.hint=禁用
 ae2fc.tooltip.block_highlight=Highlight Block
 
-ae2fc.tooltip.magnet_card.configure=右键设置过滤，潜行右键切换模式
 ae2fc.tooltip.magnet_card.off=磁场增幅卡
 ae2fc.tooltip.magnet_card.off.hint=关闭
 ae2fc.tooltip.magnet_card.inv=磁场增幅卡

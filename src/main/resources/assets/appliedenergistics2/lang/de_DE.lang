@@ -180,6 +180,7 @@ gui.appliedenergistics2.QuartzCuttingKnife=Quarzmeißel
 gui.appliedenergistics2.Inscriber=Gravurdrucker
 gui.appliedenergistics2.Wireless=Drahtloser Zugangspunkt
 gui.appliedenergistics2.WirelessTerminal=Drahtloskonsole
+gui.appliedenergistics2.MagnetCardTooltip=Rechtsklick zum Einstellen des Filters. Beim Schleichen rechtsklicken, um den Modus zu wechseln.
 gui.appliedenergistics2.NoPermissions=Keine Erlaubnis ausgewählt
 gui.appliedenergistics2.SecurityCardEditor=Biometrischer Karteneditor
 gui.appliedenergistics2.Encoded=Verschlüsselt
@@ -875,6 +876,9 @@ item.appliedenergistics2.ToolMemoryCard.name=Speicherkarte
 item.appliedenergistics2.ToolPriorityCard.name=Priority Card
 item.appliedenergistics2.ToolColorApplicator.name=Farbapplikator
 item.appliedenergistics2.ToolWirelessTerminal.name=Drahtlose Zugangskonsole
+item.appliedenergistics2.ToolWirelessCraftingTerminal.name=Drahtlose Fertigungskonsole
+item.appliedenergistics2.ItemInfinityBoosterCard.name=Unendliche Drahtlosverstärkerkarte
+item.appliedenergistics2.ItemMagnetCard.name=Magnetkarte
 item.appliedenergistics2.ToolBiometricCard.name=Biometriekarte
 
 item.appliedenergistics2.ToolDebugCard.name=Dev.Debug-Karte

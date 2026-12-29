@@ -19,11 +19,9 @@ import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
-import cpw.mods.fml.common.event.FMLMissingMappingsEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.network.NetworkRegistry;
-import cpw.mods.fml.common.registry.GameRegistry;
 
 @Mod(
         modid = FluidCraft.MODID,
@@ -85,21 +83,6 @@ public class FluidCraft {
     @Mod.EventHandler
     public void onLoadComplete(FMLLoadCompleteEvent event) {
         proxy.onLoadComplete(event);
-    }
-
-    @Mod.EventHandler
-    public void onMissingMappings(FMLMissingMappingsEvent event) {
-        for (FMLMissingMappingsEvent.MissingMapping mapping : event.getAll()) {
-            if (mapping.type != GameRegistry.Type.ITEM) continue;
-            switch (mapping.name) {
-                case "ae2wct:wirelessCraftingTerminal", "ae2fc:wirelessCraftingTerminal" -> mapping
-                        .remap(ItemAndBlockHolder.WIRELESS_CRAFTING_TERM);
-                case "ae2wct:infinityBoosterCard", "ae2fc:infinityBoosterCard" -> mapping
-                        .remap(ItemAndBlockHolder.INFINITY_BOOSTER_CARD);
-                case "ae2wct:magnetCard", "ae2fc:magnetCard" -> mapping.remap(ItemAndBlockHolder.MAGNET_CARD);
-                case "ae2wct:infinityBoosterIcon", "ae2wct:boosterBG" -> mapping.ignore();
-            }
-        }
     }
 
     public static ResourceLocation resource(String path) {
