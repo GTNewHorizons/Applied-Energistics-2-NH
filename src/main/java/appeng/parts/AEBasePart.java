@@ -39,6 +39,7 @@ import org.jspecify.annotations.NonNull;
 import com.google.common.base.Preconditions;
 
 import appeng.api.AEApi;
+import appeng.api.config.SecurityPermissions;
 import appeng.api.config.Upgrades;
 import appeng.api.definitions.IDefinitions;
 import appeng.api.implementations.IUpgradeableHost;
@@ -67,7 +68,9 @@ import appeng.helpers.IOreFilterable;
 import appeng.helpers.IPriorityHost;
 import appeng.items.tools.ToolMemoryCard;
 import appeng.items.tools.ToolPriorityCard;
+import appeng.items.tools.powered.ToolColorApplicator;
 import appeng.items.tools.quartz.ToolQuartzCuttingKnife;
+import appeng.me.GridAccessException;
 import appeng.me.helpers.AENetworkProxy;
 import appeng.me.helpers.IGridProxyable;
 import appeng.parts.automation.UpgradeInventory;
@@ -125,10 +128,39 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
     }
 
     protected AEColor getColor() {
-        if (this.host == null) {
-            return AEColor.Transparent;
-        }
-        return this.host.getColor();
+        final AEColor color = this.proxy.getColor();
+        return color == AEColor.Transparent && this.host != null ? this.host.getColor() : color;
+    }
+
+    public boolean supportsPartColor() {
+        return false;
+    }
+
+    protected boolean matchesCableColor() {
+        return this.host == null || this.proxy.getColor().matches(this.host.getColor());
+    }
+
+    public boolean changeColor(final AEColor color, final EntityPlayer who) {
+        return this.supportsPartColor() && this.applyColor(color, who, this.is);
+    }
+
+    protected boolean applyColor(final AEColor color, final EntityPlayer who, final ItemStack stack) {
+        if (who == null || this.proxy.getColor() == color) return false;
+        if (Platform.isClient()) return true;
+
+        final IPart center = this.host.getPart(ForgeDirection.UNKNOWN);
+        final AENetworkProxy network = center instanceof AEBasePart cable ? cable.getProxy() : this.proxy;
+        try {
+            if (!network.getSecurity().hasPermission(who, SecurityPermissions.BUILD)) return false;
+        } catch (final GridAccessException ignored) {}
+
+        this.setItemStack(stack);
+        this.proxy.setColor(color);
+        ((CableBusContainer) this.host).onColorChanged(this);
+        this.host.markForUpdate();
+        this.host.markForSave();
+        this.host.partChanged();
+        return true;
     }
 
     @Override
@@ -239,11 +271,19 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
     @Override
     public void readFromNBT(final NBTTagCompound data) {
         this.proxy.readFromNBT(data);
+        if (this.supportsPartColor()) {
+            this.proxy.setColor(
+                    data.hasKey("paintedColor") ? AEColor.fromOrdinal(data.getByte("paintedColor"))
+                            : AEColor.Transparent);
+        }
     }
 
     @Override
     public void writeToNBT(final NBTTagCompound data) {
         this.proxy.writeToNBT(data);
+        if (this.supportsPartColor() && this.proxy.getColor() != AEColor.Transparent) {
+            data.setByte("paintedColor", (byte) this.proxy.getColor().ordinal());
+        }
     }
 
     @Override
@@ -257,10 +297,17 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
     }
 
     @Override
-    public void writeToStream(final ByteBuf data) throws IOException {}
+    public void writeToStream(final ByteBuf data) throws IOException {
+        if (this.supportsPartColor()) data.writeByte(this.proxy.getColor().ordinal());
+    }
 
     @Override
     public boolean readFromStream(final ByteBuf data) throws IOException {
+        if (this.supportsPartColor()) {
+            final AEColor old = this.proxy.getColor();
+            this.proxy.setColor(AEColor.fromOrdinal(data.readByte()));
+            return old != this.proxy.getColor();
+        }
         return false;
     }
 
@@ -521,6 +568,9 @@ public abstract class AEBasePart implements IPart, IGridProxyable, IActionHost, 
 
     @Override
     public final boolean onActivate(final EntityPlayer player, final Vec3 pos) {
+        if (this.supportsPartColor() && player.getHeldItem() != null
+                && player.getHeldItem().getItem() instanceof ToolColorApplicator)
+            return false;
         if (this.useMemoryCard(player) || useRenamer(player) || usePriorityCard(player)) return true;
 
         return onPartActivate(player, pos);

@@ -35,6 +35,7 @@ import appeng.api.AEApi;
 import appeng.api.config.YesNo;
 import appeng.api.exceptions.FailedConnection;
 import appeng.api.implementations.parts.IPartCable;
+import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
 import appeng.api.parts.IFacadeContainer;
@@ -54,7 +55,6 @@ import appeng.client.render.CableRenderHelper;
 import appeng.core.AELog;
 import appeng.facade.FacadeContainer;
 import appeng.helpers.AEMultiTile;
-import appeng.me.GridConnection;
 import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -196,25 +196,14 @@ public class CableBusContainer extends CableBusStorage implements AEMultiTile, I
                         bp.addToWorld();
                     }
 
-                    final IGridNode cn = this.getCenter().getGridNode();
-                    if (cn != null) {
+                    try {
                         for (final ForgeDirection ins : ForgeDirection.VALID_DIRECTIONS) {
-                            final IPart sbp = this.getPart(ins);
-                            if (sbp != null) {
-                                final IGridNode sn = sbp.getGridNode();
-                                if (sn != null) {
-                                    try {
-                                        new GridConnection(cn, sn, ForgeDirection.UNKNOWN);
-                                    } catch (final FailedConnection e) {
-                                        // ekk!
-
-                                        bp.removeFromWorld();
-                                        this.setCenter(null);
-                                        return null;
-                                    }
-                                }
-                            }
+                            this.updatePartConnection(this.getPart(ins));
                         }
+                    } catch (final FailedConnection e) {
+                        bp.removeFromWorld();
+                        this.setCenter(null);
+                        return null;
                     }
 
                     this.updateConnections();
@@ -239,21 +228,12 @@ public class CableBusContainer extends CableBusStorage implements AEMultiTile, I
                         bp.addToWorld();
                     }
 
-                    if (this.getCenter() != null) {
-                        final IGridNode cn = this.getCenter().getGridNode();
-                        final IGridNode sn = bp.getGridNode();
-
-                        if (cn != null && sn != null) {
-                            try {
-                                new GridConnection(cn, sn, ForgeDirection.UNKNOWN);
-                            } catch (final FailedConnection e) {
-                                // ekk!
-
-                                bp.removeFromWorld();
-                                this.setSide(side, null);
-                                return null;
-                            }
-                        }
+                    try {
+                        this.updatePartConnection(bp);
+                    } catch (final FailedConnection e) {
+                        bp.removeFromWorld();
+                        this.setSide(side, null);
+                        return null;
                     }
 
                     this.updateDynamicRender();
@@ -465,6 +445,49 @@ public class CableBusContainer extends CableBusStorage implements AEMultiTile, I
         }
     }
 
+    private void updatePartConnection(final IPart part) throws FailedConnection {
+        if (part == null || this.getCenter() == null) return;
+        final IGridNode cable = this.getCenter().getGridNode();
+        final IGridNode node = part.getGridNode();
+        if (cable == null || node == null) return;
+
+        if (part instanceof AEBasePart side && side.supportsPartColor()) {
+            final boolean matches = side.matchesCableColor();
+            for (final IGridConnection connection : node.getConnections()) {
+                if (connection.getOtherSide(node) == cable) {
+                    if (!matches) connection.destroy();
+                    return;
+                }
+            }
+            if (!matches) return;
+        }
+        AEApi.instance().createGridConnection(cable, node);
+    }
+
+    private void tryUpdatePartConnection(final IPart part) {
+        try {
+            this.updatePartConnection(part);
+        } catch (final FailedConnection ignored) {}
+    }
+
+    void onColorChanged(final AEBasePart changed) {
+        if (changed != this.getCenter()) {
+            final IGridNode node = changed.getGridNode();
+            if (node != null) {
+                node.updateState();
+                this.tryUpdatePartConnection(changed);
+            }
+            return;
+        }
+
+        this.updateConnections();
+        for (final ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            if (this.getPart(side) instanceof AEBasePart part && part.supportsPartColor()) {
+                this.tryUpdatePartConnection(part);
+            }
+        }
+    }
+
     /**
      * use for FMP
      */
@@ -505,24 +528,7 @@ public class CableBusContainer extends CableBusStorage implements AEMultiTile, I
                 part.addToWorld();
 
                 if (s != ForgeDirection.UNKNOWN) {
-                    final IGridNode sn = part.getGridNode();
-                    if (sn != null) {
-                        // this is a really stupid if statement, why was this
-                        // here?
-                        // if ( !sn.getConnections().iterator().hasNext() )
-
-                        final IPart center = this.getPart(ForgeDirection.UNKNOWN);
-                        if (center != null) {
-                            final IGridNode cn = center.getGridNode();
-                            if (cn != null) {
-                                try {
-                                    AEApi.instance().createGridConnection(cn, sn);
-                                } catch (final FailedConnection e) {
-                                    // ekk
-                                }
-                            }
-                        }
-                    }
+                    this.tryUpdatePartConnection(part);
                 }
             }
         }

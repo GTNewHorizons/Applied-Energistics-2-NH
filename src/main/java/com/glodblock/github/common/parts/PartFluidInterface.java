@@ -9,6 +9,7 @@ import java.util.List;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.IIcon;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
@@ -41,6 +42,7 @@ import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
+import appeng.api.util.AEColor;
 import appeng.helpers.ICustomButtonDataObject;
 import appeng.helpers.ICustomButtonProvider;
 import appeng.parts.misc.PartInterface;
@@ -62,6 +64,12 @@ public class PartFluidInterface extends PartInterface implements IDualHost, ICus
         super(is);
 
         this.customButtonDataObject = new FluidInterfaceButtons(false);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    protected IIcon getPaintedTexture(final AEColor color) {
+        return ItemAndBlockHolder.INTERFACE.getColoredTexture(0, color);
     }
 
     @Override
@@ -132,8 +140,7 @@ public class PartFluidInterface extends PartInterface implements IDualHost, ICus
 
     @Override
     public boolean readFromStream(ByteBuf data) throws IOException {
-        super.readFromStream(data);
-        boolean changed = false;
+        boolean changed = super.readFromStream(data);
         for (int i = 0; i < config.getSizeInventory(); i++) {
             ItemStack stack = ByteBufUtils.readItemStack(data);
             if (!ItemStack.areItemStacksEqual(stack, config.getStackInSlot(i))) {

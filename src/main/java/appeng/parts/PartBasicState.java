@@ -18,12 +18,15 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import appeng.api.AEApi;
 import appeng.api.implementations.IPowerChannelState;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.events.MENetworkChannelsChanged;
 import appeng.api.networking.events.MENetworkEventSubscribe;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.parts.IPartRenderHelper;
+import appeng.api.util.AEColor;
+import appeng.block.misc.BlockInterface;
 import appeng.client.texture.CableBusTextures;
 import appeng.me.GridAccessException;
 import cpw.mods.fml.relauncher.Side;
@@ -51,6 +54,13 @@ public abstract class PartBasicState extends AEBasePart implements IPowerChannel
     @MENetworkEventSubscribe
     public void powerRender(final MENetworkPowerStatusChange c) {
         this.getHost().markForUpdate();
+    }
+
+    @SideOnly(Side.CLIENT)
+    protected IIcon getPaintedTexture(final AEColor color) {
+        final BlockInterface block = (BlockInterface) AEApi.instance().definitions().blocks().iface().maybeBlock()
+                .get();
+        return block.getRenderTexture(-1, color);
     }
 
     @SideOnly(Side.CLIENT)

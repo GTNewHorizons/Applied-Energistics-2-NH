@@ -19,6 +19,7 @@ import appeng.api.storage.IMENetworkInventory;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
+import appeng.api.util.AEColor;
 import appeng.me.cache.NetworkMonitor;
 import appeng.util.item.ItemFilterList;
 import appeng.util.item.NetworkItemList;
@@ -31,6 +32,7 @@ public class StorageBusInventoryHandler<T extends IAEStack<T>> extends MEInvento
     private final TileTarget target;
     private final ForgeDirection targetSide;
     private final IMEInventory<T> inventory;
+    private Supplier<AEColor> color = () -> AEColor.Transparent;
     private boolean retired;
 
     public StorageBusInventoryHandler(IMEInventory<T> inventory, IAEStackType<T> type,
@@ -61,6 +63,14 @@ public class StorageBusInventoryHandler<T extends IAEStack<T>> extends MEInvento
 
     public IMEInventory<T> getInventory() {
         return this.inventory;
+    }
+
+    public void setColorSupplier(Supplier<AEColor> color) {
+        this.color = color;
+    }
+
+    public AEColor getColor() {
+        return this.color.get();
     }
 
     /**
