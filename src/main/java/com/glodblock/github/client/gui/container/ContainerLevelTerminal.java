@@ -15,9 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.glodblock.github.FluidCraft;
 import com.glodblock.github.client.gui.container.base.FCBaseContainer;
-import com.glodblock.github.common.parts.PartLevelTerminal;
 import com.glodblock.github.inventory.gui.GuiType;
-import com.glodblock.github.inventory.item.IWirelessTerminal;
 import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.glodblock.github.network.SPacketLevelTerminalUpdate;
 import com.glodblock.github.util.FluidPrimaryGui;
@@ -29,7 +27,6 @@ import appeng.api.features.LevelItemInfo;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridHost;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.storage.ITerminalHost;
 import appeng.api.util.DimensionalCoord;
@@ -47,30 +44,11 @@ public class ContainerLevelTerminal extends FCBaseContainer {
     private final Map<IGridHost, ContainerLevelTerminal.InvTracker> tracked = new HashMap<>();
     private final Map<Long, ContainerLevelTerminal.InvTracker> trackedById = new HashMap<>();
 
-    private IGrid grid;
-    private SPacketLevelTerminalUpdate updatePacket;
-    private boolean isPacketDirty;
     private boolean wasOff;
-    private int ticks = 0;
+    private int ticksUntilUpdate;
 
     public ContainerLevelTerminal(final InventoryPlayer ip, final ITerminalHost monitorable) {
         super(ip, monitorable);
-        if (Platform.isServer()) {
-            if (monitorable instanceof PartLevelTerminal terminal) {
-                grid = terminal.getActionableNode().getGrid();
-            } else if (monitorable instanceof IWirelessTerminal wirelessTerminal) {
-                grid = wirelessTerminal.getActionableNode().getGrid();
-            }
-
-            updatePacket = this.updateList();
-            if (updatePacket != null) {
-                this.isPacketDirty = true;
-            } else {
-                updatePacket = new SPacketLevelTerminalUpdate();
-                this.isPacketDirty = false;
-            }
-        }
-
         this.bindPlayerInventory(ip, 14, 0);
     }
 
@@ -82,13 +60,13 @@ public class ContainerLevelTerminal extends FCBaseContainer {
 
         super.detectAndSendChanges();
 
-        if (this.grid == null) {
+        final IGridNode node = getActionHost().getActionableNode();
+        if (node == null) {
+            setValidContainer(false);
             return;
         }
 
-        final IActionHost host = this.getActionHost();
-
-        if (!host.getActionableNode().isActive()) {
+        if (!node.isActive()) {
             if (!wasOff) {
                 SPacketLevelTerminalUpdate update = new SPacketLevelTerminalUpdate();
 
@@ -100,21 +78,17 @@ public class ContainerLevelTerminal extends FCBaseContainer {
         }
         wasOff = false;
 
-        if (isPacketDirty) {
-            FluidCraft.proxy.netHandler.sendTo(updatePacket, (EntityPlayerMP) this.getPlayerInv().player);
-            updatePacket = new SPacketLevelTerminalUpdate();
-            isPacketDirty = false;
-        } else if (++ticks % 20 == 0) {
-            ticks = 0;
-            SPacketLevelTerminalUpdate updateNew = this.updateList();
-            if (updateNew != null) {
-                FluidCraft.proxy.netHandler.sendTo(updateNew, (EntityPlayerMP) this.getPlayerInv().player);
+        if (--ticksUntilUpdate <= 0) {
+            ticksUntilUpdate = 20;
+            SPacketLevelTerminalUpdate update = updateList(node.getGrid());
+            if (update != null) {
+                FluidCraft.proxy.netHandler.sendTo(update, (EntityPlayerMP) this.getPlayerInv().player);
             }
         }
     }
 
     @Nullable
-    private SPacketLevelTerminalUpdate updateList() {
+    private SPacketLevelTerminalUpdate updateList(IGrid grid) {
         SPacketLevelTerminalUpdate update = null;
         var supported = LevelTerminalRegistry.instance().getSupportedClasses();
         Set<IGridHost> visited = new HashSet<>();
@@ -130,11 +104,9 @@ public class ContainerLevelTerminal extends FCBaseContainer {
                         : (ILevelViewable) gridHost;
                 visited.add(gridHost);
 
-                /* First check if we are already tracking this node */
                 if (tracked.containsKey(gridHost)) {
                     ContainerLevelTerminal.InvTracker knownTracker = tracked.get(gridHost);
 
-                    /* Name changed? */
                     String name = machine.getCustomName();
                     if (!Objects.equals(knownTracker.name, name)) {
                         knownTracker.name = name;
@@ -171,7 +143,6 @@ public class ContainerLevelTerminal extends FCBaseContainer {
                         update.addOverwriteAllSlotEntry(knownTracker.id, curr);
                     }
                 } else {
-                    /* Add a new entry */
                     if (update == null) update = new SPacketLevelTerminalUpdate();
                     ContainerLevelTerminal.InvTracker entry = new ContainerLevelTerminal.InvTracker(
                             nextId++,
@@ -195,7 +166,6 @@ public class ContainerLevelTerminal extends FCBaseContainer {
             }
         }
 
-        /* Now find any entries that we need to remove */
         Iterator<Map.Entry<IGridHost, ContainerLevelTerminal.InvTracker>> it = tracked.entrySet().iterator();
         while (it.hasNext()) {
             var entry = it.next();
