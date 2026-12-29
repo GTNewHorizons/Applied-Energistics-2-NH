@@ -5,7 +5,6 @@ import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.stream.IntStream;
 
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryCrafting;
@@ -356,20 +355,19 @@ public class TilePatternInterface extends AENetworkInvTile
             return false;
         }
 
-        for (int i = 0; i < this.patterns.getSizeInventory(); i++) {
-            ItemStack stack = patterns.getStackInSlot(i);
+        boolean hasFreeSlot = false;
+        for (int i = 0; i < patterns.getSizeInventory(); i++) {
+            if (patterns.getStackInSlot(i) == null) {
+                hasFreeSlot = true;
+                continue;
+            }
 
-            if (stack != null && stack.getItem() instanceof ICraftingPatternItem) {
-                ICraftingPatternDetails pattern = ((ICraftingPatternItem) stack.getItem())
-                        .getPatternForItem(stack, worldObj);
-                if (result.isItemEqual(pattern.getOutputs()[0].getItemStack())) {
-                    return false;
-                }
+            IAEItemStack output = getResultStack(i);
+            if (output != null && result.isItemEqual(output.getItemStack())) {
+                return false;
             }
         }
-
-        return IntStream.range(0, this.patterns.getSizeInventory())
-                .anyMatch(slot -> patterns.getStackInSlot(slot) == null);
+        return hasFreeSlot;
     }
 
     public int putPattern(ItemStack pattern) {
