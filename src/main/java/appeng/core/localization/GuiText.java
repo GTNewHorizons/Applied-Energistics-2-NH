@@ -276,6 +276,7 @@ public enum GuiText implements Localization {
     OreFilterSubmit,
     OreFilterSubmitHint,
     OreFilterOperatorHint,
+    OreFilterRegexHint,
     OreFilterParseOk,
     OreFilterParseError,
     OreFilterUnsaved,

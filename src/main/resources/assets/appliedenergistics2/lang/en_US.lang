@@ -480,6 +480,7 @@ gui.appliedenergistics2.OreFilterSubmit=Submit
 gui.appliedenergistics2.OreFilterSubmitHint=Apply the filter
 gui.appliedenergistics2.OreFilterOperatorHint=Click to cycle operators\n| OR, & AND, & ! AND NOT\nWith an item over the filter\nLeft-click to use the selected operator\nRight-click to replace the filter\nShift + left-click for AND\nShift + right-click for AND NOT
 gui.appliedenergistics2.OreFilterParseOk=Expression OK
+gui.appliedenergistics2.OreFilterRegexHint=Regular expression\nYou can't append operators to a regex.\nRight-click with an item to replace the filter.
 gui.appliedenergistics2.OreFilterParseError=Parse Error
 gui.appliedenergistics2.OreFilterUnsaved=Unsaved
 gui.appliedenergistics2.PriorityCard=Priority Card

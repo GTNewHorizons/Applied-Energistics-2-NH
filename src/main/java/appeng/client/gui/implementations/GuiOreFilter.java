@@ -134,6 +134,11 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
                 GuiText.OreFilterOperatorHint.getLocal().replace("\\n", "\n")) {
 
             @Override
+            public String getMessage() {
+                return this.enabled ? super.getMessage() : GuiText.OreFilterRegexHint.getLocal().replace("\\n", "\n");
+            }
+
+            @Override
             protected void drawIcon(Minecraft mc) {
                 String symbol = GuiOreFilter.this.operator.symbol;
                 int x = this.xPosition + (this.width - mc.fontRenderer.getStringWidth(symbol) + 1) / 2;
@@ -390,7 +395,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         final boolean rightClick = Mouse.isButtonDown(1);
         if (!rightClick && !Mouse.isButtonDown(0)) return;
         final String updated = this.operator.apply(this.getText(), oreName, rightClick, GuiScreen.isShiftKeyDown());
-        if (updated.length() > MAX_FILTER_CHARS) return;
+        if (updated.equals(this.getText()) || updated.length() > MAX_FILTER_CHARS) return;
         this.textField.setText(updated);
         this.textField.setCursorPositionEnd();
     }
@@ -419,6 +424,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     private void updateSubmitState() {
         final String filter = this.getText();
+        this.operatorButton.enabled = !OreFilteredList.isRegex(filter);
 
         if (filter.isEmpty() && this.appliedFilter.isEmpty()) {
             this.clearStatus();

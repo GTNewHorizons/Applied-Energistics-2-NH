@@ -31,7 +31,7 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
 
         public String format(String text) {
 
-            if (notAWildcard(text)) {
+            if (isRegex(text)) {
                 return text.replaceAll(
                         "([" + Pattern.quote("^$+()[].*?|:{}\\") + "])",
                         EnumChatFormatting.AQUA + "$1" + EnumChatFormatting.RESET);
@@ -118,6 +118,9 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
     public static ParseResult parse(String f) {
         try {
             Predicate<ItemStack> matcher = makeMatcher(f);
+            if (matcher == null && !f.trim().isEmpty()) {
+                return new ParseResult(null, new IllegalArgumentException("Missing filter operand"));
+            }
             return new ParseResult(matcher == null ? null : new OreListMatcher(matcher), null);
         } catch (Exception ex) {
             return new ParseResult(null, ex);
@@ -156,7 +159,7 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
 
     private static Predicate<ItemStack> makeMatcher(String f) {
         Predicate<ItemStack> matcher = null;
-        if (notAWildcard(f)) {
+        if (isRegex(f)) {
             final Predicate<String> test = Pattern.compile(f).asPredicate();
             matcher = (is) -> is != null
                     && IntStream.of(OreDictionary.getOreIDs(is)).mapToObj(OreDictionary::getOreName).anyMatch(test);
@@ -208,7 +211,7 @@ public class OreFilteredList implements IPartitionList<IAEItemStack> {
         }
     }
 
-    private static boolean notAWildcard(String f) {
+    public static boolean isRegex(String f) {
         return f.contains("\\") || f.contains("^")
                 || f.contains("$")
                 || f.contains("+")

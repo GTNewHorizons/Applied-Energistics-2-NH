@@ -13,7 +13,17 @@ public class OreFilteredListTest {
     @Test
     public void acceptsEmptyFilter() {
         assertTrue(OreFilteredList.parse("").isSuccess());
+        assertTrue(OreFilteredList.parse("   ").isSuccess());
         org.junit.Assert.assertNull(OreFilteredList.makeFilter(""));
+    }
+
+    @Test
+    public void rejectsOperatorsWithoutOperands() {
+        for (String expression : new String[] { "|", "&&", " | & " }) {
+            OreFilteredList.ParseResult result = OreFilteredList.parse(expression);
+            assertFalse(result.isSuccess());
+            assertNotNull(result.getError());
+        }
     }
 
     @Test

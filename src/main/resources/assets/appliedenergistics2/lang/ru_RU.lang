@@ -376,6 +376,7 @@ gui.appliedenergistics2.OreFilterSubmit=Применить
 gui.appliedenergistics2.OreFilterSubmitHint=Применить фильтр
 gui.appliedenergistics2.OreFilterOperatorHint=Нажмите для смены оператора\n| ИЛИ, & И, & ! И НЕ\nКлик предметом по полю фильтра\nЛКМ: выбранный оператор\nПКМ: заменить фильтр\nShift + ЛКМ: И\nShift + ПКМ: И НЕ
 gui.appliedenergistics2.OreFilterParseOk=Выражение верно
+gui.appliedenergistics2.OreFilterRegexHint=Регулярное выражение\nК нему нельзя добавлять операторы фильтра.\nНажмите ПКМ с предметом, чтобы заменить фильтр.
 gui.appliedenergistics2.OreFilterParseError=Ошибка в выражении
 gui.appliedenergistics2.OreFilterUnsaved=Не сохранено
 gui.appliedenergistics2.PriorityCard=Карта приоритета
