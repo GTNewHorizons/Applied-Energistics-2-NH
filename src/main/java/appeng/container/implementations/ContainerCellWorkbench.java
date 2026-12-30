@@ -35,6 +35,7 @@ import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
+import appeng.container.slot.AppEngSlot;
 import appeng.container.slot.OptionalSlotRestrictedInput;
 import appeng.container.slot.SlotRestrictedInput;
 import appeng.container.sync.ActionHandler;
@@ -130,7 +131,7 @@ public class ContainerCellWorkbench extends ContainerUpgradeable {
     public void detectAndSendChanges() {
         final ItemStack is = this.workBench.getInventoryByName("cell").getStackInSlot(0);
         if (Platform.isServer()) {
-            if (!this.workBench.isSame(this.workBench)) {
+            if (this.isWorkbenchGone()) {
                 this.setValidContainer(false);
             }
 
@@ -154,6 +155,31 @@ public class ContainerCellWorkbench extends ContainerUpgradeable {
 
         this.prevStack = is;
         this.standardDetectAndSendChanges();
+    }
+
+    /**
+     * Whether the workbench was removed since the window was opened. Changes to its cell would not be saved anymore.
+     */
+    private boolean isWorkbenchGone() {
+        return Platform.isServer() && !this.workBench.isSame(this.workBench);
+    }
+
+    @Override
+    @Nullable
+    public ItemStack slotClick(final int slotId, final int clickedButton, final int mode, final EntityPlayer player) {
+        if (this.isWorkbenchGone()) return null;
+        return super.slotClick(slotId, clickedButton, mode, player);
+    }
+
+    @Override
+    public void swapSlotContents(final int slotA, final int slotB) {
+        if (this.isWorkbenchGone()) return;
+        super.swapSlotContents(slotA, slotB);
+    }
+
+    @Override
+    public boolean isValidSrcSlotForTransfer(@Nullable final AppEngSlot clickSlot) {
+        return !this.isWorkbenchGone() && super.isValidSrcSlotForTransfer(clickSlot);
     }
 
     @Override
