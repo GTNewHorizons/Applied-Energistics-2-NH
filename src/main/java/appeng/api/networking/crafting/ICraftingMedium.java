@@ -17,6 +17,7 @@ import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 
 import appeng.util.ScheduledReason;
+import appeng.util.inv.MEInventoryCrafting;
 
 /**
  * A place to send Items for crafting purposes, this is considered part of AE's External crafting system.
@@ -32,6 +33,26 @@ public interface ICraftingMedium {
      * @return if the pattern was successfully pushed.
      */
     boolean pushPattern(ICraftingPatternDetails patternDetails, InventoryCrafting table);
+
+    /** Whether this medium can accept multiple executions of this pattern in one push. */
+    default boolean canMergePatternPush(ICraftingPatternDetails patternDetails) {
+        return false;
+    }
+
+    /**
+     * Returns a capacity up to {@code maxMultiplier} without reserving it. Zero blocks even a single execution.
+     */
+    default int getMaxPatternPushMultiplier(ICraftingPatternDetails patternDetails, int maxMultiplier) {
+        return maxMultiplier > 0 ? 1 : 0;
+    }
+
+    /**
+     * {@link MEInventoryCrafting#getAEStackInSlot(int)} includes the full item or fluid amount for all
+     * {@code multiplier} executions. Accept all or return false without changing the table or destination.
+     */
+    default boolean pushPattern(ICraftingPatternDetails patternDetails, MEInventoryCrafting table, int multiplier) {
+        return multiplier == 1 && pushPattern(patternDetails, table);
+    }
 
     /**
      * @return if this is false, the crafting engine will refuse to send new jobs to this medium.

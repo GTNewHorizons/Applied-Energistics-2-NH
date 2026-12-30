@@ -24,10 +24,12 @@ import appeng.api.config.Upgrades;
 import appeng.api.config.YesNo;
 import appeng.api.crafting.IPatternTargetKey;
 import appeng.api.implementations.IUpgradeableHost;
+import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.crafting.ICraftingProvider;
 import appeng.api.networking.crafting.ICraftingRequester;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.IInterfaceViewable;
+import appeng.util.inv.MEInventoryCrafting;
 
 public interface IInterfaceHost extends ICraftingProvider, IUpgradeableHost, ICraftingRequester, IInterfaceViewable {
 
@@ -38,6 +40,22 @@ public interface IInterfaceHost extends ICraftingProvider, IUpgradeableHost, ICr
     TileEntity getTileEntity();
 
     void saveChanges();
+
+    @Override
+    default boolean canMergePatternPush(ICraftingPatternDetails patternDetails) {
+        return getInterfaceDuality().canMergePatternPush(patternDetails);
+    }
+
+    @Override
+    default int getMaxPatternPushMultiplier(ICraftingPatternDetails patternDetails, int maxMultiplier) {
+        return getInterfaceDuality().getMaxPatternPushMultiplier(patternDetails, maxMultiplier);
+    }
+
+    @Override
+    default boolean pushPattern(ICraftingPatternDetails patternDetails, MEInventoryCrafting table, int multiplier) {
+        return multiplier == 1 ? pushPattern(patternDetails, table)
+                : getInterfaceDuality().pushPattern(patternDetails, table, multiplier);
+    }
 
     @Override
     default IInventory getPatterns() {
