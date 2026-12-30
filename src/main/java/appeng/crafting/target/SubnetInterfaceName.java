@@ -24,6 +24,24 @@ import appeng.me.storage.StorageBusInventoryHandler;
 
 public final class SubnetInterfaceName {
 
+    private static final SubnetTraversal.Filter NAME_FILTER = new SubnetTraversal.Filter() {
+
+        @Override
+        public boolean allowsNetwork(int count) {
+            return count <= 128;
+        }
+
+        @Override
+        public boolean valid(StorageBusInventoryHandler<?> bus) {
+            return bus.isValid();
+        }
+
+        @Override
+        public boolean allowUnresolvedLink() {
+            return false;
+        }
+    };
+
     private SubnetInterfaceName() {}
 
     @Nullable
@@ -84,7 +102,7 @@ public final class SubnetInterfaceName {
         IMEInventory<?> view = inventory instanceof MEMonitorPassThrough<?>pass ? pass.getInternal() : inventory;
         if (view instanceof NetworkMonitor<?>monitor) view = monitor.getHandler();
         if (!(view instanceof NetworkInventoryHandler<?>network)) return null;
-        final List<StorageBusInventoryHandler<?>> buses = SubnetTraversal.findTargets(network);
+        final List<StorageBusInventoryHandler<?>> buses = SubnetTraversal.findTargets(network, NAME_FILTER);
         return buses == null ? null : new LinkedHashSet<>(buses);
     }
 }

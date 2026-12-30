@@ -31,6 +31,7 @@ import java.util.ListIterator;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import net.minecraft.block.Block;
 import net.minecraft.inventory.IInventory;
@@ -94,6 +95,7 @@ import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IPartHost;
 import appeng.api.parts.IStorageBus;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEMonitor;
@@ -107,6 +109,7 @@ import appeng.api.storage.data.IItemList;
 import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
 import appeng.api.util.IConfigManager;
+import appeng.api.util.IInterfaceViewable;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
@@ -1578,7 +1581,10 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
     @Override
     public ItemStack getCrafterIcon() {
         final SubnetPatternTarget.Display display = getSubnetDisplay();
-        if (display != null) return display.icon().copy();
+        return display == null ? getLocalCrafterIcon() : display.icon().copy();
+    }
+
+    private ItemStack getLocalCrafterIcon() {
         final TileEntity hostTile = this.iHost.getTileEntity();
         final World hostWorld = hostTile.getWorldObj();
 
@@ -1807,6 +1813,26 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         return getAdjacentMachineSuffix();
     }
 
+    public record TerminalDisplay(String name, IChatComponent suffix, Supplier<ItemStack> icon) {
+
+        public static TerminalDisplay read(IInterfaceViewable machine) {
+            if (!(machine instanceof IInterfaceHost host)
+                    || machine instanceof ICustomNameObject named && named.hasCustomName()) {
+                return new TerminalDisplay(machine.getRawName(), machine.getNameSuffix(), machine::getDisplayRep);
+            }
+            final DualityInterface duality = host.getInterfaceDuality();
+            final SubnetPatternTarget.Display display = duality.getSubnetDisplay();
+            final ItemStack icon = display == null ? duality.getLocalCrafterIcon() : display.icon();
+            final IChatComponent suffix = display == null
+                    ? duality.findAdjacentNameData(IInterfaceNameProvider::getInterfaceNameSuffix)
+                    : display.suffix();
+            return new TerminalDisplay(
+                    icon == null ? "Nothing" : icon.getUnlocalizedName(),
+                    suffix,
+                    () -> icon == null ? null : icon.copy());
+        }
+    }
+
     private SubnetPatternTarget.Display getSubnetDisplay() {
         if (((ICustomNameObject) this.iHost).hasCustomName()) return null;
         final TileEntity tile = this.iHost.getTileEntity();
@@ -1820,12 +1846,13 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                     tile.zCoord + direction.offsetZ);
             if (neighbor == null) continue;
             final ForgeDirection face = direction.getOpposite();
-            final IInterfaceHost host = neighbor instanceof IInterfaceHost block ? block
-                    : Platform.getPartFromTE(neighbor, face) instanceof IInterfaceHost part ? part : null;
-            if (host == null) {
-                if (getCapability(neighbor, ICraftingIconProvider.class) != null || neighbor instanceof IInventory
-                        || neighbor instanceof IFluidHandler)
+            final IPart part = Platform.getPartFromTE(neighbor, face);
+            final Object target = neighbor instanceof IPartHost || part != null ? part : neighbor;
+            if (!(target instanceof IInterfaceHost host)) {
+                if (target instanceof IInventory || target instanceof IFluidHandler
+                        || target instanceof ICraftingIconProvider)
                     return null;
+                if (target == neighbor && getCapability(neighbor, ICraftingIconProvider.class) != null) return null;
                 continue;
             }
             final DualityInterface next = host.getInterfaceDuality();

@@ -70,8 +70,20 @@ public class SubnetPatternTargetTest {
             }
         };
         shared.addNewStorage(hatch);
-        assertEquals(Collections.singletonList(hatch), SubnetTraversal.findTargets(root));
+        assertEquals(Collections.singleton(hatch), SubnetInterfaceName.endpoints(root));
         assertEquals(Collections.singletonList(hatch), SubnetPatternTarget.findStorageBusTargets(root, null));
+    }
+
+    @Test
+    public void limitsNetworkCountOnlyForInterfaceNames() {
+        final NetworkInventoryHandler<IAEFluidStack> root = new NetworkInventoryHandler<>(null, null);
+        for (int i = 1; i < 128; i++) {
+            root.addNewStorage(fluidLink(new NetworkInventoryHandler<>(null, null)));
+        }
+        assertEquals(Collections.emptySet(), SubnetInterfaceName.endpoints(root));
+        root.addNewStorage(fluidLink(new NetworkInventoryHandler<>(null, null)));
+        assertNull(SubnetInterfaceName.endpoints(root));
+        assertEquals(Collections.emptyList(), SubnetPatternTarget.findStorageBusTargets(root, null));
     }
 
     @Test
@@ -80,7 +92,7 @@ public class SubnetPatternTargetTest {
         final NetworkInventoryHandler<IAEFluidStack> nested = new NetworkInventoryHandler<>(null, null);
         root.addNewStorage(fluidLink(nested));
         nested.addNewStorage(fluidLink(root));
-        assertNull(SubnetTraversal.findTargets(root));
+        assertNull(SubnetInterfaceName.endpoints(root));
         assertNull(SubnetPatternTarget.findStorageBusTargets(root, null));
     }
 
@@ -114,7 +126,7 @@ public class SubnetPatternTargetTest {
         network.addNewStorage(bus);
         network.addNewStorage(new WritableInventory());
 
-        assertNull(SubnetTraversal.findTargets(network));
+        assertNull(SubnetInterfaceName.endpoints(network));
         assertNull(SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 
@@ -146,7 +158,7 @@ public class SubnetPatternTargetTest {
         };
         network.addNewStorage(filtered);
 
-        assertEquals(Collections.singletonList(filtered), SubnetTraversal.findTargets(network));
+        assertEquals(Collections.singleton(filtered), SubnetInterfaceName.endpoints(network));
         assertEquals(Collections.emptyList(), SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 
