@@ -185,7 +185,8 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
     private YesNo redstoneState = YesNo.UNDECIDED;
     private UnlockCraftingEvent unlockEvent;
     private List<IAEStack<?>> unlockStacks;
-    private int lastInputHash = 0;
+    private ItemStack lastPushedPattern;
+    private ICraftingPatternDetails lastPushedDetails;
     private boolean isFluidInterface;
     private ScheduledReason scheduledReason = ScheduledReason.UNDEFINED;
     private long busyCache = Long.MIN_VALUE;
@@ -281,6 +282,9 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         if (!sharedInventory) this.storage.writeToNBT(data, "storage");
         this.upgrades.writeToNBT(data, "upgrades");
         this.cm.writeToNBT(data);
+        if (lastPushedPattern != null) {
+            data.setTag("lastPushedPattern", Platform.writeItemStackToNBT(lastPushedPattern, new NBTTagCompound()));
+        }
         this.craftingTracker.writeToNBT(data);
         data.setInteger("priority", this.priority);
 
@@ -362,6 +366,10 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         this.storage.readFromNBT(data, "storage");
         this.priority = data.getInteger("priority");
         this.cm.readFromNBT(data);
+        lastPushedDetails = null;
+        lastPushedPattern = data.hasKey("lastPushedPattern", NBT.TAG_COMPOUND)
+                ? Platform.loadItemStackFromNBT(data.getCompoundTag("lastPushedPattern"))
+                : null;
         this.readConfig();
         this.updateCraftingList();
     }
@@ -1124,7 +1132,19 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
     }
 
     public void receivePatternPushedEvent() {
-        this.lastInputHash = 0;
+        if (lastPushedPattern != null) {
+            lastPushedPattern = null;
+            lastPushedDetails = null;
+            saveChanges();
+        }
+    }
+
+    private boolean matchesLastPattern(ICraftingPatternDetails pattern) {
+        if (lastPushedDetails == null && lastPushedPattern != null
+                && lastPushedPattern.getItem() instanceof ICraftingPatternItem item) {
+            lastPushedDetails = item.getPatternForItem(lastPushedPattern, iHost.getTileEntity().getWorldObj());
+        }
+        return lastPushedDetails != null && lastPushedDetails.equals(pattern);
     }
 
     @Override
@@ -1312,7 +1332,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                     continue;
                 }
 
-                if (this.isBlocking() && !(this.isSmartBlocking() && this.lastInputHash == patternDetails.hashCode())
+                if (this.isBlocking() && !(this.isSmartBlocking() && matchesLastPattern(patternDetails))
                         && ad.containsItems()
                         && !inventoryCountsAsEmpty(te, ad, s.getOpposite())) {
                     foundReason = true;
@@ -1879,8 +1899,10 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
     }
 
     private void onPushPatternSuccess(TileEntity te, ForgeDirection s, ICraftingPatternDetails pattern) {
-        if (this.isSmartBlocking()) {
-            this.lastInputHash = pattern.hashCode();
+        if (this.isSmartBlocking() && !matchesLastPattern(pattern)) {
+            lastPushedPattern = ItemStack.copyItemStack(pattern.getPattern());
+            lastPushedDetails = lastPushedPattern == null ? null : pattern;
+            saveChanges();
         }
         if (te instanceof IInterfaceHost oppositeHost) {
             try {
