@@ -19,53 +19,70 @@ final class SubnetTraversal {
 
     interface Filter {
 
-        boolean follow(StorageBusInventoryHandler<?> bus);
+        default boolean allowsNetwork(int count) {
+            return true;
+        }
 
-        boolean intercepted(NetworkMonitor<?> monitor);
+        default boolean valid(StorageBusInventoryHandler<?> bus) {
+            return true;
+        }
 
-        boolean accepts(StorageBusInventoryHandler<?> bus);
+        default boolean follow(StorageBusInventoryHandler<?> bus) {
+            return true;
+        }
 
-        boolean acceptsCraftingInput(IMEInventoryHandler<?> handler);
+        default boolean intercepted(NetworkMonitor<?> monitor) {
+            return false;
+        }
+
+        default boolean allowUnresolvedLink() {
+            return true;
+        }
+
+        default boolean accepts(StorageBusInventoryHandler<?> bus) {
+            return true;
+        }
+
+        default boolean acceptsCraftingInput(IMEInventoryHandler<?> handler) {
+            return false;
+        }
     }
 
     private SubnetTraversal() {}
 
     @Nullable
-    static List<StorageBusInventoryHandler<?>> findTargets(NetworkInventoryHandler<?> network) {
-        return findTargets(network, null);
-    }
-
-    @Nullable
-    static List<StorageBusInventoryHandler<?>> findTargets(NetworkInventoryHandler<?> network,
-            @Nullable Filter filter) {
+    static List<StorageBusInventoryHandler<?>> findTargets(NetworkInventoryHandler<?> network, Filter filter) {
         final List<StorageBusInventoryHandler<?>> buses = new ArrayList<>();
         return collectTargets(network, filter, buses, new IdentityHashMap<>()) ? buses : null;
     }
 
-    private static boolean collectTargets(NetworkInventoryHandler<?> network, @Nullable Filter filter,
+    private static boolean collectTargets(NetworkInventoryHandler<?> network, Filter filter,
             List<StorageBusInventoryHandler<?>> buses, Map<NetworkInventoryHandler<?>, Boolean> completed) {
         // A second path may reuse a finished network. A path back to an unfinished one forms a cycle.
         final Boolean done = completed.putIfAbsent(network, false);
         if (done != null) return done;
+        if (!filter.allowsNetwork(completed.size())) return false;
         for (IMEInventoryHandler<?> handler : network.getHandlers()) {
             if (!handler.getAccess().hasPermission(AccessRestriction.WRITE)) continue;
             if (handler instanceof StorageBusInventoryHandler<?>bus) {
-                if (filter != null && !filter.follow(bus)) continue;
+                if (!filter.valid(bus)) return false;
+                if (!filter.follow(bus)) continue;
                 final IMEInventory<?> inventory = bus.getInventory();
                 IMEInventory<?> view = inventory instanceof MEMonitorPassThrough<?>passThrough
                         ? passThrough.getInternal()
                         : inventory;
                 if (view instanceof NetworkMonitor<?>monitor) {
-                    if (filter != null && filter.intercepted(monitor)) return false;
+                    if (filter.intercepted(monitor)) return false;
                     view = monitor.getHandler();
                     if (!(view instanceof NetworkInventoryHandler<?>)) return false;
                 }
                 if (view instanceof NetworkInventoryHandler<?>nested) {
                     if (!collectTargets(nested, filter, buses, completed)) return false;
-                } else if (filter == null || filter.accepts(bus)) {
+                } else if (filter.accepts(bus)) {
+                    if (inventory instanceof MEMonitorPassThrough<?> && !filter.allowUnresolvedLink()) return false;
                     buses.add(bus);
                 }
-            } else if (!handler.isAutoCraftingInventory() || (filter != null && filter.acceptsCraftingInput(handler))) {
+            } else if (!handler.isAutoCraftingInventory() || filter.acceptsCraftingInput(handler)) {
                 // A fallback inventory may receive the batch when the storage bus fills up.
                 return false;
             }
