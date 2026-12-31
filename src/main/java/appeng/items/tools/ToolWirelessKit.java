@@ -5,7 +5,6 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -28,6 +27,7 @@ import appeng.api.implementations.guiobjects.IGuiItemObject;
 import appeng.api.networking.IGridHost;
 import appeng.api.util.DimensionalCoord;
 import appeng.api.util.IConfigManager;
+import appeng.client.input.KeyBindingHelper;
 import appeng.core.features.AEFeature;
 import appeng.core.localization.WirelessMessages;
 import appeng.core.sync.GuiBridge;
@@ -126,10 +126,10 @@ public class ToolWirelessKit extends AEBaseItem implements IGuiItem {
             boolean displayMoreInfo) {
         final IConfigManager cm = getConfigManager(is);
         final WirelessToolMode currentMode = (WirelessToolMode) cm.getSetting(Settings.WIRELESS_TOOL_MODE);
-        final String modeSwitchKey = GameSettings.getKeyDisplayString(ServerHelper.WIRELESS_MODE_SWITCH.getKeyCode());
-        final String extraActionKey = GameSettings.getKeyDisplayString(ServerHelper.WIRELESS_EXTRA_ACTION.getKeyCode());
-        final String sneakKey = GameSettings
-                .getKeyDisplayString(Minecraft.getMinecraft().gameSettings.keyBindSneak.getKeyCode());
+        final String modeSwitchKey = KeyBindingHelper.getDisplayName(ServerHelper.WIRELESS_MODE_SWITCH.getKeybinding());
+        final String extraActionKey = KeyBindingHelper
+                .getDisplayName(ServerHelper.WIRELESS_EXTRA_ACTION.getKeybinding());
+        final String sneakKey = KeyBindingHelper.getDisplayName(Minecraft.getMinecraft().gameSettings.keyBindSneak);
 
         lines.add(WirelessMessages.Mode.getLocal(currentMode.getLocal()));
         lines.add(WirelessMessages.ModeToggle.getLocal(modeSwitchKey));

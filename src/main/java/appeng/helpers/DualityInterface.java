@@ -31,6 +31,7 @@ import java.util.ListIterator;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import net.minecraft.block.Block;
 import net.minecraft.inventory.IInventory;
@@ -94,6 +95,7 @@ import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
 import appeng.api.parts.IPart;
+import appeng.api.parts.IPartHost;
 import appeng.api.parts.IStorageBus;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEMonitor;
@@ -107,9 +109,11 @@ import appeng.api.storage.data.IItemList;
 import appeng.api.util.AECableType;
 import appeng.api.util.DimensionalCoord;
 import appeng.api.util.IConfigManager;
+import appeng.api.util.IInterfaceViewable;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.settings.TickRates;
+import appeng.crafting.target.SubnetInterfaceName;
 import appeng.crafting.target.SubnetPatternTarget;
 import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
@@ -1480,6 +1484,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         return (InsertionMode) cm.getSetting(Settings.INSERTION_MODE);
     }
 
+    @Override
     public boolean isFakeCraftingMode() {
         return this.getInstalledUpgrades(Upgrades.FAKE_CRAFTING) != 0;
     }
@@ -1575,6 +1580,11 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     @Override
     public ItemStack getCrafterIcon() {
+        final SubnetPatternTarget.Display display = getSubnetDisplay();
+        return display == null ? getLocalCrafterIcon() : display.icon().copy();
+    }
+
+    private ItemStack getLocalCrafterIcon() {
         final TileEntity hostTile = this.iHost.getTileEntity();
         final World hostWorld = hostTile.getWorldObj();
 
@@ -1609,7 +1619,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                 final ItemStack icon = craftingIconProvider.getMachineCraftingIcon();
                 if (icon != null) {
                     if (customName != null) {
-                        icon.setStackDisplayName(customName);
+                        return icon.copy().setStackDisplayName(customName);
                     }
                     return icon;
                 }
@@ -1803,11 +1813,69 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
         return getAdjacentMachineSuffix();
     }
 
+    public record TerminalDisplay(String name, IChatComponent suffix, Supplier<ItemStack> icon) {
+
+        public static TerminalDisplay read(IInterfaceViewable machine) {
+            if (!(machine instanceof IInterfaceHost host)
+                    || machine instanceof ICustomNameObject named && named.hasCustomName()) {
+                return new TerminalDisplay(machine.getRawName(), machine.getNameSuffix(), machine::getDisplayRep);
+            }
+            final DualityInterface duality = host.getInterfaceDuality();
+            final SubnetPatternTarget.Display display = duality.getSubnetDisplay();
+            final ItemStack icon = display == null ? duality.getLocalCrafterIcon() : display.icon();
+            final IChatComponent suffix = display == null
+                    ? duality.findAdjacentNameData(IInterfaceNameProvider::getInterfaceNameSuffix)
+                    : display.suffix();
+            return new TerminalDisplay(
+                    icon == null ? "Nothing" : icon.getUnlocalizedName(),
+                    suffix,
+                    () -> icon == null ? null : icon.copy());
+        }
+    }
+
+    private SubnetPatternTarget.Display getSubnetDisplay() {
+        if (((ICustomNameObject) this.iHost).hasCustomName()) return null;
+        final TileEntity tile = this.iHost.getTileEntity();
+        if (tile == null || tile.getWorldObj() == null) return null;
+        DualityInterface destination = null;
+        for (ForgeDirection direction : this.iHost.getTargets()) {
+            final TileEntity neighbor = Platform.getLoadedTileEntity(
+                    tile.getWorldObj(),
+                    tile.xCoord + direction.offsetX,
+                    tile.yCoord + direction.offsetY,
+                    tile.zCoord + direction.offsetZ);
+            if (neighbor == null) continue;
+            final ForgeDirection face = direction.getOpposite();
+            final IPart part = Platform.getPartFromTE(neighbor, face);
+            final Object target = neighbor instanceof IPartHost || part != null ? part : neighbor;
+            if (!(target instanceof IInterfaceHost host)) {
+                if (target instanceof IInventory || target instanceof IFluidHandler
+                        || target instanceof ICraftingIconProvider)
+                    return null;
+                if (target == neighbor && getCapability(neighbor, ICraftingIconProvider.class) != null) return null;
+                continue;
+            }
+            final DualityInterface next = host.getInterfaceDuality();
+            try {
+                if (next.sameGrid(this.gridProxy.getGrid())) continue;
+            } catch (GridAccessException e) {
+                return null;
+            }
+            if (!next.getProxy().isActive() || destination != null) return null;
+            destination = next;
+        }
+        return destination == null ? null : SubnetInterfaceName.resolve(destination);
+    }
+
     public IChatComponent getAdjacentMachineSuffix() {
+        final SubnetPatternTarget.Display display = getSubnetDisplay();
+        if (display != null) return display.suffix();
         return findAdjacentNameData(IInterfaceNameProvider::getInterfaceNameSuffix);
     }
 
     public List<ItemStack> getAdjacentMachineConfigIcons() {
+        final SubnetPatternTarget.Display display = getSubnetDisplay();
+        if (display != null) return display.configIcons();
         final List<ItemStack> icons = findAdjacentNameData(provider -> {
             final List<ItemStack> stacks = provider.getMachineConfigIcons();
             return stacks.isEmpty() ? null : stacks;
