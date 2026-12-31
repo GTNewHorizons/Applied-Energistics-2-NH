@@ -145,7 +145,7 @@ public class ContainerSuperStockReplenisher extends AEBaseContainer implements I
             long currentBytes = 0;
             long newBytes = -1;
 
-            if (s.getStack().getItem() instanceof IStorageCell isc) currentBytes = isc.getBytesLong(is);
+            if (s.getStack().getItem() instanceof IStorageCell isc) currentBytes = isc.getBytesLong(s.getStack());
 
             if (is.getItem() instanceof IStorageCell isc) newBytes = isc.getBytesLong(is);
 
