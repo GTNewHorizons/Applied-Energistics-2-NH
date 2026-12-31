@@ -65,6 +65,7 @@ import appeng.container.sync.StreamCodecs;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketInterfaceTerminalUpdate;
+import appeng.helpers.DualityInterface.TerminalDisplay;
 import appeng.helpers.IInterfaceHost;
 import appeng.helpers.InterfaceUpgradeRemoval;
 import appeng.helpers.InventoryAction;
@@ -749,19 +750,18 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
             for (Class<? extends IInterfaceViewable> c : supported) {
                 for (IGridNode node : currentGrid.getMachines(c)) {
                     IInterfaceViewable machine = (IInterfaceViewable) node.getMachine();
+                    final TerminalDisplay display = TerminalDisplay.read(machine);
                     /* First check if we are already tracking this node */
                     if (tracked.containsKey(machine)) {
                         /* Check for updates */
                         InvTracker known = tracked.get(machine);
 
                         /* Name changed? */
-                        String rawName = machine.getRawName();
-                        String suffix = serializeSuffix(machine.getNameSuffix());
+                        String rawName = display.name();
+                        String suffix = serializeSuffix(display.suffix());
 
                         if (!Objects.equals(known.name, rawName) || !Objects.equals(known.suffix, suffix)) {
-                            // The icon is only fetched here, it is as expensive as the name itself and a machine that
-                            // changed its icon changed its name too.
-                            ItemStack dispRep = machine.getDisplayRep();
+                            ItemStack dispRep = display.icon().get();
                             if (update == null) update = new PacketInterfaceTerminalUpdate();
                             update.addRenamedEntry(known.id, rawName, suffix, dispRep);
                             known.name = rawName;
@@ -815,11 +815,11 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
                     } else {
                         /* Add a new entry (always, including hidden ones) */
                         if (update == null) update = new PacketInterfaceTerminalUpdate();
-                        InvTracker entry = new InvTracker(nextId++, machine, node.isActive());
+                        InvTracker entry = new InvTracker(nextId++, machine, node.isActive(), display);
                         update.addNewEntry(entry.id, entry.name, entry.online).setSuffix(entry.suffix)
                                 .setLoc(entry.x, entry.y, entry.z, entry.dim, entry.side.ordinal())
                                 .setItems(entry.rows, entry.rowSize, entry.numSlots, entry.invNbt)
-                                .setReps(machine.getSelfRep(), machine.getDisplayRep())
+                                .setReps(machine.getSelfRep(), display.icon().get())
                                 .setP2POutput(machine instanceof PartP2PTunnel<?>p2pTunnel && p2pTunnel.isOutput())
                                 .setSupportedStackTypes(entry.supportedStackTypes).setPriority(entry.priority)
                                 .setTerminalVisible(entry.shouldDisplay)
@@ -903,14 +903,14 @@ public final class ContainerInterfaceTerminal extends AEBaseContainer implements
         private NBTTagList invNbt;
         private boolean isCraftingPatternProvider;
 
-        InvTracker(long id, IInterfaceViewable machine, boolean online) {
+        InvTracker(long id, IInterfaceViewable machine, boolean online, TerminalDisplay display) {
             DimensionalCoord location = machine.getLocation();
 
             this.id = id;
             this.machine = machine;
             this.shouldDisplay = getTerminalVisibility(machine);
-            this.name = machine.getRawName();
-            this.suffix = serializeSuffix(machine.getNameSuffix());
+            this.name = display.name();
+            this.suffix = serializeSuffix(display.suffix());
             this.patterns = machine.getPatterns();
             this.world = machine.getTileEntity().getWorldObj();
             this.rowSize = machine.rowSize();
