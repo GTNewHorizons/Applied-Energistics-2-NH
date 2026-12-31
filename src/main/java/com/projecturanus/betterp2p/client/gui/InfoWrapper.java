@@ -108,9 +108,7 @@ public class InfoWrapper {
             StringBuilder builder = new StringBuilder();
             builder.append(I18n.format("item.advanced_memory_card.selected")).append(' ');
             if (frequency != 0L) {
-                String hex = Integer.toHexString((int) (frequency >> 32)).toUpperCase(Locale.ROOT)
-                        + Integer.toHexString((int) frequency).toUpperCase(Locale.ROOT);
-                builder.append(groupByFour(hex));
+                builder.append(groupByFour(String.format(Locale.ROOT, "%016X", frequency)));
             } else {
                 builder.append(I18n.format("gui.advanced_memory_card.desc.not_set"));
             }

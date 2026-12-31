@@ -22,12 +22,79 @@ import appeng.api.crafting.IPatternTargetKey;
 import appeng.api.crafting.PatternMatch;
 import appeng.api.interfaces.IInterfaceNameProvider;
 import appeng.api.networking.security.BaseActionSource;
+import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.me.storage.NetworkInventoryHandler;
 import appeng.me.storage.NullInventory;
 import appeng.me.storage.StorageBusInventoryHandler;
 
 public class SubnetPatternTargetTest {
+
+    private static StorageBusInventoryHandler<IAEFluidStack> fluidLink(NetworkInventoryHandler<IAEFluidStack> next) {
+        return new StorageBusInventoryHandler<>(next, null, () -> AccessRestriction.READ_WRITE, null, null) {
+
+            @Override
+            public boolean isValid() {
+                return true;
+            }
+        };
+    }
+
+    @Test
+    public void followsSharedFluidSubnetOnce() {
+        final NetworkInventoryHandler<IAEFluidStack> root = new NetworkInventoryHandler<>(null, null);
+        final NetworkInventoryHandler<IAEFluidStack> shared = new NetworkInventoryHandler<>(null, null);
+        root.addNewStorage(fluidLink(shared));
+        root.addNewStorage(fluidLink(shared));
+        final StorageBusInventoryHandler<IAEFluidStack> hatch = new StorageBusInventoryHandler<>(
+                new NullInventory<IAEFluidStack>() {
+
+                    @Override
+                    public AccessRestriction getAccess() {
+                        return AccessRestriction.READ_WRITE;
+                    }
+
+                    @Override
+                    public boolean canAccept(IAEFluidStack input) {
+                        return true;
+                    }
+                },
+                null,
+                () -> AccessRestriction.READ_WRITE,
+                null,
+                null) {
+
+            @Override
+            public boolean isValid() {
+                return true;
+            }
+        };
+        shared.addNewStorage(hatch);
+        assertEquals(Collections.singleton(hatch), SubnetInterfaceName.endpoints(root));
+        assertEquals(Collections.singletonList(hatch), SubnetPatternTarget.findStorageBusTargets(root, null));
+    }
+
+    @Test
+    public void limitsNetworkCountOnlyForInterfaceNames() {
+        final NetworkInventoryHandler<IAEFluidStack> root = new NetworkInventoryHandler<>(null, null);
+        for (int i = 1; i < 128; i++) {
+            root.addNewStorage(fluidLink(new NetworkInventoryHandler<>(null, null)));
+        }
+        assertEquals(Collections.emptySet(), SubnetInterfaceName.endpoints(root));
+        root.addNewStorage(fluidLink(new NetworkInventoryHandler<>(null, null)));
+        assertNull(SubnetInterfaceName.endpoints(root));
+        assertEquals(Collections.emptyList(), SubnetPatternTarget.findStorageBusTargets(root, null));
+    }
+
+    @Test
+    public void rejectsFluidSubnetCycle() {
+        final NetworkInventoryHandler<IAEFluidStack> root = new NetworkInventoryHandler<>(null, null);
+        final NetworkInventoryHandler<IAEFluidStack> nested = new NetworkInventoryHandler<>(null, null);
+        root.addNewStorage(fluidLink(nested));
+        nested.addNewStorage(fluidLink(root));
+        assertNull(SubnetInterfaceName.endpoints(root));
+        assertNull(SubnetPatternTarget.findStorageBusTargets(root, null));
+    }
 
     private final NetworkInventoryHandler<IAEItemStack> network = new NetworkInventoryHandler<>(null, null);
     private final StorageBusInventoryHandler<IAEItemStack> bus = new StorageBusInventoryHandler<>(
@@ -59,31 +126,39 @@ public class SubnetPatternTargetTest {
         network.addNewStorage(bus);
         network.addNewStorage(new WritableInventory());
 
+        assertNull(SubnetInterfaceName.endpoints(network));
         assertNull(SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 
     @Test
     public void rejectsStorageBusThatRejectsTheInput() {
         final IAEItemStack input = null;
-        network.addNewStorage(new StorageBusInventoryHandler<>(new NullInventory<IAEItemStack>() {
+        final StorageBusInventoryHandler<IAEItemStack> filtered = new StorageBusInventoryHandler<>(
+                new NullInventory<IAEItemStack>() {
 
-            @Override
-            public AccessRestriction getAccess() {
-                return AccessRestriction.READ_WRITE;
-            }
+                    @Override
+                    public AccessRestriction getAccess() {
+                        return AccessRestriction.READ_WRITE;
+                    }
 
-            @Override
-            public boolean canAccept(IAEItemStack input) {
-                return false;
-            }
-        }, null, () -> AccessRestriction.READ_WRITE, null, null) {
+                    @Override
+                    public boolean canAccept(IAEItemStack input) {
+                        return false;
+                    }
+                },
+                null,
+                () -> AccessRestriction.READ_WRITE,
+                null,
+                null) {
 
             @Override
             public boolean isValid() {
                 return true;
             }
-        });
+        };
+        network.addNewStorage(filtered);
 
+        assertEquals(Collections.singleton(filtered), SubnetInterfaceName.endpoints(network));
         assertEquals(Collections.emptyList(), SubnetPatternTarget.findStorageBusTargets(network, input));
     }
 

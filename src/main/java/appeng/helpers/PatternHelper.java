@@ -84,12 +84,12 @@ public class PatternHelper implements ICraftingPatternDetails, Comparable<Patter
             final NBTTagCompound tag = inTag.getCompoundTagAt(x);
             final ItemStack gs = Platform.loadItemStackFromNBT(tag);
 
-            if (gs == null && !tag.hasNoTags()) {
+            if (gs != null && gs.stackSize == 0) gs.stackSize = (int) tag.getLong("Cnt");
+
+            if (gs == null ? !tag.hasNoTags() : gs.stackSize < 0) {
                 nbt.setBoolean("InvalidPattern", true);
                 throw new IllegalStateException("No pattern here!");
             }
-
-            if (gs != null && gs.stackSize == 0) gs.stackSize = (int) tag.getLong("Cnt");
 
             if (this.isCrafting) // processing recipes are not looked up
             {

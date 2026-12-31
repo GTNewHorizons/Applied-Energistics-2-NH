@@ -33,8 +33,10 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.MovingObjectPosition.MovingObjectType;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.world.BlockEvent;
 
 import com.google.common.base.Optional;
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
@@ -313,6 +315,14 @@ public class ToolMassCannon extends AEBasePoweredItem implements IStorageCell {
         }
     }
 
+    private static boolean canBreakBlock(final World w, final EntityPlayer p, final int x, final int y, final int z) {
+        if (!Platform.hasPermissions(new DimensionalCoord(w, x, y, z), p)) return false;
+
+        final Block block = w.getBlock(x, y, z);
+        final int meta = w.getBlockMetadata(x, y, z);
+        return !MinecraftForge.EVENT_BUS.post(new BlockEvent.BreakEvent(x, y, z, w, block, meta, p));
+    }
+
     private void standardAmmo(float penetration, final World w, final EntityPlayer p, final Vec3 vec3, final Vec3 vec31,
             final Vec3 direction, final double d0, final double d1, final double d2) {
         boolean hasDestroyed = true;
@@ -417,8 +427,7 @@ public class ToolMassCannon extends AEBasePoweredItem implements IStorageCell {
 
                         final float hardness = b.getBlockHardness(w, pos.blockX, pos.blockY, pos.blockZ) * 9.0f;
                         if (hardness >= 0.0) {
-                            if (penetration > hardness && Platform
-                                    .hasPermissions(new DimensionalCoord(w, pos.blockX, pos.blockY, pos.blockZ), p)) {
+                            if (penetration > hardness && canBreakBlock(w, p, pos.blockX, pos.blockY, pos.blockZ)) {
                                 hasDestroyed = true;
                                 penetration -= hardness;
                                 penetration *= 0.60;

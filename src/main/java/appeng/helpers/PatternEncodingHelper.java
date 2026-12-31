@@ -39,8 +39,9 @@ public class PatternEncodingHelper {
         boolean hasValue = false;
 
         for (int i = 0; i < inputs.getSizeInventory(); i++) {
-            input[i] = inputs.getAEStackInSlot(i);
-            if (input[i] != null) {
+            final IAEStack<?> in = inputs.getAEStackInSlot(i);
+            if (in != null && in.getStackSize() > 0) {
+                input[i] = in;
                 hasValue = true;
             }
         }

@@ -39,6 +39,7 @@ import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
+import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.AEStackTypeRegistry;
@@ -52,6 +53,7 @@ import appeng.api.util.IConfigManager;
 import appeng.core.settings.TickRates;
 import appeng.helpers.Reflected;
 import appeng.me.GridAccessException;
+import appeng.me.storage.CellInventory;
 import appeng.parts.automation.BlockUpgradeInventory;
 import appeng.parts.automation.UpgradeInventory;
 import appeng.tile.TileEvent;
@@ -602,6 +604,13 @@ public class TileIOPort extends AENetworkInvTile
             final boolean didWork) {
         if (fm == FullnessMode.HALF) {
             return true;
+        }
+
+        if (fm == FullnessMode.FULL && om == OperationMode.FILL
+                && src instanceof ICellInventoryHandler<?>handler
+                && handler.getCellInv() instanceof CellInventory<?>cell
+                && cell.isDistribution()) {
+            return cell.isDistributionFull();
         }
 
         final IItemList<? extends IAEStack> myList = this.getAvailableStacks(src);

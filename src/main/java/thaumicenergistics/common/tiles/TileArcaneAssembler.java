@@ -22,7 +22,6 @@ import appeng.api.config.PowerMultiplier;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.definitions.IMaterials;
 import appeng.api.implementations.items.IMemoryCard;
-import appeng.api.implementations.items.MemoryCardMessages;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
 import appeng.api.networking.crafting.ICraftingProvider;
@@ -64,6 +63,7 @@ import thaumicenergistics.common.integration.IWailaSource;
 import thaumicenergistics.common.integration.tc.ArcaneCraftingPattern;
 import thaumicenergistics.common.integration.tc.DigiVisSourceData;
 import thaumicenergistics.common.integration.tc.VisCraftingHelper;
+import thaumicenergistics.common.integration.tc.VisLinkHandler;
 import thaumicenergistics.common.inventory.HandlerKnowledgeCore;
 import thaumicenergistics.common.inventory.TheInternalInventory;
 import thaumicenergistics.common.items.ItemKnowledgeCore;
@@ -840,35 +840,7 @@ public class TileArcaneAssembler extends AENetworkInvTile implements ICraftingPr
      */
     public void onMemoryCardActivate(final EntityPlayer player, final IMemoryCard memoryCard,
             final ItemStack playerHolding) {
-        // Get the stored name
-        String settingsName = memoryCard.getSettingsName(playerHolding);
-
-        // Does it contain the data about a vis source?
-        if (settingsName.equals(DigiVisSourceData.SOURCE_UNLOC_NAME)) {
-            // Get the data
-            NBTTagCompound data = memoryCard.getData(playerHolding);
-
-            // Load the info
-            this.visSourceInfo.readFromNBT(data);
-
-            // Ensure there is valid data
-            if (this.visSourceInfo.hasSourceData()) {
-                // Inform the user
-                memoryCard.notifyUser(player, MemoryCardMessages.SETTINGS_LOADED);
-            }
-
-            // Mark that we need to save
-            this.markDirty();
-        }
-        // Is the memory card empty?
-        else if (settingsName.equals("gui.appliedenergistics2.Blank")) {
-            // Clear the source info
-            this.visSourceInfo.clearData();
-
-            // Inform the user
-            memoryCard.notifyUser(player, MemoryCardMessages.SETTINGS_CLEARED);
-
-            // Mark dirty
+        if (VisLinkHandler.applyCard(player, memoryCard, playerHolding, this.visSourceInfo)) {
             this.markDirty();
         }
     }
