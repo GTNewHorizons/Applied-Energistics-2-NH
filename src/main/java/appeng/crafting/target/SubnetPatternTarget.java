@@ -16,7 +16,6 @@ import net.minecraft.util.IChatComponent;
 
 import org.jspecify.annotations.Nullable;
 
-import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.crafting.ICraftingIconProvider;
 import appeng.api.crafting.IPatternTargetKey;
@@ -137,24 +136,34 @@ public final class SubnetPatternTarget implements IPatternTargetKey {
     }
 
     @Nullable
-    @SuppressWarnings({ "rawtypes", "unchecked" })
     static List<StorageBusInventoryHandler<?>> findStorageBusTargets(NetworkInventoryHandler<?> network,
             IAEStack<?> input) {
-        final List<StorageBusInventoryHandler<?>> buses = new ArrayList<>();
-        for (IMEInventoryHandler handler : network.getHandlers()) {
-            if (!handler.getAccess().hasPermission(AccessRestriction.WRITE)) continue;
-            if (handler instanceof StorageBusInventoryHandler<?>bus) {
-                if (canInsert(bus, input)) buses.add(bus);
-            } else if (!handler.isAutoCraftingInventory() || canInsert(handler, input)) {
-                // A fallback inventory may receive the batch when the storage bus fills up.
-                return null;
+        return SubnetTraversal.findTargets(network, new SubnetTraversal.Filter() {
+
+            @Override
+            @SuppressWarnings({ "rawtypes", "unchecked" })
+            public boolean follow(StorageBusInventoryHandler<?> bus) {
+                return ((IMEInventoryHandler) bus).canAccept(input);
             }
-        }
-        return buses;
+
+            @Override
+            public boolean intercepted(NetworkMonitor<?> monitor) {
+                return monitor.isIntercepted(input);
+            }
+
+            @Override
+            public boolean accepts(StorageBusInventoryHandler<?> bus) {
+                return canInsert(bus, input);
+            }
+
+            @Override
+            public boolean acceptsCraftingInput(IMEInventoryHandler<?> handler) {
+                return canInsert(handler, input);
+            }
+        });
     }
 
     private static boolean canInsert(StorageBusInventoryHandler<?> bus, IAEStack<?> input) {
-        if (!((IMEInventoryHandler) bus).canAccept(input)) return false;
         if (input == null) return true;
         final IMEInventory<?> inventory = bus.getInventory();
         if (inventory instanceof MEMonitorIInventory items && input instanceof IAEItemStack item) {
