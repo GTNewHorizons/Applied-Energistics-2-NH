@@ -17,7 +17,6 @@ import com.glodblock.github.client.gui.GuiLevelTerminal;
 
 import appeng.api.features.LevelItemInfo;
 import appeng.api.features.LevelState;
-import appeng.api.storage.data.IAEStack;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.features.AEFeature;
@@ -78,6 +77,40 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         }
     }
 
+    private static void writeLevelItemInfo(ByteBuf buf, @Nullable LevelItemInfo info) {
+        buf.writeBoolean(info != null);
+        if (info == null) return;
+
+        writeStackByte(info.stack, buf);
+        buf.writeLong(info.quantity);
+        buf.writeLong(info.batchSize);
+        buf.writeInt(info.state.ordinal());
+    }
+
+    private static @Nullable LevelItemInfo readLevelItemInfo(ByteBuf buf) {
+        if (!buf.readBoolean()) return null;
+        return new LevelItemInfo(
+                readStackByte(buf),
+                buf.readLong(),
+                buf.readLong(),
+                LevelState.values()[buf.readInt()]);
+    }
+
+    private static void writeLevelItemInfos(ByteBuf buf, @Nullable LevelItemInfo[] infos) {
+        buf.writeInt(infos.length);
+        for (LevelItemInfo info : infos) {
+            writeLevelItemInfo(buf, info);
+        }
+    }
+
+    private static @Nullable LevelItemInfo[] readLevelItemInfos(ByteBuf buf) {
+        LevelItemInfo[] infos = new LevelItemInfo[buf.readInt()];
+        for (int i = 0; i < infos.length; i++) {
+            infos[i] = readLevelItemInfo(buf);
+        }
+        return infos;
+    }
+
     public void addNewEntry(long id, int x, int y, int z, int dim, int side, int rows, int rowSize, String name,
             LevelItemInfo[] infolist) {
         this.commands.add(new PacketAdd(id, x, y, z, dim, side, rows, rowSize, name, infolist));
@@ -95,7 +128,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         this.commands.add(new PacketConnection(online));
     }
 
-    public void addOverwriteSlotEntry(long id, int index, LevelItemInfo info) {
+    public void addOverwriteSlotEntry(long id, int index, @Nullable LevelItemInfo info) {
         this.commands.add(new PacketOverwriteSlot(id, index, info));
     }
 
@@ -178,16 +211,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
             this.rows = buf.readInt();
             this.rowSize = buf.readInt();
             this.name = ByteBufUtils.readUTF8String(buf);
-            int infoSize = buf.readInt();
-            infolist = new LevelItemInfo[infoSize];
-            for (int i = 0; i < infoSize; i++) {
-                if (!buf.readBoolean()) continue;
-                IAEStack<?> stack = readStackByte(buf);
-                long quantity = buf.readLong();
-                long batchSize = buf.readLong();
-                LevelState state = LevelState.values()[buf.readInt()];
-                infolist[i] = new LevelItemInfo(stack, quantity, batchSize, state);
-            }
+            this.infolist = readLevelItemInfos(buf);
         }
 
         @Override
@@ -206,17 +230,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
             buf.writeInt(this.rows);
             buf.writeInt(this.rowSize);
             ByteBufUtils.writeUTF8String(buf, this.name);
-            buf.writeInt(this.infolist.length);
-            for (int i = 0; i < this.infolist.length; i++) {
-                LevelItemInfo info = this.infolist[i];
-                buf.writeBoolean(info != null);
-                if (info == null) continue;
-                // System.out.println("Writing info: " + info.stack != null);
-                writeStackByte(info.stack, buf);
-                buf.writeLong(info.quantity);
-                buf.writeLong(info.batchSize);
-                buf.writeInt(info.state.ordinal());
-            }
+            writeLevelItemInfos(buf, this.infolist);
         }
     }
 
@@ -291,9 +305,9 @@ public class SPacketLevelTerminalUpdate implements IMessage {
     public static class PacketOverwriteSlot extends PacketEntry {
 
         public int index;
-        public LevelItemInfo info;
+        public @Nullable LevelItemInfo info;
 
-        PacketOverwriteSlot(long id, int index, LevelItemInfo info) {
+        PacketOverwriteSlot(long id, int index, @Nullable LevelItemInfo info) {
             super(id);
             this.index = index;
             this.info = info;
@@ -302,15 +316,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         PacketOverwriteSlot(ByteBuf buf) {
             super(buf);
             this.index = buf.readInt();
-            if (buf.readBoolean()) {
-                this.info = new LevelItemInfo(
-                        readStackByte(buf),
-                        buf.readLong(),
-                        buf.readLong(),
-                        LevelState.values()[buf.readInt()]);
-            } else {
-                this.info = null;
-            }
+            this.info = readLevelItemInfo(buf);
         }
 
         @Override
@@ -322,11 +328,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         protected void write(ByteBuf buf) {
             super.write(buf);
             buf.writeInt(index);
-            buf.writeBoolean(info != null);
-            writeStackByte(info.stack, buf);
-            buf.writeLong(info.quantity);
-            buf.writeLong(info.batchSize);
-            buf.writeInt(info.state.ordinal());
+            writeLevelItemInfo(buf, info);
         }
     }
 
@@ -341,16 +343,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
 
         PacketOverwirteAllSlot(ByteBuf buf) {
             super(buf);
-            int infoSize = buf.readInt();
-            this.infoList = new LevelItemInfo[infoSize];
-            for (int i = 0; i < infoSize; i++) {
-                if (!buf.readBoolean()) continue;
-                IAEStack<?> stack = readStackByte(buf);
-                long quantity = buf.readLong();
-                long batchSize = buf.readLong();
-                LevelState state = LevelState.values()[buf.readInt()];
-                this.infoList[i] = new LevelItemInfo(stack, quantity, batchSize, state);
-            }
+            this.infoList = readLevelItemInfos(buf);
         }
 
         @Override
@@ -361,17 +354,7 @@ public class SPacketLevelTerminalUpdate implements IMessage {
         @Override
         protected void write(ByteBuf buf) {
             super.write(buf);
-            buf.writeInt(this.infoList.length);
-            for (int i = 0; i < this.infoList.length; i++) {
-                LevelItemInfo info = this.infoList[i];
-                buf.writeBoolean(info != null);
-                if (info == null) continue;
-                buf.writeInt(i);
-                writeStackByte(info.stack, buf);
-                buf.writeLong(info.quantity);
-                buf.writeLong(info.batchSize);
-                buf.writeInt(info.state.ordinal());
-            }
+            writeLevelItemInfos(buf, this.infoList);
         }
     }
 }
