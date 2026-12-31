@@ -21,6 +21,7 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.entity.RenderManager;
@@ -28,6 +29,7 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MovingObjectPosition;
@@ -42,12 +44,14 @@ import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.config.Property;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import org.lwjgl.opengl.GL11;
 
 import com.gtnewhorizon.gtnhlib.event.PickBlockEvent;
 
 import appeng.api.parts.CableRenderMode;
+import appeng.api.storage.ICellWorkbenchItem;
 import appeng.api.util.AEColor;
 import appeng.block.AEBaseBlock;
 import appeng.client.input.KeyBindingHelper;
@@ -73,6 +77,7 @@ import appeng.core.AEConfig;
 import appeng.core.AELog;
 import appeng.core.AppEng;
 import appeng.core.CommonHelper;
+import appeng.core.localization.GuiText;
 import appeng.core.settings.ControllerAnimation;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketAssemblerAnimation;
@@ -101,6 +106,29 @@ public class ClientHelper extends ServerHelper {
 
     private static final RenderItem ITEM_RENDERER = new RenderItem();
     private static final RenderBlocks BLOCK_RENDERER = new RenderBlocks();
+
+    @SubscribeEvent
+    public void addCellUpgrades(ItemTooltipEvent event) {
+        ItemStack stack = event.itemStack;
+        if (!(stack.getItem() instanceof ICellWorkbenchItem cell) || !cell.isEditable(stack)) return;
+        IInventory upgrades = cell.getUpgradesInventory(stack);
+        if (upgrades == null || upgrades.getSizeInventory() == 0) return;
+
+        int total = upgrades.getSizeInventory();
+        int used = 0;
+        for (int i = 0; i < total; i++) {
+            if (upgrades.getStackInSlot(i) != null) used++;
+        }
+        boolean shift = GuiScreen.isShiftKeyDown();
+        String header = GuiText.InterfaceUpgrades.getLocal() + " (" + used + "/" + total + ")";
+        event.toolTip.add(shift && used > 0 ? header + ":" : header);
+        if (!shift) return;
+        for (int i = 0; i < total; i++) {
+            ItemStack card = upgrades.getStackInSlot(i);
+            if (card != null) event.toolTip.add(" - " + card.getDisplayName());
+        }
+        if (used < total) event.toolTip.add(GuiText.CellUpgradeCraftingHint.getLocal());
+    }
 
     @SubscribeEvent
     public void postPlayerRender(final RenderLivingEvent.Pre p) {

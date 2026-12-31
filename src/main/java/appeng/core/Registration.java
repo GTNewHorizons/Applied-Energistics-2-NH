@@ -84,6 +84,8 @@ import appeng.parts.PartPlacement;
 import appeng.recipes.AEItemResolver;
 import appeng.recipes.CustomRecipeConfig;
 import appeng.recipes.RecipeHandler;
+import appeng.recipes.game.CellDisassemblyHandler;
+import appeng.recipes.game.CellUpgradeRecipe;
 import appeng.recipes.game.DisassembleRecipe;
 import appeng.recipes.game.FacadeRecipe;
 import appeng.recipes.game.ShapedRecipe;
@@ -572,8 +574,20 @@ public final class Registration {
         registration.registerAchievementHandlers();
         registration.registerAchievements();
 
+        CellUpgradeRecipe cellUpgradeRecipe = new CellUpgradeRecipe();
+        GameRegistry.addRecipe(cellUpgradeRecipe);
+        FMLCommonHandler.instance().bus().register(cellUpgradeRecipe);
+        RecipeSorter.register(
+                "appliedenergistics2:cell_upgrade",
+                CellUpgradeRecipe.class,
+                Category.SHAPELESS,
+                "after:minecraft:shapeless");
+
         if (AEConfig.instance.isFeatureEnabled(AEFeature.EnableDisassemblyCrafting)) {
-            GameRegistry.addRecipe(new DisassembleRecipe());
+            DisassembleRecipe disassembly = new DisassembleRecipe();
+            GameRegistry.addRecipe(disassembly);
+            FMLCommonHandler.instance().bus()
+                    .register(new CellDisassemblyHandler(stack -> disassembly.getCellOutput(stack).orNull()));
             RecipeSorter.register(
                     "appliedenergistics2:disassemble",
                     DisassembleRecipe.class,

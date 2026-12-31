@@ -17,14 +17,20 @@ import java.util.List;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.gui.inventory.GuiCrafting;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.IRecipe;
 
+import appeng.api.AEApi;
 import appeng.api.exceptions.MissingIngredientError;
 import appeng.api.exceptions.RegistrationError;
+import appeng.api.implementations.items.IUpgradeModule;
 import appeng.api.recipes.IIngredient;
+import appeng.api.storage.ICellWorkbenchItem;
+import appeng.container.ContainerNull;
 import appeng.core.AEConfig;
+import appeng.recipes.game.CellUpgradeRecipe;
 import appeng.recipes.game.ShapelessRecipe;
 import appeng.util.Platform;
 import codechicken.nei.NEIClientUtils;
@@ -66,6 +72,13 @@ public class NEIAEShapelessRecipeHandler extends TemplateRecipeHandler {
     public void loadCraftingRecipes(final ItemStack result) {
         final List<IRecipe> recipes = CraftingManager.getInstance().getRecipeList();
         for (final IRecipe recipe : recipes) {
+            if (recipe instanceof CellUpgradeRecipe upgrade) {
+                for (InventoryCrafting grid : upgrade.getUpgradeInputs(result)) {
+                    ItemStack output = result.copy();
+                    output.stackSize = 1;
+                    this.arecipes.add(new CachedShapelessRecipe(grid, output));
+                }
+            }
             if ((recipe instanceof ShapelessRecipe)) {
                 if (((ShapelessRecipe) recipe).isEnabled()
                         && NEIServerUtils.areStacksSameTypeCrafting(recipe.getRecipeOutput(), result)) {
@@ -81,6 +94,9 @@ public class NEIAEShapelessRecipeHandler extends TemplateRecipeHandler {
     public void loadUsageRecipes(final ItemStack ingredient) {
         final List<IRecipe> recipes = CraftingManager.getInstance().getRecipeList();
         for (final IRecipe recipe : recipes) {
+            if (recipe instanceof CellUpgradeRecipe upgrade) {
+                addCellUpgradeExample(upgrade, ingredient);
+            }
             if ((recipe instanceof ShapelessRecipe)) {
                 final CachedShapelessRecipe cachedRecipe = new CachedShapelessRecipe((ShapelessRecipe) recipe);
 
@@ -94,6 +110,40 @@ public class NEIAEShapelessRecipeHandler extends TemplateRecipeHandler {
                 }
             }
         }
+    }
+
+    private void addCellUpgradeExample(CellUpgradeRecipe recipe, ItemStack ingredient) {
+        if (ingredient.getItem() instanceof ICellWorkbenchItem) {
+            var materials = AEApi.instance().definitions().materials();
+            for (var definition : List.of(
+                    materials.cardSticky(),
+                    materials.cardInverter(),
+                    materials.cardFuzzy(),
+                    materials.cardOreFilter(),
+                    materials.cardVoidOverflow(),
+                    materials.cardDistribution(),
+                    materials.cardSpeed())) {
+                for (ItemStack card : definition.maybeStack(1).asSet()) {
+                    if (addExample(recipe, ingredient, card)) return;
+                }
+            }
+        } else if (ingredient.getItem() instanceof IUpgradeModule module) {
+            var type = module.getType(ingredient);
+            if (type == null) return;
+            for (ItemStack cell : type.getSupported().keySet()) {
+                if (cell.getItem() instanceof ICellWorkbenchItem && addExample(recipe, cell, ingredient)) return;
+            }
+        }
+    }
+
+    private boolean addExample(CellUpgradeRecipe recipe, ItemStack cell, ItemStack card) {
+        InventoryCrafting grid = new InventoryCrafting(new ContainerNull(), 3, 3);
+        grid.setInventorySlotContents(0, cell.copy().splitStack(1));
+        grid.setInventorySlotContents(1, card.copy().splitStack(1));
+        ItemStack result = recipe.getCraftingResult(grid);
+        if (result == null) return false;
+        this.arecipes.add(new CachedShapelessRecipe(grid, result));
+        return true;
     }
 
     @Override
@@ -160,6 +210,13 @@ public class NEIAEShapelessRecipeHandler extends TemplateRecipeHandler {
 
         private final List<PositionedStack> ingredients;
         private final PositionedStack result;
+
+        CachedShapelessRecipe(InventoryCrafting grid, ItemStack output) {
+            this.result = new PositionedStack(output, 119, 24);
+            this.ingredients = new ArrayList<>();
+            this.ingredients.add(new PositionedStack(grid.getStackInSlot(0), 25, 6));
+            this.ingredients.add(new PositionedStack(grid.getStackInSlot(1), 43, 6));
+        }
 
         public CachedShapelessRecipe(final ShapelessRecipe recipe) {
             this.result = new PositionedStack(recipe.getRecipeOutput(), 119, 24);

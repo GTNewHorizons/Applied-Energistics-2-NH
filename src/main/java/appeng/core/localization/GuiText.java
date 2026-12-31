@@ -445,6 +445,7 @@ public enum GuiText implements Localization {
     HoldCtrlForContents,
 
     UpgradesInstalled,
+    CellUpgradeCraftingHint,
     FakeUpgrade,
     InterfaceUpgrades,
 
