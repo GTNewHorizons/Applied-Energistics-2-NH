@@ -32,6 +32,7 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 
 import org.jspecify.annotations.NonNull;
@@ -495,6 +496,9 @@ public abstract class AEBaseContainer extends Container {
     @Override
     @Nullable
     public ItemStack slotClick(final int slotId, final int clickedButton, final int mode, final EntityPlayer player) {
+        // Vanilla only checks the clicked slot, not the hotbar slot it swaps with
+        if (mode == 2 && this.locked.contains(clickedButton)) return null;
+
         final ItemStack result = super.slotClick(slotId, clickedButton, mode, player);
 
         // Shift-click transfers are not predicted on the client. Keep the transaction result identical on both sides
@@ -667,6 +671,19 @@ public abstract class AEBaseContainer extends Container {
         return transferred ? result : null;
     }
 
+    /**
+     * Closes every open window that belongs to the given tile or part.
+     */
+    public static void closeAll(final Object target) {
+        if (Platform.isClient()) return;
+
+        for (final EntityPlayerMP player : MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
+            if (player.openContainer instanceof AEBaseContainer container && container.getTarget() == target) {
+                player.closeScreen();
+            }
+        }
+    }
+
     @Override
     public boolean canInteractWith(final EntityPlayer entityplayer) {
         if (this.isValidContainer()) {
@@ -755,7 +772,7 @@ public abstract class AEBaseContainer extends Container {
 
                 for (final Slot fr : from) {
                     if (Platform.isBogoLoaded && this.isPinnedByBogoSorter(player, fr)) continue;
-                    this.transferStackInSlot(player, fr.slotNumber);
+                    this.slotClick(fr.slotNumber, 0, 1, player);
                 }
             }
 

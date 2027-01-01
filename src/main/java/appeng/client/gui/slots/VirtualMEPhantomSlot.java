@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.Nullable;
@@ -18,6 +17,7 @@ import appeng.api.storage.StorageName;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
+import appeng.client.input.KeyBindingHelper;
 import appeng.container.sync.deltas.GenericStackSlotDelta;
 import appeng.container.sync.handlers.GenericStackSlotsSyncHandler;
 import appeng.core.AEConfig;
@@ -208,7 +208,7 @@ public class VirtualMEPhantomSlot extends VirtualMESlot {
                 if (stack != null && stack.getStackSize() > 0) {
                     lines.add(
                             ButtonToolTips.RegisterContainerContent.getLocal(
-                                    GameSettings.getKeyDisplayString(CONTAINER_INTERACTION_KEY.getKeyCode()),
+                                    KeyBindingHelper.getDisplayName(CONTAINER_INTERACTION_KEY.getKeybinding()),
                                     stack.getDisplayName()));
                     return;
                 }

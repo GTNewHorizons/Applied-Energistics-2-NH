@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -63,6 +64,8 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 public class TileSuperMEReplenisher extends AENetworkTile
         implements IMEInventory<IAEStack<?>>, IConfigInventoryHost, IPowerChannelState, IGridTickable, IColorableTile {
+
+    public static final int MAX_TICK_RATE = 10_000;
 
     private final IAEStackList storage = new IAEStackList(true);
     private final IAEStackList out = new IAEStackList(true);
@@ -212,7 +215,7 @@ public class TileSuperMEReplenisher extends AENetworkTile
     private TickRateModulation doWork(final IStorageGrid storage) {
         for (int i = 0; i < this.config.getSizeInventory(); i++) {
             final GenericStack config = this.config.getStack(i);
-            if (config == null) continue;
+            if (config == null || config.getAmount() < 1) continue;
             final IAEStack<?> stored = this.storage.findPrecise(config.toAEStack());
 
             final long configSize = config.getAmount();
@@ -696,7 +699,7 @@ public class TileSuperMEReplenisher extends AENetworkTile
     }
 
     public void setTickRate(final int tickRate) {
-        this.tickRate = tickRate;
+        this.tickRate = MathHelper.clamp_int(tickRate, 1, MAX_TICK_RATE);
         this.updateTickRate();
     }
 

@@ -45,6 +45,7 @@ import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.client.input.KeyBindingHelper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -119,8 +120,8 @@ public class ItemMagnet extends Item {
             list.add(EnumChatFormatting.ITALIC + "" + LocaleHandler.MagnetDesc2.getLocal());
 
             if (isActivated(itemStack)) {
-                String boundKey = Keyboard.getKeyName(KeybindHandler.openMagnetFilter.getKeyCode());
-                if (!boundKey.equals("NONE")) {
+                if (KeybindHandler.openMagnetFilter.getKeyCode() != Keyboard.KEY_NONE) {
+                    final String boundKey = KeyBindingHelper.getDisplayName(KeybindHandler.openMagnetFilter);
                     list.add(
                             EnumChatFormatting.ITALIC + LocaleHandler.OrPress.getLocal()
                                     + " "
@@ -130,8 +131,8 @@ public class ItemMagnet extends Item {
                                     + boundKey
                                     + "]");
                 }
-                String boundKey2 = Keyboard.getKeyName(KeybindHandler.changeMagnetMode.getKeyCode());
-                if (!boundKey2.equals("NONE")) {
+                if (KeybindHandler.changeMagnetMode.getKeyCode() != Keyboard.KEY_NONE) {
+                    final String boundKey2 = KeyBindingHelper.getDisplayName(KeybindHandler.changeMagnetMode);
                     list.add(
                             EnumChatFormatting.ITALIC + LocaleHandler.Press.getLocal()
                                     + " "

@@ -54,6 +54,7 @@ import appeng.api.stacks.AEKeyType;
 import appeng.api.util.AEColor;
 import appeng.block.AEBaseBlock;
 import appeng.client.api.AEKeyRendering;
+import appeng.client.input.KeyBindingHelper;
 import appeng.client.render.BaseBlockRender;
 import appeng.client.render.NetworkVisualiserRender;
 import appeng.client.render.TESRWrapper;
@@ -560,13 +561,7 @@ public class ClientHelper extends ServerHelper {
     }
 
     @Override
-    public boolean isActionKey(ActionKey key, int pressedKeyCode) {
-        return isActiveAndMatches(this.bindings.get(key), pressedKeyCode);
-    }
-
-    private boolean isActiveAndMatches(KeyBinding keyBinding, int keyCode) {
-        // return keyCode != 0 && keyCode == keyBinding.getKeyCode() && keyBinding.getKeyConflictContext().isActive()
-        // && keyBinding.getKeyModifier().isActive(keyBinding.getKeyConflictContext());
-        return keyCode != 0 && keyCode == keyBinding.getKeyCode();
+    public boolean isActionKey(ActionKey key, int inputCode) {
+        return KeyBindingHelper.matches(this.bindings.get(key), inputCode);
     }
 }

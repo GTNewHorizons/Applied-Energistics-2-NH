@@ -104,6 +104,8 @@ public class PartFluidFormationPlane extends PartBaseFormationPlane implements I
 
         for (int i = 0; i < this.Config.getSizeInventory(); i++) {
             if (!(this.Config.getKey(i) instanceof AEFluidKey fluidKey)) continue;
+            final Block fluidWorldBlock = fluidKey.getFluid().getBlock();
+            if (fluidWorldBlock == null) continue;
             final long canDrain = StorageHelper.poweredExtract(
                     power,
                     storage,
@@ -115,14 +117,18 @@ public class PartFluidFormationPlane extends PartBaseFormationPlane implements I
                 stockOut = true;
                 continue;
             }
-            StorageHelper.poweredExtract(
+            final long drained = StorageHelper.poweredExtract(
                     power,
                     storage,
                     fluidKey,
                     FluidContainerRegistry.BUCKET_VOLUME,
                     src,
                     Actionable.MODULATE);
-            final Block fluidWorldBlock = fluidKey.getFluid().getBlock();
+            if (drained < FluidContainerRegistry.BUCKET_VOLUME) {
+                if (drained > 0) storage.insert(fluidKey, drained, Actionable.MODULATE, src);
+                stockOut = true;
+                continue;
+            }
             world.setBlock(x, y, z, fluidWorldBlock);
             world.markBlockForUpdate(x, y, z);
             return true;

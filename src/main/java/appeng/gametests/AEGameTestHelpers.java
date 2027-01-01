@@ -4,6 +4,7 @@ import static appeng.util.item.AEFluidStackType.FLUID_STACK_TYPE;
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
 import net.minecraft.block.Block;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.tileentity.TileEntityChest;
@@ -24,6 +25,7 @@ import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.IPart;
 import appeng.api.storage.ICellHandler;
+import appeng.api.storage.ICellWorkbenchItem;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEFluidStack;
@@ -261,6 +263,14 @@ public final class AEGameTestHelpers {
         IAEFluidStack stack = AEFluidStack.create(new FluidStack(fluid, 1));
         stack.setStackSize(amount);
         return stack;
+    }
+
+    public static void installDistributionCard(ItemStack cell) {
+        IInventory upgrades = ((ICellWorkbenchItem) cell.getItem()).getUpgradesInventory(cell);
+        upgrades.setInventorySlotContents(
+                0,
+                AEApi.instance().definitions().materials().cardDistribution().maybeStack(1).get());
+        upgrades.markDirty();
     }
 
     public static ItemStack cell1k() {

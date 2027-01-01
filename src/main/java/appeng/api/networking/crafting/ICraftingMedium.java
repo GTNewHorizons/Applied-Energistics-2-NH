@@ -53,6 +53,13 @@ public interface ICraftingMedium {
         return BlockingMode.NONE;
     }
 
+    /**
+     * @return true if this medium completes the crafting job immediately on push without returning crafted outputs.
+     */
+    default boolean isFakeCraftingMode() {
+        return false;
+    }
+
     default ScheduledReason getScheduledReason() {
         return ScheduledReason.UNDEFINED;
     }

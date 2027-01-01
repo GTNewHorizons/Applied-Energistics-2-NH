@@ -71,7 +71,10 @@ public abstract class CommonHelper {
         return 0;
     }
 
-    public boolean isActionKey(ActionKey key, int pressedKeyCode) {
+    /**
+     * @param inputCode a keyboard key code, or a mouse button shifted by -100 as in {@code KeyBinding#getKeyCode()}
+     */
+    public boolean isActionKey(ActionKey key, int inputCode) {
         return false;
     }
 }

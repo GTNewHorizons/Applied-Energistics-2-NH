@@ -25,6 +25,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.apache.commons.lang3.ArrayUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -394,6 +395,11 @@ public class TileDrive extends AENetworkInvTile implements IChestOrDrive, IPrior
         public DriveWatcher(final IMEInventory<T> i, final IAEStackType<T> type, final TileDrive drive) {
             super(i, type);
             this.drive = drive;
+        }
+
+        @Override
+        protected boolean isAttached() {
+            return !this.drive.isInvalid() && ArrayUtils.contains(this.drive.invBySlot, this);
         }
 
         @Override

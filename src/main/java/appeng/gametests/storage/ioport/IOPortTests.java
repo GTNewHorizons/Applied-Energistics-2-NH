@@ -7,6 +7,7 @@ import static appeng.gametests.AEGameTestHelpers.cell1k;
 import static appeng.gametests.AEGameTestHelpers.cell4k;
 import static appeng.gametests.AEGameTestHelpers.cell64k;
 import static appeng.gametests.AEGameTestHelpers.insertItems;
+import static appeng.gametests.AEGameTestHelpers.installDistributionCard;
 import static appeng.gametests.AEGameTestHelpers.itemInventory;
 import static appeng.gametests.AEGameTestHelpers.itemStack;
 import static appeng.gametests.AEGameTestHelpers.storedAmount;
@@ -343,6 +344,36 @@ public class IOPortTests {
                     helper.assertNotNull(ioport.getStackInSlot(6), "Full target cell should move to the output slot");
                     assertStoredAmount(helper, ioport.getStackInSlot(6), Blocks.cobblestone, 8128);
                     assertStoredAmount(helper, drive.getStackInSlot(0), Blocks.cobblestone, 872);
+                }).thenSucceed();
+    }
+
+    @GameTest(template = "ioport", timeoutTicks = 60)
+    public static void fillWaitsForBothItemPartitions(GameTestHelper helper) {
+        TileIOPort ioport = getIOPort(helper);
+        configure(ioport, OperationMode.FILL, FullnessMode.FULL);
+        ItemStack target = cell1k();
+        partitionCell(helper, target, Blocks.cobblestone, Blocks.dirt);
+        installDistributionCard(target);
+        insertItems(helper, target, Blocks.cobblestone, 4032);
+        ItemStack source = cell64k();
+        insertItems(helper, source, Blocks.dirt, 4032);
+
+        helper.startSequence()
+                .thenWaitUntilAtEnd("wait for IO port network activation", () -> assertIOPortActive(helper, ioport))
+                .thenIdle(1)
+                .thenExecuteAtStart(
+                        "insert a cell with one full partition",
+                        () -> { helper.setSlot(IO_PORT_LABEL, 0, target); })
+                .thenIdle(3).thenExecute("supply the missing item", () -> {
+                    helper.assertNotNull(
+                            ioport.getStackInSlot(0),
+                            "The empty dirt partition should keep the cell in input");
+                    helper.setSlot(DRIVE_LABEL, 0, source);
+                }).thenWaitUntil("wait for both partitions to fill", 40, () -> {
+                    ItemStack output = ioport.getStackInSlot(6);
+                    helper.assertNotNull(output, "The full cell should move to output");
+                    assertStoredAmount(helper, output, Blocks.cobblestone, 4032);
+                    assertStoredAmount(helper, output, Blocks.dirt, 4032);
                 }).thenSucceed();
     }
 
@@ -964,7 +995,7 @@ public class IOPortTests {
     }
 
     @SuppressWarnings("unchecked")
-    private static void partitionCell(GameTestHelper helper, ItemStack cell, Block block) {
+    private static void partitionCell(GameTestHelper helper, ItemStack cell, Block... blocks) {
         IMEInventoryHandler<IAEItemStack> handler = itemInventory(helper, cell);
         helper.assertTrue(handler instanceof ICellInventoryHandler, "Item cell should expose a configurable inventory");
         ICellInventoryHandler<IAEItemStack> cellHandler = (ICellInventoryHandler<IAEItemStack>) handler;
@@ -972,7 +1003,9 @@ public class IOPortTests {
         helper.assertNotNull(cellInventory, "Item cell inventory should expose cell details");
 
         KeyConfigInventory config = cellInventory.getConfigAEInventory();
-        config.setKey(0, itemStack(block, 1).getKey());
+        for (int i = 0; i < blocks.length; i++) {
+            config.setKey(i, itemStack(blocks[i], 1).getKey());
+        }
     }
 
     private static void removePowerAndChannel(GameTestHelper helper) {

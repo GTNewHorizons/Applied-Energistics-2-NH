@@ -42,8 +42,8 @@ public class PatternEncodingHelper {
 
         for (int i = 0; i < inputs.getSizeInventory(); i++) {
             final GenericStack stack = inputs.getStack(i);
-            input[i] = stack == null ? null : stack.toAEStack();
-            if (input[i] != null) {
+            if (stack != null && stack.getAmount() > 0) {
+                input[i] = stack.toAEStack();
                 hasValue = true;
             }
         }

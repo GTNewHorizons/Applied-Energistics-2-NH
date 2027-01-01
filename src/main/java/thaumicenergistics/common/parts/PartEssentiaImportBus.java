@@ -88,12 +88,19 @@ public class PartEssentiaImportBus extends PartBaseImportBus<AEEssentiaStack> {
             return true;
         }
 
-        final long inserted = storage.insert(AEEssentiaKey.of(aspect), toDrainAmount, Actionable.MODULATE, this.mySrc);
-        if (inserted <= 0) return true;
+        final AEEssentiaKey key = AEEssentiaKey.of(aspect);
+        final long accepted = storage.insert(key, toDrainAmount, Actionable.SIMULATE, this.mySrc);
+        if (accepted <= 0) return true;
 
-        if (EssentiaTileContainerHelper.INSTANCE
-                .extractFromContainer(container, (int) inserted, aspect, Actionable.MODULATE) > 0) {
-            this.worked = true;
+        // The container can give less than it showed, so only store what was really drained.
+        final long drained = EssentiaTileContainerHelper.INSTANCE
+                .extractFromContainer(container, (int) accepted, aspect, Actionable.MODULATE);
+        if (drained <= 0) return true;
+        this.worked = true;
+
+        final long inserted = storage.insert(key, drained, Actionable.MODULATE, this.mySrc);
+        if (inserted < drained) {
+            container.addToContainer(aspect, (int) (drained - inserted));
         }
 
         return true;

@@ -11,6 +11,34 @@ import org.junit.Test;
 public class OreFilterPartitionListTest {
 
     @Test
+    public void acceptsEmptyFilter() {
+        assertTrue(OreFilterPartitionList.parse("").isSuccess());
+        assertTrue(OreFilterPartitionList.parse("   ").isSuccess());
+        org.junit.Assert.assertNull(OreFilterPartitionList.makeFilter(""));
+    }
+
+    @Test
+    public void rejectsOperatorsWithoutOperands() {
+        for (String expression : new String[] { "|", "&&", " | & " }) {
+            OreFilterPartitionList.ParseResult result = OreFilterPartitionList.parse(expression);
+            assertFalse(result.isSuccess());
+            assertNotNull(result.getError());
+        }
+    }
+
+    @Test
+    public void acceptsOreNames() {
+        assertNotNull(OreFilterPartitionList.makeFilter("ingotIron | ingotGold"));
+    }
+
+    @Test
+    public void reportsMalformedRegex() {
+        OreFilterPartitionList.ParseResult result = OreFilterPartitionList.parse("[");
+        assertFalse(result.isSuccess());
+        assertTrue(result.getError().contains("(0)"));
+    }
+
+    @Test
     public void repeatedConjunctiveOperandIsNotDropped() {
         assertRejectsIronAndGold("!ingotIron&ingotIron");
     }
