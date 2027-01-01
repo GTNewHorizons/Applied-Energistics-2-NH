@@ -17,10 +17,17 @@ import net.minecraft.client.gui.Gui;
 import org.lwjgl.opengl.GL11;
 
 import appeng.client.gui.AEBaseGui;
+import appeng.client.gui.ScreenColor;
 
 public class GuiScrollbar implements IScrollSource {
 
     private static final int THUMB_HEIGHT = 15;
+
+    private static final String TRACK_TEXTURE = "guis/cpu_selector.png";
+    private static final int TRACK_TEXTURE_X = 77;
+    private static final int TRACK_TEXTURE_Y = 18;
+    private static final int TRACK_TEXTURE_HEIGHT = 140;
+    private static final int TRACK_WIDTH = 14;
 
     private String txtBase = "minecraft";
     private String txtFile = "gui/container/creative_inventory/tabs.png";
@@ -71,6 +78,24 @@ public class GuiScrollbar implements IScrollSource {
         } else {
             g.drawTexturedModalRect(this.displayX, getThumbTop(), txtShiftX, txtShiftY, this.width, THUMB_HEIGHT);
         }
+    }
+
+    public void drawTrack(final AEBaseGui g, final int offsetX, final int offsetY) {
+        final int x = offsetX + this.displayX - 1;
+        final int y = offsetY + this.displayY - 1;
+        final int innerHeight = this.height;
+
+        g.bindTexture(TRACK_TEXTURE);
+        ScreenColor.setGuiColor();
+        drawTrackPart(x, y, 1, TRACK_TEXTURE_Y, 1);
+        drawTrackPart(x, y + 1, innerHeight, TRACK_TEXTURE_Y + 1, TRACK_TEXTURE_HEIGHT - 2);
+        drawTrackPart(x, y + 1 + innerHeight, 1, TRACK_TEXTURE_Y + TRACK_TEXTURE_HEIGHT - 1, 1);
+        ScreenColor.resetGuiColor();
+    }
+
+    private static void drawTrackPart(final int x, final int y, final int height, final int textureY,
+            final int textureHeight) {
+        Gui.func_152125_a(x, y, TRACK_TEXTURE_X, textureY, TRACK_WIDTH, textureHeight, TRACK_WIDTH, height, 256, 256);
     }
 
     private int getThumbTop() {
