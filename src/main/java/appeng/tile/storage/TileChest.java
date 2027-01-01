@@ -862,6 +862,9 @@ public class TileChest extends AENetworkPowerTile implements IMEChest, IFluidHan
 
         @Override
         public T injectItems(final T input, final Actionable mode, final BaseActionSource src) {
+            if (!TileChest.this.isPowered()) {
+                return input;
+            }
             if (src.isPlayer() && !this.securityCheck(((PlayerSource) src).player, SecurityPermissions.INJECT)) {
                 return input;
             }
@@ -896,6 +899,9 @@ public class TileChest extends AENetworkPowerTile implements IMEChest, IFluidHan
 
         @Override
         public T extractItems(final T request, final Actionable mode, final BaseActionSource src) {
+            if (!TileChest.this.isPowered()) {
+                return null;
+            }
             if (src.isPlayer() && !this.securityCheck(((PlayerSource) src).player, SecurityPermissions.EXTRACT)) {
                 return null;
             }
