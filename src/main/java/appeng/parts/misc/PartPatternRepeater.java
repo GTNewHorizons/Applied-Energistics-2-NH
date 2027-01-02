@@ -562,6 +562,28 @@ public class PartPatternRepeater extends PartBasicState
         }
     }
 
+    public static List<ICraftingMedium> getMediumsBehindRepeaters(CraftingGridCache grid,
+            ICraftingPatternDetails details) {
+        final List<ICraftingMedium> mediums = new ArrayList<>();
+        final Set<CraftingGridCache> visited = new HashSet<>();
+        visited.add(grid);
+        collectMediums(grid, details, mediums, visited);
+        return mediums;
+    }
+
+    private static void collectMediums(CraftingGridCache grid, ICraftingPatternDetails details,
+            List<ICraftingMedium> mediums, Set<CraftingGridCache> visited) {
+        for (ICraftingMedium medium : grid.getMediums(details)) {
+            if (medium instanceof PartPatternRepeater rep && rep.targetCraftingGrid != null) {
+                if (visited.add(rep.targetCraftingGrid)) {
+                    collectMediums(rep.targetCraftingGrid, details, mediums, visited);
+                }
+            } else {
+                mediums.add(medium);
+            }
+        }
+    }
+
     private void configureWatchers() {
         if (this.myCraftingWatcher != null) {
             this.myCraftingWatcher.clear();

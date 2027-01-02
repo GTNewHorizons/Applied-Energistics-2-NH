@@ -121,6 +121,7 @@ import appeng.me.cache.CraftingGridCache;
 import appeng.me.cluster.IAECluster;
 import appeng.me.diagnostics.CraftingDiagnosticSessionId;
 import appeng.me.helpers.IGridProxyable;
+import appeng.parts.misc.PartPatternRepeater;
 import appeng.tile.crafting.TileCraftingMonitorTile;
 import appeng.tile.crafting.TileCraftingTile;
 import appeng.util.Platform;
@@ -2019,8 +2020,8 @@ public class CraftingCPUCluster implements IAECluster, ICraftingCPU {
     }
 
     protected void setProvider(ICraftingPatternDetails details, CraftingGridCache cache) {
+        List<ICraftingMedium> craftingProviders = PartPatternRepeater.getMediumsBehindRepeaters(cache, details);
         for (final IAEStack<?> aes : details.getCondensedAEOutputs()) {
-            List<ICraftingMedium> craftingProviders = cache.getMediums(details);
             List<CraftingProviderLocation> dimensionalCoords = new ArrayList<>();
 
             for (ICraftingMedium craftingProvider : craftingProviders) {
