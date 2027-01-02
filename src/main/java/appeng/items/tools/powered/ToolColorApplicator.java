@@ -25,9 +25,12 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockDispenser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemSnowball;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -147,12 +150,39 @@ public class ToolColorApplicator extends AEBasePoweredItem
             return false;
         }
 
+        int mainSlot = 0;
+        while (player.inventory.mainInventory[mainSlot] != held) {
+            if (++mainSlot >= InventoryPlayer.getHotbarSize()) {
+                return false;
+            }
+        }
+
         final int tmpSlot = BackhandUtils.getOffhandSlot(player);
+        final int size = held.stackSize;
+        final int damage = held.getItemDamage();
+        final boolean capturing = world.captureBlockSnapshots;
         // I'm not sure if this will cause any problems, but it's the only way to swing only the correct arm
-        player.inventory.currentItem = 0;
-        final boolean result = held.getItem().onItemUse(held, player, world, x, y, z, side, hitX, hitY, hitZ);
+        player.inventory.currentItem = mainSlot;
+        // Posts the place event for what the main hand places
+        final boolean result = held.tryPlaceItemIntoWorld(player, world, x, y, z, side, hitX, hitY, hitZ);
         if (result) {
             player.swingItem();
+        } else {
+            // Placing turned this off, painting the clicked block still needs it
+            world.captureBlockSnapshots = capturing;
+        }
+        // The game only restores and clears the hand that clicked
+        if (player.capabilities.isCreativeMode) {
+            held.stackSize = size;
+            held.setItemDamage(damage);
+        }
+        if (held.stackSize <= 0 && player.inventory.mainInventory[mainSlot] == held) {
+            player.destroyCurrentEquippedItem();
+        }
+        // The client may have used the item already, and the game only sends back the hand that clicked
+        if (!result && player instanceof EntityPlayerMP playerMP && held.getMaxItemUseDuration() == 0) {
+            final Slot slot = playerMP.inventoryContainer.getSlotFromInventory(player.inventory, mainSlot);
+            playerMP.sendSlotContents(playerMP.inventoryContainer, slot.slotNumber, slot.getStack());
         }
 
         player.inventory.currentItem = tmpSlot;
@@ -162,22 +192,35 @@ public class ToolColorApplicator extends AEBasePoweredItem
     @Override
     public boolean onItemUse(final ItemStack stack, final EntityPlayer player, final World world, final int x,
             final int y, final int z, final int side, final float hitX, final float hitY, final float hitZ) {
-        int trueX = x, trueY = y, trueZ = z;
-        boolean usingOffhand = false;
-        final boolean creative = player.capabilities.isCreativeMode;
-
         if (Platform.isBackhandLoaded) {
-            if (handleOffhand(stack, player, world, x, y, z, side, hitX, hitY, hitZ)) {
-                ForgeDirection dir = ForgeDirection.getOrientation(side);
-                trueX += dir.offsetX;
-                trueY += dir.offsetY;
-                trueZ += dir.offsetZ;
+            final ForgeDirection dir = ForgeDirection.getOrientation(side);
+            final int nextX = x + dir.offsetX, nextY = y + dir.offsetY, nextZ = z + dir.offsetZ;
+            final Block oldBlock = world.getBlock(x, y, z), oldNext = world.getBlock(nextX, nextY, nextZ);
+            final int oldMeta = world.getBlockMetadata(x, y, z);
+            final int oldNextMeta = world.getBlockMetadata(nextX, nextY, nextZ);
 
-                usingOffhand = true;
+            if (handleOffhand(stack, player, world, x, y, z, side, hitX, hitY, hitZ)) {
+                // Only paint what was placed, which is in the clicked spot for things like tall grass
+                if (world.getBlock(nextX, nextY, nextZ) != oldNext
+                        || world.getBlockMetadata(nextX, nextY, nextZ) != oldNextMeta) {
+                    paint(stack, player, world, nextX, nextY, nextZ, side);
+                } else if (world.getBlock(x, y, z) != oldBlock || world.getBlockMetadata(x, y, z) != oldMeta) {
+                    paint(stack, player, world, x, y, z, side);
+                }
+
+                // Returning false when using offhand means only the normal hand animation will play, but the main hand
+                // then clicks as well. An empty one would open or use the block
+                return ((IBackhandPlayer) player).getMainhandItem() == null;
             }
         }
 
-        final DimensionalCoord coord = new DimensionalCoord(world, trueX, trueY, trueZ);
+        return paint(stack, player, world, x, y, z, side);
+    }
+
+    private boolean paint(final ItemStack stack, final EntityPlayer player, final World world, final int x, final int y,
+            final int z, final int side) {
+        final boolean creative = player.capabilities.isCreativeMode;
+        final DimensionalCoord coord = new DimensionalCoord(world, x, y, z);
         final ForgeDirection orientation = ForgeDirection.getOrientation(side);
 
         if (!Platform.hasPermissions(coord, player)) {
@@ -212,15 +255,15 @@ public class ToolColorApplicator extends AEBasePoweredItem
 
         AEColor paintColor = this.getColorFromItem(paintSource);
 
-        TileEntity targetTe = world.getTileEntity(trueX, trueY, trueZ);
-        Block targetBlock = world.getBlock(trueX, trueY, trueZ);
+        TileEntity targetTe = world.getTileEntity(x, y, z);
+        Block targetBlock = world.getBlock(x, y, z);
 
         boolean success = false;
 
         if (paintColor == AEColor.Transparent) {
-            success = performClean(world, trueX, trueY, trueZ, orientation, player, targetTe);
+            success = performClean(world, x, y, z, orientation, player, targetTe);
         } else if (paintColor != null) {
-            success = performColor(world, trueX, trueY, trueZ, orientation, paintColor, player, targetTe, targetBlock);
+            success = performColor(world, x, y, z, orientation, paintColor, player, targetTe, targetBlock);
         }
 
         if (success) {
@@ -234,12 +277,9 @@ public class ToolColorApplicator extends AEBasePoweredItem
                     this.cycleColors(stack, this.getColor(stack), 1);
                 }
             }
-
-            // Retuning false when using offhand means only the normal hand animation will play
-            return !usingOffhand;
         }
 
-        return false;
+        return success;
     }
 
     @Override
