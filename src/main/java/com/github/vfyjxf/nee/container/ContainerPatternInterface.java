@@ -27,7 +27,6 @@ import appeng.util.Platform;
 
 public class ContainerPatternInterface extends AEBaseContainer implements IAEAppEngInventory {
 
-    private final AppEngInternalInventory recipeInv;
     private final AppEngInternalInventory patterns;
     private final SlotRestrictedInput[] patternSlots = new SlotRestrictedInput[9];
     private final AppEngSlot[] recipeSlots = new AppEngSlot[10];
@@ -37,7 +36,7 @@ public class ContainerPatternInterface extends AEBaseContainer implements IAEApp
 
     public ContainerPatternInterface(InventoryPlayer playerInventory, TilePatternInterface tile) {
         super(playerInventory, tile);
-        this.recipeInv = tile.getGirdInventory();
+        AppEngInternalInventory recipeInv = tile.getGirdInventory();
         this.patterns = tile.getPatternInventory();
 
         for (int i = 0; i < patterns.getSizeInventory(); i++) {
@@ -86,11 +85,8 @@ public class ContainerPatternInterface extends AEBaseContainer implements IAEApp
     }
 
     public Slot getSelectedSlot() {
-        return selectedSlotIndex >= 0 && selectedSlotIndex <= 9 ? patternSlots[selectedSlotIndex] : null;
-    }
-
-    public AppEngInternalInventory getRecipeInventory() {
-        return recipeInv;
+        return selectedSlotIndex >= 0 && selectedSlotIndex < patternSlots.length ? patternSlots[selectedSlotIndex]
+                : null;
     }
 
     public int getSelectedSlotIndex() {
@@ -101,40 +97,40 @@ public class ContainerPatternInterface extends AEBaseContainer implements IAEApp
         this.selectedSlotIndex = index;
 
         if (Platform.isServer()) {
-            Slot slot = this.getSelectedSlot();
-            if (slot instanceof SlotRestrictedInput) {
-                if (slot.getHasStack()) {
-                    ItemStack maybePattern = slot.getStack();
-                    if (maybePattern.getItem() instanceof ICraftingPatternItem) {
-                        ICraftingPatternDetails details = ((ICraftingPatternItem) maybePattern.getItem())
-                                .getPatternForItem(maybePattern, getTileEntity().getWorldObj());
-
-                        if ((details.getInputs().length == 9) && (details.getOutputs().length > 0)) {
-                            InventoryCrafting ic = new InventoryCrafting(new ContainerNull(), 3, 3);
-                            for (int i = 0; i < details.getInputs().length; i++) {
-                                IAEItemStack stack = details.getInputs()[i];
-                                Slot currentSlot = getSlotFromInventory(this.getRecipeInventory(), i);
-                                if (currentSlot != null) {
-                                    if (stack != null) {
-                                        ItemStack is = stack.getItemStack();
-                                        currentSlot.putStack(is);
-                                        ic.setInventorySlotContents(i, is);
-                                    } else {
-                                        currentSlot.putStack(null);
-                                    }
-                                }
-                            }
-                            Slot outSlot = getSlotFromInventory(this.getRecipeInventory(), 9);
-                            if (outSlot != null) {
-                                outSlot.putStack(details.getOutput(ic, getTileEntity().getWorldObj()));
-                            }
-                        }
-                    }
-                }
-            }
+            updateRecipe();
         }
 
         this.detectAndSendChanges();
+    }
+
+    private void updateRecipe() {
+        Slot slot = getSelectedSlot();
+        ItemStack stack = slot == null ? null : slot.getStack();
+        if (stack == null || !(stack.getItem() instanceof ICraftingPatternItem pattern)) {
+            clearRecipe();
+            return;
+        }
+
+        var world = getTileEntity().getWorldObj();
+        ICraftingPatternDetails details = pattern.getPatternForItem(stack, world);
+        if (details == null || !details.isCraftable() || details.getOutputs().length == 0) {
+            clearRecipe();
+            return;
+        }
+
+        IAEItemStack[] inputs = details.getInputs();
+        if (inputs.length != 9) {
+            clearRecipe();
+            return;
+        }
+
+        InventoryCrafting grid = new InventoryCrafting(new ContainerNull(), 3, 3);
+        for (int i = 0; i < inputs.length; i++) {
+            ItemStack input = inputs[i] == null ? null : inputs[i].getItemStack();
+            recipeSlots[i].putStack(input);
+            grid.setInventorySlotContents(i, input);
+        }
+        recipeSlots[9].putStack(details.getOutput(grid, world));
     }
 
     public void removeCurrentRecipe() {

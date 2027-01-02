@@ -755,11 +755,9 @@ public class GuiLevelTerminal extends FCBaseMEGui implements IDropToFillTextFiel
                 entry.customName = StatCollector.translateToFallback(packetRename.newName);
             }
             masterList.isDirty = true;
-        } else if (packet instanceof SPacketLevelTerminalUpdate.PacketDisconnect) {
-            online = false;
-        }
-
-        else if (packet instanceof SPacketLevelTerminalUpdate.PacketOverwriteSlot packetOverwirteSlot) {
+        } else if (packet instanceof SPacketLevelTerminalUpdate.PacketConnection connection) {
+            online = connection.online;
+        } else if (packet instanceof SPacketLevelTerminalUpdate.PacketOverwriteSlot packetOverwirteSlot) {
             LevelTerminalEntry entry = masterList.list.get(packetOverwirteSlot.entryId);
             if (entry == null) return;
 
