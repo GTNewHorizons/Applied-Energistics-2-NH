@@ -42,17 +42,18 @@ public class GuiSimpleImgButton extends GuiButton implements ITooltip {
                     && par2 < this.xPosition + this.width
                     && par3 < this.yPosition + this.height;
 
-            final int uv_y = iconIndex / 16;
-            final int uv_x = iconIndex - uv_y * 16;
-
             this.drawTexturedModalRect(this.xPosition, this.yPosition, 256 - 16, 256 - 16, 16, 16);
             if (this.enabled) {
                 ScreenColor.resetGuiColor();
             }
-            this.drawTexturedModalRect(this.xPosition, this.yPosition, uv_x * 16, uv_y * 16, 16, 16);
+            this.drawIcon(par1Minecraft);
             this.mouseDragged(par1Minecraft, par2, par3);
         }
         ScreenColor.resetGuiColor();
+    }
+
+    protected void drawIcon(Minecraft mc) {
+        this.drawTexturedModalRect(this.xPosition, this.yPosition, iconIndex % 16 * 16, iconIndex / 16 * 16, 16, 16);
     }
 
     @Override

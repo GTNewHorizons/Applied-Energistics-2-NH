@@ -1,14 +1,15 @@
 package thaumicenergistics.common.integration.tc;
 
 import java.lang.ref.WeakReference;
+import java.util.function.Predicate;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.World;
 import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.util.Constants.NBT;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import appeng.api.networking.IGrid;
 import appeng.api.util.DimensionalCoord;
@@ -24,366 +25,128 @@ public class DigiVisSourceData {
 
     public static final String SOURCE_UNLOC_NAME = ThEStrings.Gui_DigiVisSource.getUnlocalized();
 
-    /**
-     * True if there is data.
-     */
-    private boolean hasData = false;
+    private record Address(int dimension, int x, int y, int z, ForgeDirection side, long uid) {
 
-    /**
-     * World the source is in.
-     */
-    private int worldID;
-
-    /**
-     * X position of the source.
-     */
-    private int x;
-
-    /**
-     * Y position of the source.
-     */
-    private int y;
-
-    /**
-     * Z position of the source.
-     */
-    private int z;
-
-    /**
-     * Side the part is attached to.
-     */
-    private ForgeDirection side;
-
-    /**
-     * ID of the source.
-     */
-    private long UID;
-
-    /**
-     * Cached reference to source.
-     */
-    private WeakReference<IDigiVisSource> digiVisSource;
-
-    /**
-     * Creates the info, setting that there is no data
-     */
-    public DigiVisSourceData() {
-        this.clearData();
-    }
-
-    /**
-     * Creates the data from a digivis source.
-     *
-     * @param digiVisSource
-     */
-    public DigiVisSourceData(final IDigiVisSource digiVisSource) {
-        // Init the data fields.
-        this.clearData();
-
-        // Ensure there is a source.
-        if (digiVisSource == null) {
-            // No source
-            return;
+        private static Address of(IDigiVisSource source) {
+            DimensionalCoord location = source.getLocation();
+            return new Address(
+                    location.getWorld().provider.dimensionId,
+                    location.x,
+                    location.y,
+                    location.z,
+                    source.getSide(),
+                    source.getUID());
         }
 
-        // Get the source location
-        DimensionalCoord sourceLocation = digiVisSource.getLocation();
+        private @Nullable IDigiVisSource findSource() {
+            TileEntity tile = Platform.getLoadedTileEntity(DimensionManager.getWorld(dimension), x, y, z);
+            if (tile == null) return null;
 
-        // Get the world id
-        this.worldID = sourceLocation.getWorld().provider.dimensionId;
-
-        // Get the x,y,z
-        this.x = sourceLocation.x;
-        this.y = sourceLocation.y;
-        this.z = sourceLocation.z;
-
-        // Get the side
-        this.side = digiVisSource.getSide();
-
-        // Get the UID
-        this.UID = digiVisSource.getUID();
-
-        // Set that we have data
-        this.hasData = true;
-    }
-
-    /**
-     * Gets the vis source.
-     *
-     * @return
-     */
-    private IDigiVisSource getSource(final boolean forceUpdate) {
-        // Do we have any data to load from?
-        if (this.hasData) {
-            // Do we have an source cached?
-            IDigiVisSource vInt = this.digiVisSource.get();
-            if (forceUpdate || (vInt == null)) {
-                // Attempt to get the source
-                this.refreshCache();
-
-                // Return it if cached
-                return this.digiVisSource.get();
-            }
-
-            // Return the cached
-            return vInt;
+            Object target = side == ForgeDirection.UNKNOWN ? tile : Platform.getPartFromTE(tile, side);
+            return target instanceof IDigiVisSource source && source.getUID() == uid ? source : null;
         }
-
-        // Nothing to load
-        return null;
     }
 
-    private void refreshCache() {
-        // Clear the reference
-        this.digiVisSource.clear();
-        IDigiVisSource visSource = null;
+    private @Nullable Address address;
+    private WeakReference<IDigiVisSource> cachedSource = new WeakReference<>(null);
 
-        try {
-            // Get the world
-            World world = DimensionManager.getWorld(this.worldID);
+    public DigiVisSourceData() {}
 
-            // Ensure the world is not null
-            if (world == null) {
-                return;
-            }
-
-            // Get the tile
-            TileEntity tile = world.getTileEntity(this.x, this.y, this.z);
-
-            // Ensure we got a tile
-            if (tile == null) {
-                return;
-            }
-
-            // Is the source a block?
-            if (this.side.equals(ForgeDirection.UNKNOWN)) {
-                // Ensure the block is a source
-                if (!(tile instanceof IDigiVisSource)) {
-                    return;
-                }
-
-                // Get the source
-                visSource = (IDigiVisSource) tile;
-            } else {
-                // Ensure we got the part, and it is a vis source
-                if (!(Platform.getPartFromTE(tile, this.side) instanceof IDigiVisSource part)) {
-                    return;
-                }
-
-                visSource = part;
-            }
-
-            // Check the UID
-            if (visSource.getUID() == this.UID) {
-                // Set the source
-                this.digiVisSource = new WeakReference<IDigiVisSource>(visSource);
-            }
-        } catch (Exception e) {}
+    public DigiVisSourceData(final IDigiVisSource source) {
+        if (source != null) address = Address.of(source);
     }
 
-    private IDigiVisSource tryGetSource(@NonNull final IGrid destinationGrid, final boolean forceUpdate) {
-        IDigiVisSource source = null;
-        try {
-            // Get this source
-            source = this.getSource(forceUpdate);
-            if (source != null) {
-                // Get the source grid
-                IGrid sourceGrid = source.getGrid();
-
-                // Do the grids NOT match?
-                if ((sourceGrid == null) || !destinationGrid.equals(sourceGrid)) {
-                    // Grid mismatch
-                    source = null;
-                }
-            }
-
-        } catch (Exception e) {}
-
-        return source;
-    }
-
-    /**
-     * Erases all data
-     */
     public void clearData() {
-        this.hasData = false;
-        this.worldID = -1;
-        this.x = 0;
-        this.y = 0;
-        this.z = 0;
-        this.side = ForgeDirection.UNKNOWN;
-        this.UID = 0;
-        this.digiVisSource = new WeakReference<IDigiVisSource>(null);
+        address = null;
+        cachedSource.clear();
     }
 
-    /**
-     * True if there is data.
-     *
-     * @return
-     */
     public boolean hasSourceData() {
-        return this.hasData;
+        return address != null;
     }
 
-    /**
-     * Gets the position of the source.
-     *
-     * @return The x,y,z of the source, or null if there is no data.
-     */
-    public int[] getSourcePosition() {
-        if (!this.hasData) {
-            return null;
-        }
-
-        return new int[] { this.x, this.y, this.z };
+    /** Returns the saved x, y and z coordinates, or {@code null} if no link exists. */
+    public int @Nullable [] getSourcePosition() {
+        return address == null ? null : new int[] { address.x, address.y, address.z };
     }
 
-    /**
-     * Gets the dimension the source is in.
-     *
-     * @return The dimension id, or {@link Integer#MIN_VALUE} if there is no data.
-     */
+    /** Returns the saved dimension ID, or {@link Integer#MIN_VALUE} if no link exists. */
     public int getSourceDimension() {
-        return this.hasData ? this.worldID : Integer.MIN_VALUE;
+        return address == null ? Integer.MIN_VALUE : address.dimension;
     }
 
-    /**
-     * True if this data points at the specified source.
-     *
-     * @param source
-     *
-     * @return
-     */
+    /** Checks whether the saved UID and address match the given source. */
     public boolean isSource(final IDigiVisSource source) {
-        if (!this.hasData || (source == null)) {
-            return false;
-        }
-
-        // Check the UID first, as it is the cheapest comparison
-        if (this.UID != source.getUID()) {
-            return false;
-        }
-
-        // Get the source location
-        DimensionalCoord sourceLocation = source.getLocation();
-
-        return (this.worldID == sourceLocation.getWorld().provider.dimensionId) && (this.x == sourceLocation.x)
-                && (this.y == sourceLocation.y)
-                && (this.z == sourceLocation.z)
-                && (this.side == source.getSide());
+        // Check the UID first so we skip the address lookup for unrelated devices.
+        return address != null && source != null
+                && address.uid == source.getUID()
+                && address.equals(Address.of(source));
     }
 
-    /**
-     * Reads the info directly from the tag.
-     *
-     * @param tag
-     */
-    public void readFromNBT(final NBTTagCompound tag) {
-        // Clear all existing data
-        this.clearData();
+    /** Returns the linked source on the destination grid, or {@code null} if unavailable. */
+    public @Nullable IDigiVisSource tryGetSource(final @Nullable IGrid destinationGrid) {
+        if (address == null || destinationGrid == null) return null;
 
-        // Ensure the tag is not null
-        if (tag == null) {
-            return;
+        IDigiVisSource cached = cachedSource.get();
+        if (cached != null && cached.getUID() == address.uid && destinationGrid.equals(cached.getGrid())) {
+            return cached;
         }
 
-        // Is there data present in the tag?
-        if (tag.getBoolean(DigiVisSourceData.NBT_KEY_HAS_DATA)) {
-            // Ensure the required tags are present
-            if (!tag.hasKey(DigiVisSourceData.NBT_KEY_UID) || !tag.hasKey(DigiVisSourceData.NBT_KEY_DATA)) {
-                // Missing required data
-                return;
-            }
+        cachedSource.clear();
+        IDigiVisSource source = address.findSource();
+        if (source == null || !destinationGrid.equals(source.getGrid())) return null;
 
-            // Load the info
-            int[] info = tag.getIntArray(DigiVisSourceData.NBT_KEY_DATA);
-
-            // Ensure the info contains the expected number of items
-            if (info.length < 5) {
-                // Invalid number of items
-                return;
-            }
-
-            // Set each item
-            this.worldID = info[0];
-            this.x = info[1];
-            this.y = info[2];
-            this.z = info[3];
-            this.side = ForgeDirection.getOrientation(info[4]);
-
-            // Read the uid
-            this.UID = tag.getLong(DigiVisSourceData.NBT_KEY_UID);
-
-            // Mark there is data
-            this.hasData = true;
-        }
-    }
-
-    /**
-     * Reads the info from the data tag.
-     *
-     * @param data
-     * @param name
-     */
-    public void readFromNBT(final NBTTagCompound data, final String name) {
-        this.readFromNBT(data.getCompoundTag(name));
-    }
-
-    /**
-     * Verifies that the source exists, is active, and that the source and destination grid's are the same.
-     *
-     * @param destinationGrid
-     *
-     * @return Return's the source if valid, null otherwise.
-     */
-    public IDigiVisSource tryGetSource(final IGrid destinationGrid) {
-        IDigiVisSource source = null;
-
-        // Ensure the destination grid is not null
-        if (destinationGrid != null) {
-            // Get the cached source
-            source = this.tryGetSource(destinationGrid, false);
-            if (source == null) {
-                // Force a refresh
-                source = this.tryGetSource(destinationGrid, true);
-            }
-        }
+        cachedSource = new WeakReference<>(source);
         return source;
     }
 
-    /**
-     * Creates a new NBT tag and writes the data into it
-     *
-     * @return
-     */
+    boolean tryLink(NBTTagCompound tag, Predicate<DigiVisSourceData> validator) {
+        // Reading NBT clears the old address, so validate the card on a separate instance.
+        DigiVisSourceData candidate = new DigiVisSourceData();
+        candidate.readFromNBT(tag);
+        if (!candidate.hasSourceData() || !validator.test(candidate)) return false;
+
+        address = candidate.address;
+        cachedSource = candidate.cachedSource;
+        return true;
+    }
+
+    public void readFromNBT(final @Nullable NBTTagCompound tag) {
+        clearData();
+        if (tag == null || !tag.getBoolean(NBT_KEY_HAS_DATA)
+                || !tag.hasKey(NBT_KEY_UID, NBT.TAG_LONG)
+                || !tag.hasKey(NBT_KEY_DATA, NBT.TAG_INT_ARRAY))
+            return;
+
+        int[] info = tag.getIntArray(NBT_KEY_DATA);
+        if (info.length < 5 || info[4] < 0 || info[4] > ForgeDirection.UNKNOWN.ordinal()) return;
+
+        address = new Address(
+                info[0],
+                info[1],
+                info[2],
+                info[3],
+                ForgeDirection.getOrientation(info[4]),
+                tag.getLong(NBT_KEY_UID));
+    }
+
+    public void readFromNBT(final NBTTagCompound data, final String name) {
+        readFromNBT(data.getCompoundTag(name));
+    }
+
     public NBTTagCompound writeToNBT() {
-        // Create the tag
         NBTTagCompound tag = new NBTTagCompound();
-
-        // Write if we have data
-        tag.setBoolean(DigiVisSourceData.NBT_KEY_HAS_DATA, this.hasData);
-
-        if (this.hasData) {
-            // Write the data
+        tag.setBoolean(NBT_KEY_HAS_DATA, hasSourceData());
+        if (address != null) {
             tag.setIntArray(
-                    DigiVisSourceData.NBT_KEY_DATA,
-                    new int[] { this.worldID, this.x, this.y, this.z, this.side.ordinal() });
-
-            // Write the uid
-            tag.setLong(DigiVisSourceData.NBT_KEY_UID, this.UID);
+                    NBT_KEY_DATA,
+                    new int[] { address.dimension, address.x, address.y, address.z, address.side.ordinal() });
+            tag.setLong(NBT_KEY_UID, address.uid);
         }
-
         return tag;
     }
 
-    /**
-     * Writes the info into the data tag.
-     *
-     * @param data
-     * @param name
-     */
     public void writeToNBT(final NBTTagCompound data, final String name) {
-        // Write into the data tag
-        data.setTag(name, this.writeToNBT());
+        data.setTag(name, writeToNBT());
     }
 }
