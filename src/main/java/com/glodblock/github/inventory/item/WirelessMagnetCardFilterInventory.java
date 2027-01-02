@@ -24,6 +24,7 @@ import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.util.IConfigManager;
+import appeng.items.misc.ItemMagnetCard;
 import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.tile.inventory.InvOperation;
 import appeng.util.Platform;
@@ -62,7 +63,16 @@ public class WirelessMagnetCardFilterInventory extends BaseWirelessInventory imp
 
     public void readFromNBT() {
         NBTTagCompound data = Platform.openNbtData(this.target);
-        if (!data.hasKey(filterConfigKey)) this.writeToNBT();
+        if (!data.hasKey(filterConfigKey)) {
+            if (this.target.getItem() instanceof ItemMagnetCard) {
+                setListMode(!data.hasKey("Whitelisting") || data.getBoolean("Whitelisting"));
+                ignoreNbt = data.getBoolean("IgnoreNBT");
+                ignoreMeta = data.getBoolean("IgnoreMeta");
+                useOre = data.getBoolean("UseOreDict");
+            }
+            this.writeToNBT();
+            return;
+        }
         NBTTagCompound tag = (NBTTagCompound) data.getTag(filterConfigKey);
         ignoreNbt = tag.getBoolean("nbt");
         ignoreMeta = tag.getBoolean("meta");
@@ -197,7 +207,7 @@ public class WirelessMagnetCardFilterInventory extends BaseWirelessInventory imp
 
     @Override
     public void saveSettings() {
-        super.saveSettings();
+        if (isUniversal(this)) super.saveSettings();
         writeToNBT();
     }
 

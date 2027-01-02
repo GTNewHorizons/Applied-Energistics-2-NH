@@ -13,9 +13,9 @@ package appeng.core;
 import static net.minecraft.init.Blocks.air;
 
 import java.io.File;
+import java.util.Arrays;
 
 import net.minecraft.block.Block;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -35,6 +35,7 @@ import appeng.api.config.Upgrades;
 import appeng.api.definitions.Blocks;
 import appeng.api.definitions.IBlocks;
 import appeng.api.definitions.IDefinitions;
+import appeng.api.definitions.IItemDefinition;
 import appeng.api.definitions.IItems;
 import appeng.api.definitions.IMaterials;
 import appeng.api.definitions.IParts;
@@ -787,8 +788,11 @@ public final class Registration {
         // Grower
         Upgrades.SPEED.registerItem(blocks.crystalGrowthChamber(), 3);
 
-        for (final Item wirelessTerminalItem : items.wirelessTerminal().maybeItem().asSet()) {
-            registries.wireless().registerWirelessHandler((IWirelessTermHandler) wirelessTerminalItem);
+        for (final IItemDefinition terminal : Arrays
+                .asList(items.wirelessTerminal(), items.wirelessCraftingTerminal())) {
+            if (terminal.maybeItem().orNull() instanceof IWirelessTermHandler handler) {
+                registries.wireless().registerWirelessHandler(handler);
+            }
         }
 
         if (AEConfig.instance.isFeatureEnabled(AEFeature.ChestLoot)) {

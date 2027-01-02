@@ -50,9 +50,6 @@ import static com.glodblock.github.loader.ItemAndBlockHolder.WIRELESS_PATTERN_TE
 import static com.glodblock.github.loader.ItemAndBlockHolder.WIRELESS_ULTRA_TERM;
 import static net.minecraft.init.Items.fish;
 
-import java.util.Arrays;
-import java.util.Objects;
-
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -66,10 +63,10 @@ import com.glodblock.github.common.storage.CellType;
 import com.glodblock.github.loader.recipe.DisassembleRecipe;
 import com.glodblock.github.loader.recipe.WirelessTerminalEnergyRecipe;
 import com.glodblock.github.loader.recipe.WirelessTerminalQuantumBridgeRecipe;
-import com.glodblock.github.loader.recipe.WirelessTerminalRecipe;
 import com.glodblock.github.util.ModAndClassUtil;
 
 import appeng.api.AEApi;
+import appeng.api.definitions.IItems;
 import cpw.mods.fml.common.registry.GameRegistry;
 import extracells.registries.ItemEnum;
 
@@ -153,8 +150,8 @@ public class RecipeLoader implements Runnable {
             GameRegistry.findItem("appliedenergistics2", "item.ItemMultiMaterial"),
             1,
             54);
-    public static final ItemStack AE2_WIRELESS_TERMINAL = GameRegistry
-            .findItemStack("appliedenergistics2", "item.ToolWirelessTerminal", 1);
+    public static final ItemStack AE2_WIRELESS_TERMINAL = AEApi.instance().definitions().items().wirelessTerminal()
+            .maybeStack(1).orNull();
     public static final ItemStack AE2_P2P_ME = AEApi.instance().definitions().parts().p2PTunnelME().maybeStack(1).get();
     public static final ItemStack AE2_ME_CHEST = GameRegistry
             .findItemStack("appliedenergistics2", "tile.BlockChest", 1);
@@ -696,26 +693,28 @@ public class RecipeLoader implements Runnable {
     }
 
     public static void runTerminalRecipe() {
+        IItems items = AEApi.instance().definitions().items();
         ItemStack[] fc2Terms = { WIRELESS_ULTRA_TERM.stack(), WIRELESS_PATTERN_TERM.stack(),
                 WIRELESS_INTERFACE_TERM.stack(), WIRELESS_LEVEL_TERM.stack() };
 
         for (ItemStack fc2term : fc2Terms) {
-            if (fc2term != null) {
-                if (ModAndClassUtil.WCT) { // deprecated, adding Infinity Booster Card from WCT mod
-                    GameRegistry.addRecipe(new WirelessTerminalRecipe(fc2term));
-                }
-                GameRegistry.addRecipe(new WirelessTerminalQuantumBridgeRecipe(fc2term));
-                GameRegistry.addRecipe(new WirelessTerminalEnergyRecipe(fc2term));
+            for (ItemStack booster : items.infinityBoosterCard().maybeStack(1).asSet()) {
+                GameRegistry.addRecipe(new WirelessTerminalQuantumBridgeRecipe(fc2term, booster));
             }
+            GameRegistry.addRecipe(new WirelessTerminalQuantumBridgeRecipe(fc2term, QUANTUM_BRIDGE_CARD.stack()));
+            GameRegistry.addRecipe(new WirelessTerminalEnergyRecipe(fc2term));
         }
 
-        ItemStack[] term = { AE2_WIRELESS_TERMINAL, WIRELESS_PATTERN_TERM.stack(), WIRELESS_INTERFACE_TERM.stack(),
-                WIRELESS_LEVEL_TERM.stack(),
-                ModAndClassUtil.WCT ? GameRegistry.findItemStack("ae2wct", "wirelessCraftingTerminal", 1) : null };
-        GameRegistry.addShapelessRecipe(
-                WIRELESS_ULTRA_TERM.stack(),
-                Arrays.stream(term).filter(Objects::nonNull).toArray());
-
+        ItemStack craftingTerminal = items.wirelessCraftingTerminal().maybeStack(1).orNull();
+        if (AE2_WIRELESS_TERMINAL != null && craftingTerminal != null) {
+            GameRegistry.addShapelessRecipe(
+                    WIRELESS_ULTRA_TERM.stack(),
+                    AE2_WIRELESS_TERMINAL,
+                    WIRELESS_PATTERN_TERM.stack(),
+                    WIRELESS_INTERFACE_TERM.stack(),
+                    WIRELESS_LEVEL_TERM.stack(),
+                    craftingTerminal);
+        }
     }
 
     public static void addDisassembleRecipe() {

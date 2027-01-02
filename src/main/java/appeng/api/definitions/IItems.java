@@ -52,6 +52,12 @@ public interface IItems {
 
     IItemDefinition wirelessTerminal();
 
+    IItemDefinition wirelessCraftingTerminal();
+
+    IItemDefinition infinityBoosterCard();
+
+    IItemDefinition magnetCard();
+
     IItemDefinition biometricCard();
 
     IItemDefinition chargedStaff();

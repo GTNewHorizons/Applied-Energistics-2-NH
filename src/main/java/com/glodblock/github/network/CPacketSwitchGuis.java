@@ -22,11 +22,14 @@ import com.glodblock.github.util.BlockPos;
 import com.glodblock.github.util.UltraTerminalModes;
 import com.glodblock.github.util.Util;
 
+import appeng.api.AEApi;
 import appeng.container.AEBaseContainer;
 import appeng.container.ContainerOpenContext;
 import appeng.container.PrimaryGui;
 import appeng.container.interfaces.IContainerSubGui;
+import appeng.core.sync.GuiBridge;
 import appeng.helpers.ICustomButtonProvider;
+import appeng.items.tools.powered.ToolWirelessCraftingTerminal;
 import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -75,8 +78,13 @@ public class CPacketSwitchGuis implements IMessage {
             // switch terminal
 
             if (message.switchTerminal) {
-                ImmutablePair<Integer, ItemStack> temp = getTerminalToSwitch(player, cont);
-                if (temp != null && temp.getRight().getItem() instanceof ItemWirelessUltraTerminal iwut) {
+                ImmutablePair<Integer, ItemStack> temp = getTerminalToSwitch(player, cont, message.mode);
+                if (temp == null) return null;
+                if (temp.getRight().getItem() instanceof ToolWirelessCraftingTerminal) {
+                    if (AEApi.instance().registries().wireless().performCheck(temp.getRight(), player)) {
+                        Platform.openGUI(player, null, null, GuiBridge.GUI_CRAFTING_TERMINAL, temp.getLeft());
+                    }
+                } else if (temp.getRight().getItem() instanceof ItemWirelessUltraTerminal iwut) {
                     if (message.mode != null && cont instanceof AEBaseContainer abc) {
                         abc.setSwitchAbleGuiNext(message.mode.ordinal());
 
@@ -119,7 +127,8 @@ public class CPacketSwitchGuis implements IMessage {
             return null;
         }
 
-        private static ImmutablePair<Integer, ItemStack> getTerminalToSwitch(EntityPlayerMP player, Container cont) {
+        private static ImmutablePair<Integer, ItemStack> getTerminalToSwitch(EntityPlayerMP player, Container cont,
+                UltraTerminalModes mode) {
             if (cont instanceof AEBaseContainer aeBaseContainer) {
                 final int slot = aeBaseContainer.getTargetSlotIndex();
                 if (slot == Integer.MIN_VALUE) return null;
@@ -131,7 +140,7 @@ public class CPacketSwitchGuis implements IMessage {
             }
 
             // Global terminal hotkeys have no open item GUI from which to obtain an exact slot.
-            return Util.getUltraWirelessTerm(player);
+            return Util.getWirelessTermForKey(player, mode);
         }
     }
 

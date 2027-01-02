@@ -82,14 +82,6 @@ public class ItemBaseWirelessTerminal extends ToolWirelessTerminal implements II
         }
     }
 
-    @Override
-    public boolean canHandle(final ItemStack is) {
-        if (is == null) {
-            return false;
-        }
-        return is.getItem() == this;
-    }
-
     public ItemStack stack() {
         return new ItemStack(this, 1);
     }
@@ -121,24 +113,16 @@ public class ItemBaseWirelessTerminal extends ToolWirelessTerminal implements II
 
     @Override
     public void openGui(final ItemStack is, final World w, final EntityPlayer player, final Object mode) {
-        final GuiBridge aeGui;
-        Item item = is.getItem();
-        if (item instanceof ItemWirelessPatternTerminal) {
-            aeGui = GuiBridge.GUI_PATTERN_TERMINAL;
-        } else if (item instanceof ItemWirelessInterfaceTerminal) {
-            aeGui = GuiBridge.GUI_INTERFACE_TERMINAL;
-        } else if (item instanceof ItemWirelessLevelTerminal) {
+        if (this.type instanceof GuiBridge gui) {
+            Platform.openGUI(player, null, null, gui);
+        } else if (this.type == GuiType.WIRELESS_LEVEL_TERMINAL) {
             InventoryHandler.openGui(
                     player,
                     w,
                     new BlockPos(player.inventory.currentItem, 0, 0),
                     ForgeDirection.UNKNOWN,
                     GuiType.WIRELESS_LEVEL_TERMINAL);
-            return;
-        } else {
-            aeGui = GuiBridge.GUI_INTERFACE_TERMINAL; // any wireless gui object will fit
         }
-        Platform.openGUI(player, null, null, aeGui);
     }
 
     @Override

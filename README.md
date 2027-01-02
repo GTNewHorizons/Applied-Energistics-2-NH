@@ -21,7 +21,7 @@ The following addons are bundled into AE2NH and no longer need to be installed s
 * Not Enough Energistics
 * Thaumic Energistics
   - Only loaded when Thaumcraft is installed. Without Thaumcraft, it is skipped and AE2NH works as if it were not bundled.
-* Wireless Crafting Terminal
+* Wireless Crafting Terminal (part of Applied Energistics 2)
 
 ## Contribution
 

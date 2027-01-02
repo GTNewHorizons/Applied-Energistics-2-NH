@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Set;
 
 import net.minecraft.client.gui.inventory.GuiContainer;
-import net.p455w0rd.wirelesscraftingterminal.client.gui.GuiWirelessCraftingTerminal;
 
 import org.lwjgl.input.Keyboard;
 
@@ -67,8 +66,6 @@ public class NEINeeConfig implements IConfigureNEI {
 
         installCraftingTermSupport();
 
-        installWirelessCraftingTermSupport();
-
         installThaumicEnergisticsSupport();
 
         installAvaritiaSupport();
@@ -86,12 +83,6 @@ public class NEINeeConfig implements IConfigureNEI {
         API.registerBookmarkContainerHandler(GuiCraftingTerm.class, NEETerminalBookmarkContainerHandler.instance);
         API.registerBookmarkContainerHandler(GuiMEMonitorable.class, NEETerminalBookmarkContainerHandler.instance);
         API.registerBookmarkContainerHandler(GuiMEPortableCell.class, NEETerminalBookmarkContainerHandler.instance);
-
-        if (Loader.isModLoaded(ModIDs.WCT)) {
-            API.registerBookmarkContainerHandler(
-                    GuiWirelessCraftingTerminal.class,
-                    NEETerminalBookmarkContainerHandler.instance);
-        }
 
         if (Loader.isModLoaded(ModIDs.ThE)) {
             API.registerBookmarkContainerHandler(
@@ -154,19 +145,6 @@ public class NEINeeConfig implements IConfigureNEI {
         API.registerGuiOverlay(GuiCraftingTerm.class, "crafting2x2");
         API.registerGuiOverlayHandler(GuiCraftingTerm.class, NEECraftingTerminalHandler.instance, "crafting");
         API.registerGuiOverlayHandler(GuiCraftingTerm.class, NEECraftingTerminalHandler.instance, "crafting2x2");
-    }
-
-    private void installWirelessCraftingTermSupport() {
-        if (Loader.isModLoaded(ModIDs.WCT)) {
-            API.registerGuiOverlayHandler(
-                    GuiWirelessCraftingTerminal.class,
-                    NEECraftingTerminalHandler.instance,
-                    "crafting");
-            API.registerGuiOverlayHandler(
-                    GuiWirelessCraftingTerminal.class,
-                    NEECraftingTerminalHandler.instance,
-                    "crafting2x2");
-        }
     }
 
     private void installThaumicEnergisticsSupport() {

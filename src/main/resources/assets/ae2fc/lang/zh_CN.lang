@@ -147,14 +147,14 @@ ae2fc.tooltip.fill_pattern.hint=启用
 ae2fc.tooltip.not_fill_pattern.hint=禁用
 ae2fc.tooltip.block_highlight=Highlight Block
 
-ae2fc.tooltip.magnet_card.off=Magnet Card
-ae2fc.tooltip.magnet_card.off.hint=Off
-ae2fc.tooltip.magnet_card.inv=Magnet Card
-ae2fc.tooltip.magnet_card.inv.hint=Pickup to Inventory
-ae2fc.tooltip.magnet_card.me=Magnet Card
-ae2fc.tooltip.magnet_card.me.hint=Pickup to ME
-ae2fc.tooltip.magnet_card.filter=Magnet Filter
-ae2fc.tooltip.magnet_card.oreDictFilter=Oredictionary filter
+ae2fc.tooltip.magnet_card.off=磁场增幅卡
+ae2fc.tooltip.magnet_card.off.hint=关闭
+ae2fc.tooltip.magnet_card.inv=磁场增幅卡
+ae2fc.tooltip.magnet_card.inv.hint=拾取至物品栏
+ae2fc.tooltip.magnet_card.me=磁场增幅卡
+ae2fc.tooltip.magnet_card.me.hint=拾取至 ME 网络
+ae2fc.tooltip.magnet_card.filter=磁场增幅卡过滤设置
+ae2fc.tooltip.magnet_card.oreDictFilter=矿物词典过滤
 ae2fc.tooltip.restock.on=Toggle Restock
 ae2fc.tooltip.restock.on.hint=Enable
 ae2fc.tooltip.restock.off=Toggle Restock
@@ -179,17 +179,17 @@ ae2fc.gui.oc_pattern_editor=OC样板编辑器
 ae2fc.gui.button.set=设置
 ae2fc.gui.fluid_auto_filler=ME流体自动装填器
 
-ae2fc.gui.magnet=Magnet Filter
-ae2fc.gui.magnet.nbt=Ignore NBT Data
-ae2fc.gui.magnet.meta=Ignore Meta Data
-ae2fc.gui.magnet.ore=Use Ore Dictionary
-ae2fc.gui.magnet.whitelist=Whitelisting
-ae2fc.gui.magnet.blacklist=Blacklisting
+ae2fc.gui.magnet=磁场增幅卡过滤
+ae2fc.gui.magnet.nbt=忽略 NBT
+ae2fc.gui.magnet.meta=忽略元数据
+ae2fc.gui.magnet.ore=使用矿物词典
+ae2fc.gui.magnet.whitelist=白名单
+ae2fc.gui.magnet.blacklist=黑名单
 
 error.unknown=未知流体
 
 ae2fc.key.OpenTerminal=Open Wireless Universal Terminal
-ae2fc.key.OpenCraftingTerminal=Open Wireless Universal Crafting Terminal
+ae2fc.key.OpenCraftingTerminal=打开无线合成终端
 ae2fc.key.OpenLevelTerminal=Open Wireless Universal Level Terminal
 ae2fc.key.OpenInterfaceTerminal=Open Wireless Universal Interface Terminal
 ae2fc.key.OpenPatternTerminal=Open Wireless Universal Pattern Terminal

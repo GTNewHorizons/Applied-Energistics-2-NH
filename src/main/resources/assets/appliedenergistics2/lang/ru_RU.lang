@@ -188,6 +188,7 @@ gui.appliedenergistics2.QuartzCuttingKnife=Кварцевый нож
 gui.appliedenergistics2.Inscriber=Высекатель
 gui.appliedenergistics2.Wireless=Беспроводная точка доступа
 gui.appliedenergistics2.WirelessTerminal=Беспроводной терминал
+gui.appliedenergistics2.MagnetCardTooltip=ПКМ для настройки фильтра. Shift + ПКМ для смены режима.
 gui.appliedenergistics2.NoPermissions=Нет выбранных разрешений
 gui.appliedenergistics2.SecurityCardEditor=Редактор биометрических карт
 gui.appliedenergistics2.Encoded=Закодированный
@@ -920,6 +921,9 @@ item.appliedenergistics2.ToolMemoryCard.name=Карта памяти
 item.appliedenergistics2.ToolPriorityCard.name=Карта приоритета
 item.appliedenergistics2.ToolColorApplicator.name=Аппликатор цвета
 item.appliedenergistics2.ToolWirelessTerminal.name=Беспроводной терминал
+item.appliedenergistics2.ToolWirelessCraftingTerminal.name=Беспроводной терминал создания
+item.appliedenergistics2.ItemInfinityBoosterCard.name=Карта бесконечного радиуса действия
+item.appliedenergistics2.ItemMagnetCard.name=Магнитная карта
 item.appliedenergistics2.ToolBiometricCard.name=Биометрическая карта
 
 item.appliedenergistics2.ToolDebugCard.name=Разраб.отладочная карта

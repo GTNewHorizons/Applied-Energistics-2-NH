@@ -50,9 +50,11 @@ import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.util.DimensionalCoord;
 import appeng.container.AEBaseContainer;
+import appeng.items.tools.powered.ToolWirelessCraftingTerminal;
 import appeng.items.tools.powered.ToolWirelessTerminal;
 import appeng.me.storage.NullInventory;
 import appeng.util.Platform;
+import appeng.util.PlayerInventoryUtil;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 import baubles.api.BaublesApi;
@@ -160,37 +162,18 @@ public final class Util {
     }
 
     public static ImmutablePair<Integer, ItemStack> getUltraWirelessTerm(EntityPlayer player) {
-        final ImmutablePair<Integer, ItemStack> baublesTerminal = getBaublesUltraWirelessTerm(player);
-        return baublesTerminal != null ? baublesTerminal : getInventoryUltraWirelessTerm(player);
+        return getWirelessTermForKey(player, null);
     }
 
-    private static ImmutablePair<Integer, ItemStack> getInventoryUltraWirelessTerm(EntityPlayer player) {
-        final int invSize = player.inventory.getSizeInventory();
-        for (int i = 0; i < invSize; ++i) {
-            ItemStack is = player.inventory.getStackInSlot(i);
-            if (is != null && is.getItem() instanceof ItemWirelessUltraTerminal) {
-                return new ImmutablePair<>(i, is);
-            }
+    public static ImmutablePair<Integer, ItemStack> getWirelessTermForKey(EntityPlayer player,
+            UltraTerminalModes mode) {
+        var terminal = PlayerInventoryUtil
+                .findWirelessTerminal(player, stack -> stack.getItem() instanceof ItemWirelessUltraTerminal);
+        if (terminal == null && mode == UltraTerminalModes.CRAFTING) {
+            terminal = PlayerInventoryUtil
+                    .findWirelessTerminal(player, stack -> stack.getItem() instanceof ToolWirelessCraftingTerminal);
         }
-
-        return null;
-    }
-
-    private static ImmutablePair<Integer, ItemStack> getBaublesUltraWirelessTerm(EntityPlayer player) {
-        if (ModAndClassUtil.BAUBLES) {
-            final IInventory handler = BaublesApi.getBaubles(player);
-            if (handler != null) {
-                final int invSize = handler.getSizeInventory();
-                for (int i = 0; i < invSize; ++i) {
-                    ItemStack is = handler.getStackInSlot(i);
-                    if (is != null && is.getItem() instanceof ItemWirelessUltraTerminal) {
-                        return new ImmutablePair<>(i + Platform.baublesSlotsOffset, is);
-                    }
-                }
-            }
-        }
-
-        return null;
+        return terminal == null ? null : new ImmutablePair<>(terminal.firstInt(), terminal.second());
     }
 
     public static int findItemInPlayerInvSlot(EntityPlayer player, ItemStack itemStack) {

@@ -180,6 +180,7 @@ gui.appliedenergistics2.QuartzCuttingKnife=Cuchillo de Corte de Cuarzo
 gui.appliedenergistics2.Inscriber=Prensa
 gui.appliedenergistics2.Wireless=Punto de Acceso Inalámbrico
 gui.appliedenergistics2.WirelessTerminal=Terminal Inalámbrica
+gui.appliedenergistics2.MagnetCardTooltip=Clic derecho para editar el filtro. Agáchate y haz clic derecho para cambiar de modo.
 gui.appliedenergistics2.NoPermissions=Sin Permisos Selecionados
 gui.appliedenergistics2.SecurityCardEditor=Editor de Tarjetas Biometricas
 gui.appliedenergistics2.Encoded=Codificado
@@ -877,6 +878,9 @@ item.appliedenergistics2.ToolMemoryCard.name=Tarjeta de Memoria
 item.appliedenergistics2.ToolPriorityCard.name=Priority Card
 item.appliedenergistics2.ToolColorApplicator.name=Aplicador de Color
 item.appliedenergistics2.ToolWirelessTerminal.name=Terminal Inalámbrica
+item.appliedenergistics2.ToolWirelessCraftingTerminal.name=Terminal inalámbrico de fabricación
+item.appliedenergistics2.ItemInfinityBoosterCard.name=Tarjeta de alcance infinito
+item.appliedenergistics2.ItemMagnetCard.name=Tarjeta de imán
 item.appliedenergistics2.ToolBiometricCard.name=Tarjeta Biometrica
 
 item.appliedenergistics2.ToolDebugCard.name=Dev.DebugCard

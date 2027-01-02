@@ -193,7 +193,7 @@ ae2fc.gui.magnet.blacklist=Чёрный список
 error.unknown=Неизвестно
 
 ae2fc.key.OpenTerminal=Открыть беспроводной универсальный терминал
-ae2fc.key.OpenCraftingTerminal=Открыть беспроводной универсальный терминал создания
+ae2fc.key.OpenCraftingTerminal=Открыть беспроводной терминал создания
 ae2fc.key.OpenLevelTerminal=Открыть беспроводной универсальный терминал уровня
 ae2fc.key.OpenInterfaceTerminal=Открыть беспроводной универсальный терминал интерфейсов
 ae2fc.key.OpenPatternTerminal=Открыть беспроводной универсальный терминал шаблонов

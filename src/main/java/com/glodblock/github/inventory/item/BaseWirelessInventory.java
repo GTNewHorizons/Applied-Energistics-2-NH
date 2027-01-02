@@ -68,7 +68,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
             StorageChannel channel, boolean nullInventory) {
         super(new NullInventory<>());
         this.player = player;
-        this.ips = (ToolWirelessTerminal) is.getItem();
+        this.ips = is.getItem() instanceof IAEItemPowerStorage storage ? storage : null;
         this.grid = gridNode;
         this.target = is;
         this.inventorySlot = slot;
@@ -95,6 +95,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
 
     @Override
     public double extractAEPower(double amt, Actionable mode, PowerMultiplier usePowerMultiplier) {
+        if (this.ips == null) return 0;
         amt = usePowerMultiplier.multiply(amt);
         if (mode == Actionable.SIMULATE) {
             return usePowerMultiplier.divide(Math.min(amt, this.ips.getAECurrentPower(this.target)));

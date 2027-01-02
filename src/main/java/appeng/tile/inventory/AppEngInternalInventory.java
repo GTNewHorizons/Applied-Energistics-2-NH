@@ -16,6 +16,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants.NBT;
 
 import org.jspecify.annotations.NonNull;
@@ -217,6 +218,18 @@ public class AppEngInternalInventory implements IInventory, Iterable<ItemStack> 
                 }
             } catch (final Exception ignored) {}
         }
+    }
+
+    public static void migrateLegacyInventory(NBTTagCompound tag, String oldKey, String key) {
+        if (!tag.hasKey(oldKey, NBT.TAG_LIST)) return;
+        NBTTagList slots = tag.getTagList(oldKey, NBT.TAG_COMPOUND);
+        NBTTagCompound inventory = new NBTTagCompound();
+        for (int i = 0; i < slots.tagCount(); i++) {
+            NBTTagCompound entry = slots.getCompoundTagAt(i);
+            inventory.setTag("#" + entry.getInteger("Slot"), entry);
+        }
+        tag.removeTag(oldKey);
+        tag.setTag(key, inventory);
     }
 
     public void readFromNBT(@Nullable final NBTTagCompound data, final String name) {

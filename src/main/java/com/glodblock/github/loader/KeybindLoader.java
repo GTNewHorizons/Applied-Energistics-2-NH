@@ -100,9 +100,11 @@ public class KeybindLoader implements Runnable {
     private void handleOpenTerminalKey(UltraTerminalModes mode) {
         if (Minecraft.getMinecraft().currentScreen != null) return;
         EntityClientPlayerMP player = Minecraft.getMinecraft().thePlayer;
-        ImmutablePair<Integer, ItemStack> temp = Util.getUltraWirelessTerm(player);
+        ImmutablePair<Integer, ItemStack> temp = Util.getWirelessTermForKey(player, mode);
         if (temp == null) return;
-        if (mode != null) ItemWirelessUltraTerminal.setMode(temp.getRight(), mode);
+        if (mode != null && temp.getRight().getItem() instanceof ItemWirelessUltraTerminal) {
+            ItemWirelessUltraTerminal.setMode(temp.getRight(), mode);
+        }
         FluidCraft.proxy.netHandler.sendToServer(new CPacketSwitchGuis(mode, true));
     }
 

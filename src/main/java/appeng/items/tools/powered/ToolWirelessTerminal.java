@@ -83,7 +83,7 @@ public class ToolWirelessTerminal extends AEBasePoweredItem implements IWireless
             final boolean displayMoreInfo) {
         super.addCheckedInformation(stack, player, lines, displayMoreInfo);
         if (stack.hasTagCompound()) {
-            final String encKey = ItemStackNBT.getString(stack, "encryptionKey");
+            final String encKey = this.getEncryptionKey(stack);
             if (encKey == null || encKey.isEmpty()) {
                 lines.add(EnumChatFormatting.RED + GuiText.Unlinked.getLocal() + EnumChatFormatting.RESET);
             } else {
@@ -96,7 +96,7 @@ public class ToolWirelessTerminal extends AEBasePoweredItem implements IWireless
 
     @Override
     public boolean canHandle(final ItemStack is) {
-        return AEApi.instance().definitions().items().wirelessTerminal().isSameAs(is);
+        return is != null && is.getItem() == this;
     }
 
     @Override
