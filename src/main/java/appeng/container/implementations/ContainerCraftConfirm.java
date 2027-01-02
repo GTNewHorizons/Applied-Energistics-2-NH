@@ -27,6 +27,7 @@ import org.jspecify.annotations.NonNull;
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.config.CraftingAllow;
+import appeng.api.config.CraftingMode;
 import appeng.api.config.PinsRows;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.IGrid;
@@ -54,6 +55,7 @@ import appeng.core.sync.packets.PacketMEInventoryUpdate;
 import appeng.crafting.MECraftingInventory;
 import appeng.crafting.v2.CraftingJobV2;
 import appeng.items.contents.PinsHandler;
+import appeng.me.cache.CraftingGridCache;
 import appeng.tile.misc.TilePatternOptimizationMatrix;
 import appeng.util.Platform;
 import io.netty.buffer.ByteBuf;
@@ -64,6 +66,7 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
     private Future<ICraftingJob> job;
     protected ICraftingJob result;
     private final ITerminalHost host;
+    private boolean liteMode = false;
 
     @GuiSync(0)
     public long bytesUsed;
@@ -174,6 +177,8 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
                     }
                 } else {
                     this.setSimulation(true);
+                    this.setAutoStart(false);
+                    this.setAutoStartAndFollow(false);
                 }
 
                 try {
@@ -338,6 +343,33 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
         }
     }
 
+    public void startJobWithMissing(final boolean followCraft) {
+        if (this.result == null || !this.isSimulation()
+                || getGrid() == null
+                || (this.job != null && !this.job.isDone())) {
+            return;
+        }
+        final IAEStack<?> itemToCraft = this.getItemToCraft();
+        if (itemToCraft == null) {
+            return;
+        }
+        final ICraftingGrid cc = this.getGrid().getCache(ICraftingGrid.class);
+        if (!(cc instanceof CraftingGridCache cgc)) {
+            return;
+        }
+        this.setAutoStart(!followCraft);
+        this.setAutoStartAndFollow(followCraft);
+        this.setJob(
+                cgc.beginCraftingJob(
+                        this.getWorld(),
+                        this.getGrid(),
+                        this.getActionSrc(),
+                        itemToCraft,
+                        CraftingMode.IGNORE_MISSING,
+                        this.liteMode,
+                        null));
+    }
+
     private void pushCraftedItemToPins() {
         if (!(this.host instanceof ITerminalPins itp)) return;
 
@@ -478,6 +510,10 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
 
     public void setJob(final Future<ICraftingJob> job) {
         this.job = job;
+    }
+
+    public void setLiteMode(final boolean liteMode) {
+        this.liteMode = liteMode;
     }
 
     public void setItemToCraft(@NonNull final IAEStack<?> itemToCraft) {

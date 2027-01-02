@@ -115,6 +115,11 @@ public class PacketValueConfig extends AppEngPacket {
                     // malformed
                 }
             }
+        } else if (this.Name.equals("Terminal.StartWithMissingAndFollow")
+                && c instanceof final ContainerCraftConfirm qk) {
+                    qk.startJobWithMissing(true);
+        } else if (this.Name.equals("Terminal.StartWithMissing") && c instanceof final ContainerCraftConfirm qk) {
+            qk.startJobWithMissing(false);
         } else if (this.Name.equals("Terminal.StartWithFollow") && c instanceof final ContainerCraftConfirm qk) {
             qk.startJob(true);
         } else if (this.Name.equals("Terminal.Start") && c instanceof final ContainerCraftConfirm qk) {

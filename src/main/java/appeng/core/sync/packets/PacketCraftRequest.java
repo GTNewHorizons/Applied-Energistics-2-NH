@@ -122,6 +122,7 @@ public class PacketCraftRequest extends AppEngPacket {
                         if (player.openContainer instanceof ContainerCraftConfirm ccc) {
                             ccc.setAutoStart(this.heldShift && !this.heldCtrl);
                             ccc.setAutoStartAndFollow(!this.heldShift && this.heldCtrl);
+                            ccc.setLiteMode(this.liteMode);
                             ccc.setJob(futureJob);
                             ccc.setPrimaryGui(pg);
                             cca.detectAndSendChanges();
