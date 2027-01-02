@@ -22,6 +22,7 @@ import appeng.container.implementations.ContainerMEMonitorable;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
 import appeng.util.InventoryAdaptor;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import io.netty.buffer.ByteBuf;
@@ -35,7 +36,7 @@ public class PacketNEIBookmark extends AppEngPacket {
     public PacketNEIBookmark(final ByteBuf stream) throws IOException {
         final ByteArrayInputStream bytes = new ByteArrayInputStream(stream.array());
         bytes.skip(stream.readerIndex());
-        final NBTTagCompound comp = CompressedStreamTools.readCompressed(bytes);
+        final NBTTagCompound comp = PacketNBT.readCompressed(bytes, PacketNBT.MAX_SIZE);
         if (comp != null) {
             this.bookmarkItem = ItemStack.loadItemStackFromNBT(comp);
         }

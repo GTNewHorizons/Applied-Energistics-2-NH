@@ -36,14 +36,14 @@ public class PacketSlotStackChange implements IMessage {
     @Override
     public void fromBytes(ByteBuf buf) {
         int mapSize = buf.readInt();
-        this.slotStacks = new Int2ObjectOpenHashMap<>(mapSize);
+        this.slotStacks = new Int2ObjectOpenHashMap<>();
         for (int i = 0; i < mapSize; i++) {
             int slotNumber = buf.readInt();
             try {
                 IAEStack<?> stack = IAEStack.fromPacketGeneric(buf);
                 this.slotStacks.put(slotNumber, stack);
             } catch (IOException e) {
-                NotEnoughEnergistics.logger.error(e);
+                throw new IllegalArgumentException(e);
             }
         }
     }

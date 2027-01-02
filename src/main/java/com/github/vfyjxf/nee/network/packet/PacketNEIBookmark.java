@@ -15,6 +15,7 @@ import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.container.implementations.ContainerMEMonitorable;
 import appeng.util.InventoryAdaptor;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -35,7 +36,7 @@ public class PacketNEIBookmark implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.bookmarkItems = ByteBufUtils.readTag(buf);
+        this.bookmarkItems = PacketNBT.readTag(buf);
     }
 
     @Override

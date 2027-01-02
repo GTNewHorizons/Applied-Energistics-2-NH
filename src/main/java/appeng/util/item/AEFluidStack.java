@@ -13,9 +13,7 @@ package appeng.util.item;
 import static appeng.util.Platform.isAE2FCLoaded;
 import static appeng.util.item.AEFluidStackType.FLUID_STACK_TYPE;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +45,7 @@ import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IAETagCompound;
 import appeng.client.texture.TextureUtils;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import codechicken.nei.recipe.StackInfo;
 import cpw.mods.fml.relauncher.Side;
@@ -140,13 +139,7 @@ public final class AEFluidStack extends AEStack<IAEFluidStack> implements IAEFlu
         d.setByte("Count", (byte) 0);
 
         if (hasTagCompound) {
-            final int len = data.readInt();
-
-            final byte[] bd = new byte[len];
-            data.readBytes(bd);
-
-            final DataInputStream di = new DataInputStream(new ByteArrayInputStream(bd));
-            d.setTag("tag", CompressedStreamTools.read(di));
+            d.setTag("tag", PacketNBT.readStackTag(data));
         }
 
         // long priority = getPacketValue( PriorityType, data );

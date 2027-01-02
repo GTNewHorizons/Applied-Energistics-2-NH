@@ -361,9 +361,7 @@ public class NEECraftingPreviewHandler {
             }
         }
 
-        final ItemStack result = CraftingManager.getInstance().findMatchingRecipe(ic, world);
-
-        if (result != null) {
+        if (CraftingManager.getInstance().findMatchingRecipe(ic, world) != null) {
             final NBTTagCompound patternValue = new NBTTagCompound();
             final NBTTagList tagIn = new NBTTagList();
 
@@ -378,9 +376,6 @@ public class NEECraftingPreviewHandler {
             }
 
             patternValue.setTag("in", tagIn);
-            patternValue.setTag("out", result.writeToNBT(new NBTTagCompound()));
-            patternValue.setBoolean("crafting", true);
-            patternValue.setBoolean("substitute", false);
 
             return patternValue;
         }

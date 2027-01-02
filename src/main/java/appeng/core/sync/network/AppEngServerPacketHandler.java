@@ -27,8 +27,12 @@ public class AppEngServerPacketHandler extends AppEngPacketHandlerBase implement
         final ByteBuf stream = packet.payload();
 
         try {
-            final int packetType = stream.readInt();
-            final AppEngPacket pack = PacketTypes.getPacket(packetType).parsePacket(stream);
+            final PacketTypes packetType = PacketTypes.getPacket(stream.readInt());
+            if (!packetType.hasServerHandler()) {
+                throw new UnsupportedOperationException(packetType + " does not have a server side handler.");
+            }
+
+            final AppEngPacket pack = packetType.parsePacket(stream);
             pack.serverPacketData(manager, pack, player);
         } catch (final InstantiationException | InvocationTargetException | IllegalArgumentException
                 | IllegalAccessException e) {

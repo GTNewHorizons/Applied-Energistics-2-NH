@@ -75,6 +75,13 @@ public class ContainerPatternInterface extends AEBaseContainer implements IAEApp
     }
 
     @Override
+    public ItemStack transferStackInSlot(EntityPlayer player, int index) {
+        // The patterns stay in the interface
+        if (index >= 0 && index < patternSlots.length) return null;
+        return super.transferStackInSlot(player, index);
+    }
+
+    @Override
     public void onContainerClosed(EntityPlayer playerIn) {
         super.onContainerClosed(playerIn);
         clearRecipe();

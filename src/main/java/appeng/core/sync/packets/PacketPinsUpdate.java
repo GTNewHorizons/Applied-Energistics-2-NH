@@ -34,6 +34,10 @@ public class PacketPinsUpdate extends AppEngPacket {
             return;
         }
 
+        if (arrLength > stream.readableBytes()) {
+            throw new IOException("Invalid pin count " + arrLength);
+        }
+
         list = new IAEStack<?>[arrLength];
         for (int i = 0; i < list.length; i++) {
             if (stream.readBoolean()) {

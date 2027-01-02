@@ -50,6 +50,10 @@ public class PacketPartialItem extends AppEngPacket {
         }
     }
 
+    public int getPage() {
+        return this.pageNum & 0xFF;
+    }
+
     public int getPageCount() {
         return this.pageNum >> 8;
     }

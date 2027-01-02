@@ -3,11 +3,15 @@ package com.github.vfyjxf.nee.network.packet;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
 
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.crafting.IRecipe;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.Constants.NBT;
 
 import com.github.vfyjxf.nee.block.tile.TilePatternInterface;
 import com.github.vfyjxf.nee.utils.GuiUtils;
@@ -26,6 +30,7 @@ import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.container.AEBaseContainer;
+import appeng.container.ContainerNull;
 import appeng.container.ContainerOpenContext;
 import appeng.container.ContainerSubGui;
 import appeng.container.PrimaryGui;
@@ -34,6 +39,7 @@ import appeng.core.AELog;
 import appeng.core.sync.GuiBridge;
 import appeng.me.cache.CraftingGridCache;
 import appeng.tile.inventory.AppEngInternalInventory;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -88,7 +94,7 @@ public class PacketCraftingRequest implements IMessage {
     public void fromBytes(ByteBuf buf) {
         this.modID = ByteBufUtils.readUTF8String(buf);
         this.command = buf.readInt();
-        this.compound = ByteBufUtils.readTag(buf);
+        this.compound = PacketNBT.readTag(buf);
         this.isAutoStart = buf.readBoolean();
         this.craftAmount = buf.readLong();
     }
@@ -120,14 +126,13 @@ public class PacketCraftingRequest implements IMessage {
                 return null;
             }
 
+            if (message.compound == null) {
+                return null;
+            }
+
             if (message.command == COMMAND_REMOVE_PATTERN) {
-                final ItemStack resultStack = ItemStack.loadItemStackFromNBT(message.compound.getCompoundTag("out"));
-
-                if (resultStack != null) {
-                    removeRecipePattern(grid, resultStack, message.compound, player);
-                    container.detectAndSendChanges();
-                }
-
+                removeRecipePattern(grid, writeIngredients(readIngredients(message.compound)));
+                container.detectAndSendChanges();
             } else {
 
                 if (message.command == COMMAND_OPEN_CRAFT_CONFIRM) {
@@ -144,9 +149,14 @@ public class PacketCraftingRequest implements IMessage {
                     }
                 } else if (message.command == COMMAND_CREATE_PATTERN) {
                     final IStorageGrid inv = grid.getCache(IStorageGrid.class);
-                    final ItemStack resultStack = ItemStack
-                            .loadItemStackFromNBT(message.compound.getCompoundTag("out"));
-                    createRecipePattern(grid, resultStack, message.compound, player);
+                    final InventoryCrafting ingredients = readIngredients(message.compound);
+                    final ItemStack resultStack = findResult(ingredients, player.worldObj);
+
+                    if (resultStack == null) {
+                        return null;
+                    }
+
+                    createRecipePattern(grid, resultStack, ingredients);
                     final IAEItemStack requireToCraftStack = getrequireToCraftStack(
                             inv.getItemInventory(),
                             resultStack);
@@ -190,8 +200,40 @@ public class PacketCraftingRequest implements IMessage {
             return null;
         }
 
-        private boolean createRecipePattern(IGrid grid, ItemStack resultStack, NBTTagCompound patternValue,
-                EntityPlayer player) {
+        private static InventoryCrafting readIngredients(NBTTagCompound compound) {
+            final InventoryCrafting ic = new InventoryCrafting(new ContainerNull(), 3, 3);
+            final NBTTagList tagIn = compound.getTagList("in", NBT.TAG_COMPOUND);
+
+            for (int slotIndex = 0; slotIndex < ic.getSizeInventory(); slotIndex++) {
+                final ItemStack stack = ItemStack.loadItemStackFromNBT(tagIn.getCompoundTagAt(slotIndex));
+                // A crafting recipe takes one from each slot
+                if (stack != null) stack.stackSize = 1;
+                ic.setInventorySlotContents(slotIndex, stack);
+            }
+
+            return ic;
+        }
+
+        private static NBTTagList writeIngredients(InventoryCrafting ic) {
+            final NBTTagList tagIn = new NBTTagList();
+
+            for (int slotIndex = 0; slotIndex < ic.getSizeInventory(); slotIndex++) {
+                final NBTTagCompound tag = new NBTTagCompound();
+                final ItemStack stack = ic.getStackInSlot(slotIndex);
+                if (stack != null) stack.writeToNBT(tag);
+                tagIn.appendTag(tag);
+            }
+
+            return tagIn;
+        }
+
+        // Same lookup as PatternHelper, so the pattern is always one it accepts
+        private static ItemStack findResult(InventoryCrafting ic, World world) {
+            final IRecipe recipe = Platform.findMatchingRecipe(ic, world);
+            return recipe != null ? recipe.getCraftingResult(ic) : null;
+        }
+
+        private boolean createRecipePattern(IGrid grid, ItemStack resultStack, InventoryCrafting ingredients) {
             ItemStack patternStack = AEApi.instance().definitions().items().encodedPattern().maybeStack(1).orNull();
 
             if (patternStack == null) {
@@ -201,8 +243,13 @@ public class PacketCraftingRequest implements IMessage {
             for (IGridNode gridNode : grid.getMachines(TilePatternInterface.class)) {
                 if (gridNode.getMachine() instanceof TilePatternInterface tpi) {
                     if (tpi.getProxy().isActive() && tpi.canPutPattern(resultStack)) {
+                        final NBTTagCompound tag = new NBTTagCompound();
+                        tag.setTag("in", writeIngredients(ingredients));
+                        tag.setTag("out", resultStack.writeToNBT(new NBTTagCompound()));
+                        tag.setBoolean("crafting", true);
+                        tag.setBoolean("substitute", false);
                         patternStack = patternStack.copy();
-                        patternStack.setTagCompound(patternValue);
+                        patternStack.setTagCompound(tag);
                         tpi.putPattern(patternStack);
                         return true;
                     }
@@ -212,8 +259,7 @@ public class PacketCraftingRequest implements IMessage {
             return false;
         }
 
-        private void removeRecipePattern(IGrid grid, ItemStack resultStack, NBTTagCompound patternValue,
-                EntityPlayer player) {
+        private void removeRecipePattern(IGrid grid, NBTTagList ingredients) {
 
             for (IGridNode gridNode : grid.getMachines(TilePatternInterface.class)) {
                 if (gridNode.getMachine() instanceof TilePatternInterface tpi) {
@@ -222,7 +268,8 @@ public class PacketCraftingRequest implements IMessage {
                     for (int slotIndex = 0; slotIndex < inventory.getSizeInventory(); slotIndex++) {
                         final ItemStack patternStack = inventory.getStackInSlot(slotIndex);
 
-                        if (patternStack != null && patternValue.equals(patternStack.getTagCompound())) {
+                        if (patternStack != null && patternStack.hasTagCompound()
+                                && ingredients.equals(patternStack.getTagCompound().getTag("in"))) {
                             inventory.setInventorySlotContents(slotIndex, null);
                             tpi.updateCraftingList();
                             return;

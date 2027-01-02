@@ -49,6 +49,7 @@ import appeng.core.sync.network.INetworkInfo;
 import appeng.helpers.IContainerCraftingPacket;
 import appeng.items.storage.ItemViewCell;
 import appeng.util.InventoryAdaptor;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import appeng.util.inv.IInventoryDestination;
 import appeng.util.item.AEItemStack;
@@ -64,7 +65,7 @@ public class PacketNEIRecipe extends AppEngPacket {
     public PacketNEIRecipe(final ByteBuf stream) throws IOException {
         final ByteArrayInputStream bytes = new ByteArrayInputStream(stream.array());
         bytes.skip(stream.readerIndex());
-        final NBTTagCompound comp = CompressedStreamTools.readCompressed(bytes);
+        final NBTTagCompound comp = PacketNBT.readCompressed(bytes, PacketNBT.MAX_SIZE);
         if (comp != null) {
             this.recipe = new ItemStack[9][];
             for (int x = 0; x < this.recipe.length; x++) {

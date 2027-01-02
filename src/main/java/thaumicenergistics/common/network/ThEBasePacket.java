@@ -136,7 +136,12 @@ public abstract class ThEBasePacket implements IMessage {
      * @return
      */
     protected static String readString(final ByteBuf stream) {
-        byte[] stringBytes = new byte[stream.readInt()];
+        int length = stream.readInt();
+        if (length > stream.readableBytes()) {
+            throw new IllegalArgumentException("Invalid string length " + length);
+        }
+
+        byte[] stringBytes = new byte[length];
 
         stream.readBytes(stringBytes);
 
@@ -296,6 +301,10 @@ public abstract class ThEBasePacket implements IMessage {
                 if (bytesRead > 0) {
                     // Write the holding array into the decompressed stream
                     decompressedStream.writeBytes(holding, 0, bytesRead);
+
+                    if (decompressedStream.readableBytes() > ThEBasePacket.COMPRESSED_BUFFER_SIZE) {
+                        throw new IOException("Packet is too big");
+                    }
                 }
             }
 

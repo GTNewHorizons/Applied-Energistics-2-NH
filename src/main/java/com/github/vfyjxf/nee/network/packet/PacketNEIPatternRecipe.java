@@ -29,6 +29,7 @@ import appeng.api.storage.data.IAEStack;
 import appeng.container.AEBaseContainer;
 import appeng.container.implementations.ContainerPatternTerm;
 import appeng.helpers.IContainerCraftingPacket;
+import appeng.util.PacketNBT;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -52,9 +53,9 @@ public class PacketNEIPatternRecipe implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.input = ByteBufUtils.readTag(buf);
+        this.input = PacketNBT.readTag(buf);
         if (buf.readBoolean()) {
-            this.output = ByteBufUtils.readTag(buf);
+            this.output = PacketNBT.readTag(buf);
         }
     }
 

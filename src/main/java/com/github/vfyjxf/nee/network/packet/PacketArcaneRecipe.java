@@ -10,6 +10,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import com.github.vfyjxf.nee.utils.ItemUtils;
 
 import appeng.container.slot.SlotFakeCraftingMatrix;
+import appeng.util.PacketNBT;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -34,7 +35,7 @@ public class PacketArcaneRecipe implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.input = ByteBufUtils.readTag(buf);
+        this.input = PacketNBT.readTag(buf);
     }
 
     @Override

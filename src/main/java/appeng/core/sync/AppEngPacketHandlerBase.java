@@ -15,6 +15,9 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.HashMap;
 import java.util.Map;
 
+import net.minecraft.entity.player.EntityPlayer;
+
+import appeng.core.sync.network.INetworkInfo;
 import appeng.core.sync.packets.PacketAssemblerAnimation;
 import appeng.core.sync.packets.PacketClick;
 import appeng.core.sync.packets.PacketClickOrDragFakeSlot;
@@ -170,16 +173,22 @@ public class AppEngPacketHandlerBase {
 
         private final Class<? extends AppEngPacket> packetClass;
         private final Constructor<? extends AppEngPacket> packetConstructor;
+        private final boolean hasServerHandler;
 
         PacketTypes(final Class<? extends AppEngPacket> c) {
             this.packetClass = c;
 
             Constructor<? extends AppEngPacket> x = null;
+            boolean overridesServerHandler = false;
             try {
                 x = this.packetClass.getConstructor(ByteBuf.class);
+                overridesServerHandler = this.packetClass
+                        .getMethod("serverPacketData", INetworkInfo.class, AppEngPacket.class, EntityPlayer.class)
+                        .getDeclaringClass() != AppEngPacket.class;
             } catch (final NoSuchMethodException | SecurityException ignored) {}
 
             this.packetConstructor = x;
+            this.hasServerHandler = overridesServerHandler;
             REVERSE_LOOKUP.put(this.packetClass, this);
 
             if (this.packetConstructor == null) {
@@ -190,6 +199,10 @@ public class AppEngPacketHandlerBase {
 
         public static PacketTypes getPacket(final int id) {
             return (values())[id];
+        }
+
+        public boolean hasServerHandler() {
+            return this.hasServerHandler;
         }
 
         static PacketTypes getID(final Class<? extends AppEngPacket> c) {

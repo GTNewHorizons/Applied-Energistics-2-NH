@@ -29,6 +29,7 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IItemList;
 import appeng.items.storage.ItemViewCell;
 import appeng.util.InventoryAdaptor;
+import appeng.util.PacketNBT;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 import appeng.util.prioitylist.IPartitionList;
@@ -47,7 +48,7 @@ public class Packet_S_NEIRecipe extends ThEServerPacket {
 
     @Override
     protected void readData(ByteBuf stream) {
-        setRecipe(ByteBufUtils.readTag(stream));
+        setRecipe(PacketNBT.readTag(stream));
     }
 
     public void setRecipe(NBTTagCompound comp) {
