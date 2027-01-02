@@ -822,6 +822,37 @@ public class InterfaceTests {
                 }).thenSucceed();
     }
 
+    @GameTest(template = "interface_smart_blocking_subnet", timeoutTicks = 240)
+    public static void smartBlockingRemembersPatternAfterReload(GameTestHelper helper) {
+        SmartBlockingSubnet network = getSmartBlockingSubnet(helper);
+        helper.startSequence()
+                .thenWaitUntil("wait for both networks", 120, () -> assertSmartBlockingSubnetActive(helper, network))
+                .thenWaitUntil("wait for both patterns", 60, () -> {
+                    firstPattern(helper, network.mainController, Blocks.stone);
+                    firstPattern(helper, network.mainController, Blocks.gravel);
+                }).thenExecute("reload the interface with inputs in the subnet", () -> {
+                    var stone = firstPattern(helper, network.mainController, Blocks.stone);
+                    var gravel = firstPattern(helper, network.mainController, Blocks.gravel);
+                    var host = network.smartInterface;
+                    helper.assertTrue(
+                            host.pushPattern(stone, craftingTable(Blocks.cobblestone, 1)),
+                            "First push failed");
+                    var duality = host.getInterfaceDuality();
+                    NBTTagCompound data = new NBTTagCompound();
+                    duality.writeToNBT(data);
+                    duality.receivePatternPushedEvent();
+                    duality.readFromNBT(data);
+
+                    helper.assertFalse(
+                            host.pushPattern(gravel, craftingTable(Blocks.dirt, 1)),
+                            "Accepted another recipe");
+                    helper.assertTrue(
+                            host.pushPattern(stone, craftingTable(Blocks.cobblestone, 1)),
+                            "Blocked the same recipe");
+                    assertNetworkStoredAmount(helper, network.subnetController, Blocks.cobblestone, 2);
+                }).thenSucceed();
+    }
+
     // A push from any interface must revoke another interface's smart-blocking recipe allowance.
     @GameTest(template = "interface_smart_blocking_subnet", timeoutTicks = 240)
     public static void normalInterfacePushInvalidatesSmartBlockingAllowance(GameTestHelper helper) {
