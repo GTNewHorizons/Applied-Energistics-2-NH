@@ -274,11 +274,9 @@ public class GuiPatternTargetPanel {
         ScreenColor.setGuiColor();
         this.drawFrame(this.x, this.y, this.width, this.height);
         this.drawInset(this.insetX, this.listTop, this.insetWidth, this.listHeight);
-        if (this.scrollable) {
-            this.drawTrack(this.insetX + this.insetWidth, this.listTop, this.listHeight);
-        }
         ScreenColor.resetGuiColor();
         if (this.scrollable) {
+            this.scrollbar.drawTrack(this.gui, 0, 0);
             this.scrollbar.draw(this.gui);
         }
 
@@ -771,13 +769,6 @@ public class GuiPatternTargetPanel {
         this.stretch(insetLeft + 1, insetTop + 1, insetW - 2, insetH - 2, 20, 30, 1, 1);
         this.stretch(right, insetTop, 1, 1, 76, 18, 1, 1);
         this.stretch(insetLeft, bottom, 1, 1, 8, 157, 1, 1);
-    }
-
-    private void drawTrack(int trackX, int trackY, int trackHeight) {
-        this.gui.bindTexture(LIST_TEXTURE);
-        this.stretch(trackX, trackY, TRACK_WIDTH, 1, 77, 18, TRACK_WIDTH, 1);
-        this.stretch(trackX, trackY + 1, TRACK_WIDTH, trackHeight - 2, 77, 30, TRACK_WIDTH, 1);
-        this.stretch(trackX, trackY + trackHeight - 1, TRACK_WIDTH, 1, 77, 157, TRACK_WIDTH, 1);
     }
 
     private void drawNineSlice(String texture, int drawX, int drawY, int drawW, int drawH, int u, int v, int uw, int vh,

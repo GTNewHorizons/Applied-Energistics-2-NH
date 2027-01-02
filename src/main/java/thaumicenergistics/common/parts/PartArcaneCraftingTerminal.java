@@ -16,7 +16,6 @@ import net.minecraft.util.Vec3;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.implementations.items.IMemoryCard;
-import appeng.api.implementations.items.MemoryCardMessages;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
@@ -37,6 +36,7 @@ import thaumicenergistics.client.textures.BlockTextureManager;
 import thaumicenergistics.common.ThEGuiHandler;
 import thaumicenergistics.common.container.ContainerPartArcaneCraftingTerminal;
 import thaumicenergistics.common.integration.tc.DigiVisSourceData;
+import thaumicenergistics.common.integration.tc.VisLinkHandler;
 import thaumicenergistics.common.registries.Renderers;
 import thaumicenergistics.common.utils.ThEUtils;
 
@@ -160,38 +160,9 @@ public class PartArcaneCraftingTerminal extends AbstractPartTerminal implements 
         ItemStack playerHolding = player.inventory.getCurrentItem();
 
         if ((playerHolding != null) && (playerHolding.getItem() instanceof IMemoryCard memoryCard)) {
-            // Get the memory card
-
-            // Get the stored name
-            String settingsName = memoryCard.getSettingsName(playerHolding);
-
-            // Does it contain the data about a vis source?
-            if (settingsName.equals(DigiVisSourceData.SOURCE_UNLOC_NAME)) {
-                // Get the data
-                NBTTagCompound data = memoryCard.getData(playerHolding);
-
-                // Load the info
-                this.visSourceInfo.readFromNBT(data);
-
-                // Ensure there was valid data
-                if (this.visSourceInfo.hasSourceData()) {
-                    // Inform the user
-                    memoryCard.notifyUser(player, MemoryCardMessages.SETTINGS_LOADED);
-                }
-
+            if (VisLinkHandler.applyCard(player, memoryCard, playerHolding, this.visSourceInfo)) {
                 this.saveChanges();
             }
-            // Is the memory card empty?
-            else if (settingsName.equals("gui.appliedenergistics2.Blank")) {
-                // Clear the source info
-                this.visSourceInfo.clearData();
-
-                // Inform the user
-                memoryCard.notifyUser(player, MemoryCardMessages.SETTINGS_CLEARED);
-
-                this.saveChanges();
-            }
-
             return true;
         }
 
