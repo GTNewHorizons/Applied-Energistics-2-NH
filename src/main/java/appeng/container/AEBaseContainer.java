@@ -11,7 +11,6 @@
 package appeng.container;
 
 import static appeng.util.Platform.getItemFromPlayerInventoryBySlotIndex;
-import static appeng.util.Platform.isStacksIdentical;
 import static appeng.util.Platform.setPlayerInventorySlotByIndex;
 
 import java.io.ByteArrayInputStream;
@@ -21,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -59,6 +59,8 @@ import appeng.api.networking.security.IActionHost;
 import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.parts.IPart;
+import appeng.api.stacks.GenericStack;
+import appeng.api.storage.GenericStackSlots;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.StorageName;
@@ -105,7 +107,6 @@ import appeng.me.NetworkList;
 import appeng.me.cache.ItemFlowGridCache;
 import appeng.parts.automation.UpgradeInventory;
 import appeng.parts.misc.PartStorageBus;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.storage.TileChest;
 import appeng.tile.storage.TileDrive;
 import appeng.util.IterationCounter;
@@ -140,25 +141,6 @@ public abstract class AEBaseContainer extends Container {
      */
     private DataSynchronization dataSync;
     private final SyncManager syncManager = new SyncManager(this);
-
-    @Deprecated
-    public AEBaseContainer(final InventoryPlayer ip, final TileEntity myTile, final IPart myPart) {
-        this(ip, myTile, myPart, null);
-    }
-
-    @Deprecated
-    public AEBaseContainer(final InventoryPlayer ip, final TileEntity myTile, final IPart myPart,
-            final IGuiItemObject gio) {
-        this.invPlayer = ip;
-        this.tileEntity = myTile;
-        this.part = myPart;
-        this.obj = gio;
-        this.mySrc = new PlayerSource(ip.player, this.getActionHost());
-
-        this.targetSlotIndex = this.tileEntity == null && getTarget() instanceof IInventorySlotAware isa
-                ? isa.getInventorySlot()
-                : Integer.MIN_VALUE;
-    }
 
     public AEBaseContainer(final InventoryPlayer ip, final Object anchor) {
         this.invPlayer = ip;
@@ -824,7 +806,6 @@ public abstract class AEBaseContainer extends Container {
                         TileChest.class, storageBusClass, };
 
                 IGrid g = null;
-                // Pull grid
                 final IActionHost host = this.getActionHost();
                 if (host == null) return;
 
@@ -838,7 +819,6 @@ public abstract class AEBaseContainer extends Container {
                 List<ItemSearchDTO> coords = new ArrayList<>();
 
                 List<IGridNode> machineList = new ArrayList<>();
-                // Retrieve list of all grids
                 NetworkList grids = g.getAllRecursiveGridConnections(storageBusClass);
 
                 for (Grid subnet : grids) {
@@ -879,7 +859,6 @@ public abstract class AEBaseContainer extends Container {
                         }
                     }
                     if (machine instanceof PartStorageBus innerMachine) {
-                        // Check if storageBus is subnet
                         if (innerMachine.getConnectedGrid() != null
                                 || innerMachine.getStackType() != slotItem.getStackType()) {
                             continue;
@@ -928,7 +907,7 @@ public abstract class AEBaseContainer extends Container {
                 if (g == null) return;
 
                 final ItemFlowGridCache flowCache = g.getCache(ItemFlowGridCache.class);
-                final List<FlowSearchDTO> coords = flowCache.getRecentFlow(this.clientRequestedTargetItem);
+                final List<FlowSearchDTO> coords = flowCache.getRecentFlow(this.clientRequestedTargetItem.getKey());
 
                 this.highlightItemFlow(player, coords, this.clientRequestedTargetItem.getItemStackForNEI());
             }
@@ -1266,16 +1245,15 @@ public abstract class AEBaseContainer extends Container {
 
     private boolean needsFullSync = true;
 
-    protected void updateVirtualSlots(StorageName invName, IAEStackInventory inventory,
-            IAEStack<?>[] clientSlotsStacks) {
+    protected void updateVirtualSlots(StorageName invName, GenericStackSlots inventory,
+            @Nullable GenericStack[] clientSlotsStacks) {
         var list = new Int2ObjectOpenHashMap<IAEStack<?>>();
         for (int i = 0; i < inventory.getSizeInventory(); ++i) {
-            IAEStack<?> aes = inventory.getAEStackInSlot(i);
-            IAEStack<?> aesClient = clientSlotsStacks[i];
+            final GenericStack stack = inventory.getStack(i);
 
-            if (needsFullSync || !isStacksIdentical(aes, aesClient)) {
-                list.put(i, aes);
-                clientSlotsStacks[i] = aes != null ? aes.copy() : null;
+            if (needsFullSync || !Objects.equals(stack, clientSlotsStacks[i])) {
+                list.put(i, GenericStack.toAEStackOrNull(stack));
+                clientSlotsStacks[i] = stack;
             }
         }
         needsFullSync = false;

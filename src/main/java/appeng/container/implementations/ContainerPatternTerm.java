@@ -10,9 +10,7 @@
 
 package appeng.container.implementations;
 
-import static appeng.api.parts.IPatternTerminal.createBlankPattern;
 import static appeng.parts.reporting.PartPatternTerminal.*;
-import static appeng.util.IterationCounter.fetchNewId;
 import static appeng.util.Platform.isServer;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -33,12 +31,16 @@ import appeng.api.config.Actionable;
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.parts.IPatternTerminal;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
+import appeng.api.storage.ConfigInventory;
 import appeng.api.storage.ITerminalHost;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StackConfigInventory;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
-import appeng.api.storage.data.IItemList;
 import appeng.container.ContainerNull;
 import appeng.container.ContainerOpenContext;
 import appeng.container.PrimaryGui;
@@ -50,8 +52,8 @@ import appeng.container.slot.SlotRestrictedInput;
 import appeng.container.sync.ActionHandler;
 import appeng.container.sync.StreamCodecs;
 import appeng.container.sync.SyncRegistrar;
-import appeng.container.sync.handlers.AEStackInventorySyncHandler;
 import appeng.container.sync.handlers.BooleanSyncHandler;
+import appeng.container.sync.handlers.GenericStackSlotsSyncHandler;
 import appeng.core.sync.GuiBridge;
 import appeng.core.sync.packets.PacketPatternSlot;
 import appeng.crafting.target.PatternTargetList;
@@ -60,12 +62,10 @@ import appeng.items.contents.WirelessPatternTerminalGuiObject;
 import appeng.items.storage.ItemViewCell;
 import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.tile.inventory.IAEAppEngInventory;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.inventory.InvOperation;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.inv.AdaptorPlayerHand;
-import appeng.util.item.AEItemStack;
 
 public class ContainerPatternTerm extends ContainerMEMonitorable
         implements IAEAppEngInventory, IOptionalSlotHost, IContainerCraftingPacket, IVirtualSlotSource {
@@ -74,8 +74,8 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
     public static final int MULTIPLE_OF_BUTTON_CLICK_ON_SHIFT = 8;
     protected final IPatternTerminal patternTerminal;
     private final AppEngInternalInventory cOut = new AppEngInternalInventory(null, 1);
-    private final IAEStackInventory inputs;
-    private final IAEStackInventory outputs;
+    private final StackConfigInventory inputs;
+    private final StackConfigInventory outputs;
     private final IInventory craftingMatrix;
 
     private final SlotPatternTerm craftSlot;
@@ -85,8 +85,8 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
 
     boolean isFirstUpdate = true;
 
-    public final AEStackInventorySyncHandler inputsSync;
-    public final AEStackInventorySyncHandler outputsSync;
+    public final GenericStackSlotsSyncHandler<StackConfigInventory> inputsSync;
+    public final GenericStackSlotsSyncHandler<StackConfigInventory> outputsSync;
 
     public final BooleanSyncHandler craftingModeSync;
     public final BooleanSyncHandler substituteSync;
@@ -123,8 +123,8 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
         final IInventory patternInv = this.getPatternTerminal()
                 .getInventoryByName(StorageName.CRAFTING_PATTERN.getName());
 
-        this.inputs = this.getPatternTerminal().getAEInventoryByName(StorageName.CRAFTING_INPUT);
-        this.outputs = this.getPatternTerminal().getAEInventoryByName(StorageName.CRAFTING_OUTPUT);
+        this.inputs = this.getPatternTerminal().getCraftingInputs();
+        this.outputs = this.getPatternTerminal().getCraftingOutputs();
 
         if (craftingModeSupport) {
             this.craftingMatrix = new AppEngInternalInventory(null, 9);
@@ -172,24 +172,14 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
         this.bindPlayerInventory(ip, 0, 0);
 
         SyncRegistrar sync = this.syncRegistrar();
-        this.inputsSync = sync.aeStackInventory("inputs", this.inputs).onServerChange((inv) -> {
+        this.inputsSync = sync.genericStackSlots("inputs", this.inputs).onServerChange((inv) -> {
             if (this.isCraftingMode()) {
                 assert this.craftingMatrix != null;
 
-                for (int i = 0; i < inv.getSizeInventory(); i++) {
-                    IAEStack<?> stack = inv.getAEStackInSlot(i);
-                    if (stack instanceof IAEItemStack ais) {
-                        ais.setStackSize(1);
-                        this.craftingMatrix.setInventorySlotContents(i, ais.getItemStack());
-                    } else {
-                        inv.putAEStackInSlot(i, null);
-                        this.craftingMatrix.setInventorySlotContents(i, null);
-                    }
-                }
-                this.getAndUpdateOutput();
+                this.applyInputsToMatrix();
             }
         });
-        this.outputsSync = sync.aeStackInventory("outputs", this.outputs);
+        this.outputsSync = sync.genericStackSlots("outputs", this.outputs);
 
         this.craftingModeSync = sync.booleanSync("craftingMode")
                 .onServerChange((oldValue, newValue) -> setCraftingMode(newValue))
@@ -227,19 +217,26 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
     }
 
     private void copyToMatrix() {
+        this.applyInputsToMatrix();
+        this.inputsSync.markDirty();
+    }
+
+    /**
+     * Copies the inputs into the crafting matrix, reducing items to a single one and dropping anything else.
+     */
+    private void applyInputsToMatrix() {
         for (int i = 0; i < this.craftingMatrix.getSizeInventory(); i++) {
-            IAEStack<?> aes = this.inputs.getAEStackInSlot(i);
-            if (aes instanceof IAEItemStack ais) {
-                ais.setStackSize(1);
-                ItemStack is = ais.getItemStack();
-                this.craftingMatrix.setInventorySlotContents(i, is);
+            if (this.inputs.getKey(i) instanceof AEItemKey itemKey) {
+                if (this.inputs.getAmount(i) != 1) {
+                    this.inputs.setStack(i, new GenericStack(itemKey, 1));
+                }
+                this.craftingMatrix.setInventorySlotContents(i, itemKey.toStack());
             } else {
-                this.inputs.putAEStackInSlot(i, null);
+                this.inputs.setStack(i, null);
                 this.craftingMatrix.setInventorySlotContents(i, null);
             }
         }
         this.getAndUpdateOutput();
-        this.inputsSync.markDirty();
     }
 
     @Override
@@ -299,7 +296,7 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
         var player = this.getPlayerInv().player;
         if (patternTerminal.encode(
                 getPowerSource(),
-                getItemMonitor(),
+                getStorage(),
                 getActionSource(),
                 player.getCommandSenderName(),
                 player.worldObj)) {
@@ -334,12 +331,18 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                 return;
             }
 
-            final IAEItemStack extracted = Platform
-                    .poweredExtraction(this.getPowerSource(), this.getItemMonitor(), out, this.getActionSource());
+            final AEItemKey outKey = (AEItemKey) out.getKey();
+            final long extracted = StorageHelper.poweredExtract(
+                    this.getPowerSource(),
+                    this.getStorage(),
+                    outKey,
+                    out.getStackSize(),
+                    this.getActionSource(),
+                    Actionable.MODULATE);
             final EntityPlayer p = this.getPlayerInv().player;
 
-            if (extracted != null) {
-                inv.addItems(extracted.getItemStack());
+            if (extracted > 0) {
+                inv.addItems(outKey.toStack(extracted));
                 if (p instanceof EntityPlayerMP) {
                     this.updateHeld((EntityPlayerMP) p);
                 }
@@ -362,8 +365,7 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                 return;
             }
 
-            final IMEMonitor<IAEItemStack> storage = this.getPatternTerminal().getItemInventory();
-            final IItemList<IAEItemStack> all = storage.getStorageList();
+            final MEStorage storage = this.getPatternTerminal().getInventory();
 
             final ItemStack is = r.getCraftingResult(ic);
 
@@ -379,7 +381,6 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                             ic,
                             ic.getStackInSlot(x),
                             x,
-                            all,
                             Actionable.MODULATE,
                             ItemViewCell.createFilter(this.getViewCells()));
                     real.setInventorySlotContents(x, pulled);
@@ -409,8 +410,9 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                 for (int x = 0; x < real.getSizeInventory(); x++) {
                     final ItemStack failed = real.getStackInSlot(x);
                     if (failed != null) {
-                        this.getItemMonitor().injectItems(
-                                AEItemStack.create(failed),
+                        this.getStorage().insert(
+                                AEItemKey.of(failed),
+                                failed.stackSize,
                                 Actionable.MODULATE,
                                 new MachineSource(this.getPatternTerminal()));
                     }
@@ -482,10 +484,10 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
     // Used from NEE
     public void clear() {
         for (int i = 0; i < this.inputs.getSizeInventory(); ++i) {
-            this.inputs.putAEStackInSlot(i, null);
+            this.inputs.setStack(i, null);
         }
         for (int i = 0; i < this.outputs.getSizeInventory(); ++i) {
-            this.outputs.putAEStackInSlot(i, null);
+            this.outputs.setStack(i, null);
         }
         if (this.craftingMatrix != null) {
             for (int i = 0; i < this.craftingMatrix.getSizeInventory(); ++i) {
@@ -510,22 +512,20 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
             final boolean middleClick = mode == 3; // pick block
             if (!slot.getHasStack() && player.inventory.getItemStack() == null) {
 
-                IMEMonitor<IAEItemStack> monitor = getItemMonitor();
-                if (monitor == null) return null;
-
-                IAEItemStack blank = monitor.getAvailableItem(createBlankPattern(), fetchNewId());
-                if (blank != null && blank.getStackSize() > 0 && (leftClick || rightClick)) {
+                final MEStorage storage = this.getStorage();
+                final AEItemKey blank = IPatternTerminal.blankPatternKey();
+                if (storage.getAmount(blank) > 0 && (leftClick || rightClick)) {
                     if (this.getPowerSource() == null) return null;
 
                     if (leftClick) {
-                        this.pickupStoredItems(createBlankPattern(), epmp, monitor);
+                        this.pickupStoredItems(blank, epmp, storage);
                     } else {
-                        this.splitStoredItems(createBlankPattern(), epmp, monitor);
+                        this.splitStoredItems(blank, epmp, storage);
                     }
                     return null;
                 }
 
-                if (middleClick && blank != null && blank.isCraftable()) {
+                if (middleClick && this.isCraftable(blank)) {
                     final PrimaryGui pGui = this.createPrimaryGui();
                     final ContainerOpenContext context = this.getOpenContext();
                     if (context != null) {
@@ -540,7 +540,7 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
 
                         if (player.openContainer instanceof ContainerCraftAmount cca) {
                             cca.setPrimaryGui(pGui);
-                            cca.setItemToCraft(blank);
+                            cca.setItemToCraft(blank.toAEStack(0));
                             cca.setInitialCraftAmount(1);
 
                             cca.detectAndSendChanges();
@@ -625,12 +625,12 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
                         * ((val & 2) != 0 ? -1 : 1));
     }
 
-    static boolean canMultiplyOrDivide(IAEStackInventory inventory, int mult) {
+    static boolean canMultiplyOrDivide(ConfigInventory inventory, int mult) {
         if (mult > 0) {
             for (int i = 0; i < inventory.getSizeInventory(); i++) {
-                IAEStack<?> aes = inventory.getAEStackInSlot(i);
-                if (aes != null) {
-                    double val = (double) aes.getStackSize() * mult;
+                final GenericStack stack = inventory.getStack(i);
+                if (stack != null) {
+                    double val = (double) stack.getAmount() * mult;
                     if (val > Long.MAX_VALUE) return false;
                 }
             }
@@ -639,11 +639,11 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
         } else if (mult < 0) {
             mult = -mult;
             for (int i = 0; i < inventory.getSizeInventory(); i++) {
-                IAEStack<?> aes = inventory.getAEStackInSlot(i);
-                if (aes != null) { // Although % is a very inefficient algorithm, it is not a performance
+                final GenericStack stack = inventory.getStack(i);
+                if (stack != null) { // Although % is a very inefficient algorithm, it is not a performance
                     // issue
                     // here. :>
-                    if (aes.getStackSize() % mult != 0) return false;
+                    if (stack.getAmount() % mult != 0) return false;
                 }
             }
 
@@ -652,22 +652,20 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
         return false;
     }
 
-    static void multiplyOrDivideStacksInternal(IAEStackInventory inventory, int mult) {
+    static void multiplyOrDivideStacksInternal(ConfigInventory inventory, int mult) {
         if (mult > 0) {
             for (int i = 0; i < inventory.getSizeInventory(); i++) {
-                IAEStack<?> st = inventory.getAEStackInSlot(i);
+                final GenericStack st = inventory.getStack(i);
                 if (st != null) {
-                    st.setStackSize(st.getStackSize() * mult);
-                    inventory.putAEStackInSlot(i, st);
+                    inventory.setStack(i, new GenericStack(st.getKey(), st.getAmount() * mult));
                 }
             }
         } else if (mult < 0) {
             mult = -mult;
             for (int i = 0; i < inventory.getSizeInventory(); i++) {
-                IAEStack<?> st = inventory.getAEStackInSlot(i);
+                final GenericStack st = inventory.getStack(i);
                 if (st != null) {
-                    st.setStackSize(st.getStackSize() / mult);
-                    inventory.putAEStackInSlot(i, st);
+                    inventory.setStack(i, new GenericStack(st.getKey(), st.getAmount() / mult));
                 }
             }
         }
@@ -727,25 +725,24 @@ public class ContainerPatternTerm extends ContainerMEMonitorable
     public void updateVirtualSlot(StorageName invName, int slotId, IAEStack<?> aes) {
         switch (invName) {
             case CRAFTING_INPUT -> {
-                if (isCraftingMode() && aes != null) {
-                    aes.setStackSize(1);
+                GenericStack stack = GenericStack.fromAEStack(aes);
+                if (isCraftingMode() && stack != null) {
+                    stack = new GenericStack(stack.getKey(), 1);
                 }
-                this.inputs.putAEStackInSlot(slotId, aes);
+                this.inputs.setStack(slotId, stack);
                 if (isServer()) {
                     if (isCraftingMode()) {
-                        if (aes != null) {
-                            IAEItemStack ais = ((IAEItemStack) aes);
-                            this.craftingMatrix.setInventorySlotContents(slotId, ais.getItemStack());
-                        } else {
-                            this.craftingMatrix.setInventorySlotContents(slotId, null);
-                        }
+                        this.craftingMatrix.setInventorySlotContents(
+                                slotId,
+                                stack != null && stack.getKey() instanceof AEItemKey itemKey ? itemKey.toStack()
+                                        : null);
                         this.getAndUpdateOutput();
                     }
                 }
                 this.inputsSync.markDirty();
             }
             case CRAFTING_OUTPUT -> {
-                this.outputs.putAEStackInSlot(slotId, aes);
+                this.outputs.setStack(slotId, GenericStack.fromAEStack(aes));
                 this.outputsSync.markDirty();
             }
         }

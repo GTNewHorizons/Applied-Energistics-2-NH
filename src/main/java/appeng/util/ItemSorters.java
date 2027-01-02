@@ -12,11 +12,12 @@ package appeng.util;
 
 import java.util.Comparator;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 
 import com.gtnewhorizon.gtnhlib.util.font.FontRendering;
 
 import appeng.api.config.SortDir;
-import appeng.api.storage.data.IAEStack;
+import appeng.api.stacks.AEKey;
 
 public class ItemSorters {
 
@@ -25,44 +26,39 @@ public class ItemSorters {
     private static final Comparator<String> DIRECTED_IGNORE_CASE = (a, b) -> a.compareToIgnoreCase(b)
             * direction.sortHint;
 
-    public static final Comparator<IAEStack<?>> CONFIG_BASED_SORT_BY_NAME = sortByName(
+    public static final Comparator<AEKey> CONFIG_BASED_SORT_BY_NAME = sortByName(
             Function.identity(),
             ItemSorters::getSortName);
 
-    public static final Comparator<IAEStack<?>> CONFIG_BASED_SORT_BY_MOD = sortByMod(
-            Function.identity(),
-            IAEStack::getModId,
-            ItemSorters::getSortName);
-
-    public static final Comparator<IAEStack<?>> CONFIG_BASED_SORT_BY_SIZE = Comparator
-            .comparing(IAEStack::getStackSize, (a, b) -> Long.compare(b, a) * direction.sortHint);
-
-    public static final Comparator<IAEStack<?>> CONFIG_BASED_SORT_BY_INV_TWEAKS = new Comparator<>() {
+    public static final Comparator<AEKey> CONFIG_BASED_SORT_BY_INV_TWEAKS = new Comparator<>() {
 
         @Override
-        public int compare(final IAEStack<?> o1, final IAEStack<?> o2) {
+        public int compare(final AEKey o1, final AEKey o2) {
             if (!InvTweakSortingModule.isLoaded()) {
                 return CONFIG_BASED_SORT_BY_NAME.compare(o1, o2);
             }
 
-            return InvTweakSortingModule.compareItems(o1.getItemStackForNEI(), o2.getItemStackForNEI())
+            return InvTweakSortingModule.compareItems(o1.wrapForDisplayOrFilter(), o2.wrapForDisplayOrFilter())
                     * direction.sortHint;
         }
     };
 
-    public static <K> Comparator<IAEStack<?>> sortByName(final Function<IAEStack<?>, K> key,
-            final Function<K, String> sortName) {
+    public static <K> Comparator<AEKey> sortByName(final Function<AEKey, K> key, final Function<K, String> sortName) {
         return Comparator.comparing(key, Comparator.comparing(sortName, DIRECTED_IGNORE_CASE));
     }
 
-    public static <K> Comparator<IAEStack<?>> sortByMod(final Function<IAEStack<?>, K> key,
-            final Function<K, String> modId, final Function<K, String> sortName) {
+    public static <K> Comparator<AEKey> sortByMod(final Function<AEKey, K> key, final Function<K, String> modId,
+            final Function<K, String> sortName) {
         return Comparator.comparing(key, Comparator.comparing(modId, DIRECTED_IGNORE_CASE).thenComparing(sortName));
     }
 
+    public static Comparator<AEKey> sortBySize(final ToLongFunction<AEKey> amount) {
+        return (a, b) -> Long.compare(amount.applyAsLong(b), amount.applyAsLong(a)) * direction.sortHint;
+    }
+
     /** Display name without format codes, so &-styled or colored names sort by their visible text. */
-    public static String getSortName(final IAEStack<?> stack) {
-        return stripFormatting(FontRendering.preprocessText(stack.getDisplayName()));
+    public static String getSortName(final AEKey key) {
+        return stripFormatting(FontRendering.preprocessText(key.getDisplayName()));
     }
 
     public static String stripFormatting(final String s) {

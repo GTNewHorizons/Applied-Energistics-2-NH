@@ -14,7 +14,7 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.IGridStorage;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.MachineSource;
-import appeng.api.storage.data.IAEStack;
+import appeng.api.stacks.AEKey;
 import appeng.api.util.DimensionalCoord;
 import appeng.api.util.FlowSearchDTO;
 import appeng.core.AEConfig;
@@ -51,7 +51,7 @@ public class ItemFlowGridCache implements IGridCache {
     private static final class Bucket {
 
         public final long start;
-        public final Map<IAEStack<?>, ItemFlowAccumulator> byItem = new Object2ObjectOpenHashMap<>();
+        public final Map<AEKey, ItemFlowAccumulator> byItem = new Object2ObjectOpenHashMap<>();
 
         public Bucket(final long start) {
             this.start = start;
@@ -87,7 +87,7 @@ public class ItemFlowGridCache implements IGridCache {
         }
     }
 
-    public void recordFlow(final IAEStack<?> diff, final BaseActionSource src) {
+    public void recordFlow(final AEKey what, final long delta, final BaseActionSource src) {
         if (!AEConfig.instance.enableItemFlowTracking || !this.trackingEnabled) {
             return;
         }
@@ -114,34 +114,30 @@ public class ItemFlowGridCache implements IGridCache {
             this.buckets.addLast(bucket);
         }
 
-        final long size = diff.getStackSize();
-        final ItemFlowAccumulator accumulator = bucket.byItem
-                .computeIfAbsent(diff.copy(), k -> new ItemFlowAccumulator());
+        final ItemFlowAccumulator accumulator = bucket.byItem.computeIfAbsent(what, k -> new ItemFlowAccumulator());
 
-        if (size < 0) {
-            accumulator.out -= size;
+        if (delta < 0) {
+            accumulator.out -= delta;
         } else {
-            accumulator.in += size;
+            accumulator.in += delta;
         }
 
-        accumulator.netByLocation.addTo(location, size);
+        accumulator.netByLocation.addTo(location, delta);
     }
 
-    public List<FlowSearchDTO> getRecentFlow(final IAEStack<?> queryStack) {
+    public List<FlowSearchDTO> getRecentFlow(final AEKey what) {
         final Object2LongLinkedOpenHashMap<DimensionalCoord> sources = new Object2LongLinkedOpenHashMap<>();
         final List<FlowSearchDTO> result = new ArrayList<>();
 
         for (final Bucket bucket : this.buckets) {
-            for (final Map.Entry<IAEStack<?>, ItemFlowAccumulator> entry : bucket.byItem.entrySet()) {
+            final ItemFlowAccumulator accumulator = bucket.byItem.get(what);
+            if (accumulator == null) {
+                continue;
+            }
 
-                if (!entry.getKey().isSameType(queryStack)) {
-                    continue;
-                }
-
-                for (final Object2LongMap.Entry<DimensionalCoord> locationEntry : entry.getValue().netByLocation
-                        .object2LongEntrySet()) {
-                    sources.addTo(locationEntry.getKey(), locationEntry.getLongValue());
-                }
+            for (final Object2LongMap.Entry<DimensionalCoord> locationEntry : accumulator.netByLocation
+                    .object2LongEntrySet()) {
+                sources.addTo(locationEntry.getKey(), locationEntry.getLongValue());
             }
         }
 
@@ -154,19 +150,19 @@ public class ItemFlowGridCache implements IGridCache {
         return result;
     }
 
-    public Map<IAEStack<?>, FlowRate> getAllRecentFlow() {
-        final Object2LongLinkedOpenHashMap<IAEStack<?>> totalsIn = new Object2LongLinkedOpenHashMap<>();
-        final Object2LongLinkedOpenHashMap<IAEStack<?>> totalsOut = new Object2LongLinkedOpenHashMap<>();
-        final Map<IAEStack<?>, FlowRate> result = new Object2ObjectOpenHashMap<>();
+    public Map<AEKey, FlowRate> getAllRecentFlow() {
+        final Object2LongLinkedOpenHashMap<AEKey> totalsIn = new Object2LongLinkedOpenHashMap<>();
+        final Object2LongLinkedOpenHashMap<AEKey> totalsOut = new Object2LongLinkedOpenHashMap<>();
+        final Map<AEKey, FlowRate> result = new Object2ObjectOpenHashMap<>();
 
         for (final Bucket bucket : this.buckets) {
-            for (final Map.Entry<IAEStack<?>, ItemFlowAccumulator> entry : bucket.byItem.entrySet()) {
+            for (final Map.Entry<AEKey, ItemFlowAccumulator> entry : bucket.byItem.entrySet()) {
                 totalsIn.addTo(entry.getKey(), entry.getValue().in);
                 totalsOut.addTo(entry.getKey(), entry.getValue().out);
             }
         }
 
-        for (final Object2LongMap.Entry<IAEStack<?>> entry : totalsIn.object2LongEntrySet()) {
+        for (final Object2LongMap.Entry<AEKey> entry : totalsIn.object2LongEntrySet()) {
             result.put(entry.getKey(), new FlowRate(entry.getLongValue(), totalsOut.getLong(entry.getKey())));
         }
 

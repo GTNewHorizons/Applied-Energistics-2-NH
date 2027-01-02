@@ -18,30 +18,32 @@ import net.minecraft.world.World;
 import com.google.common.collect.ImmutableList;
 
 import appeng.api.AEApi;
+import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergySource;
 import appeng.api.networking.security.BaseActionSource;
 import appeng.api.parts.IPatternTerminal;
 import appeng.api.parts.IPatternTerminal.PatternEncodeListener;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.StorageName;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StackConfigInventory;
+import appeng.api.storage.StorageHelper;
 import appeng.api.storage.data.IAEStack;
 import appeng.items.misc.ItemTunnelPattern;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
 
 public class PatternEncodingHelper {
 
     static private IAEStack<?>[] getInputs(IPatternTerminal terminal) {
-        final IAEStackInventory inputs = terminal.getAEInventoryByName(StorageName.CRAFTING_INPUT);
+        final StackConfigInventory inputs = terminal.getCraftingInputs();
         final IAEStack<?>[] input = new IAEStack<?>[inputs.getSizeInventory()];
         boolean hasValue = false;
 
         for (int i = 0; i < inputs.getSizeInventory(); i++) {
-            final IAEStack<?> in = inputs.getAEStackInSlot(i);
-            if (in != null && in.getStackSize() > 0) {
-                input[i] = in;
+            final GenericStack stack = inputs.getStack(i);
+            if (stack != null && stack.getAmount() > 0) {
+                input[i] = stack.toAEStack();
                 hasValue = true;
             }
         }
@@ -63,17 +65,17 @@ public class PatternEncodingHelper {
             }
         }, 3, 3);
 
-        final IAEStackInventory inputs = terminal.getAEInventoryByName(StorageName.CRAFTING_INPUT);
+        final StackConfigInventory inputs = terminal.getCraftingInputs();
         for (int x = 0; x < ic.getSizeInventory(); x++) {
-            if (inputs.getAEStackInSlot(x) instanceof IAEItemStack aes) {
-                ic.setInventorySlotContents(x, aes.getItemStack());
+            if (inputs.getKey(x) instanceof AEItemKey itemKey) {
+                ic.setInventorySlotContents(x, itemKey.toStack(inputs.getAmount(x)));
             }
         }
         return Platform.findMatchingRecipeOutput(ic, world);
     }
 
     static private IAEStack<?>[] getOutputs(IPatternTerminal terminal, World world) {
-        final IAEStackInventory outputs = terminal.getAEInventoryByName(StorageName.CRAFTING_OUTPUT);
+        final StackConfigInventory outputs = terminal.getCraftingOutputs();
         if (terminal.isCraftingRecipe()) {
             final IAEStack<?> out = AEItemStack.create(getCraftingOutput(terminal, world));
 
@@ -85,10 +87,10 @@ public class PatternEncodingHelper {
             boolean hasValue = false;
 
             for (int i = 0; i < outputs.getSizeInventory(); i++) {
-                final IAEStack<?> out = outputs.getAEStackInSlot(i);
+                final GenericStack out = outputs.getStack(i);
 
-                if (out != null && out.getStackSize() > 0) {
-                    list.add(out);
+                if (out != null && out.getAmount() > 0) {
+                    list.add(out.toAEStack());
                     hasValue = true;
                 }
             }
@@ -101,15 +103,14 @@ public class PatternEncodingHelper {
         return null;
     }
 
-    static public boolean encode(IPatternTerminal terminal, IEnergySource powerSource,
-            IMEMonitor<IAEItemStack> itemMonitor, BaseActionSource actionSource, String auther, World world) {
+    static public boolean encode(IPatternTerminal terminal, IEnergySource powerSource, MEStorage storage,
+            BaseActionSource actionSource, String auther, World world) {
         IInventory pattern = terminal.getInventoryByName("pattern");
         ItemStack output = pattern.getStackInSlot(1);
 
         final IAEStack<?>[] in = getInputs(terminal);
         final IAEStack<?>[] out = getOutputs(terminal, world);
 
-        // if there is no input, this would be silly.
         if (in == null) {
             return false;
         }
@@ -121,7 +122,6 @@ public class PatternEncodingHelper {
                 ? ItemTunnelPattern.getTunnelUuid(output)
                 : null;
 
-        // first check the output slots, should either be null, or a pattern
         if (output != null) {
             if (!IPatternTerminal.isEncodedPattern(output)) {
                 return false;
@@ -136,12 +136,14 @@ public class PatternEncodingHelper {
                     pattern.setInventorySlotContents(0, null);
                 }
             } else if (blank == null) {
-                IAEItemStack extracted = Platform.poweredExtraction(
+                final long extracted = StorageHelper.poweredExtract(
                         powerSource,
-                        itemMonitor,
-                        IPatternTerminal.createBlankPattern(),
-                        actionSource);
-                if (extracted == null || extracted.getStackSize() <= 0) {
+                        storage,
+                        IPatternTerminal.blankPatternKey(),
+                        1,
+                        actionSource,
+                        Actionable.MODULATE);
+                if (extracted <= 0) {
                     return false;
                 }
             } else {
@@ -149,7 +151,6 @@ public class PatternEncodingHelper {
             }
         }
 
-        // add a new encoded pattern.
         if (terminal.isCraftingRecipe()) {
             output = AEApi.instance().definitions().items().encodedPattern().maybeStack(1).orNull();
         } else if (inputOnly) {
@@ -161,7 +162,6 @@ public class PatternEncodingHelper {
             return false;
         }
 
-        // encode the slot.
         final NBTTagCompound encodedValue = new NBTTagCompound();
 
         final NBTTagList tagIn = new NBTTagList();

@@ -79,7 +79,7 @@ public final class ItemList implements IItemList<IAEItemStack> {
         final AEItemStack ais = (AEItemStack) filter;
 
         if (ais.isOre()) {
-            final OreReference or = ais.getDefinition().getIsOre();
+            final OreReference or = ais.getOreReference();
 
             if (or.getAEEquivalents().size() == 1) {
                 final IAEItemStack is = or.getAEEquivalents().get(0);
@@ -131,26 +131,6 @@ public final class ItemList implements IItemList<IAEItemStack> {
      * public void clean() { Iterator<StackType> i = iterator(); while (i.hasNext()) { StackType AEI = i.next(); if (
      * !AEI.isMeaningful() ) i.remove(); } }
      */
-
-    @Override
-    public void addCrafting(final IAEItemStack option) {
-        if (option == null) {
-            return;
-        }
-
-        final IAEItemStack st = this.setRecords.get(option);
-
-        if (st != null) {
-            st.setCraftable(true);
-            return;
-        }
-
-        final IAEItemStack opt = option.copy();
-        opt.setStackSize(0);
-        opt.setCraftable(true);
-
-        this.putItemRecord(opt);
-    }
 
     @Override
     public void addRequestable(final IAEItemStack option) {

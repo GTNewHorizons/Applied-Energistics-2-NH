@@ -10,8 +10,6 @@
 
 package appeng.items.tools.powered;
 
-import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
-
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -55,6 +53,7 @@ import appeng.api.networking.security.BaseActionSource;
 import appeng.api.storage.ICellInventory;
 import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEInventory;
+import appeng.api.storage.KeyConfigInventory;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
@@ -77,12 +76,10 @@ import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
 import appeng.integration.abstraction.IGT;
 import appeng.items.contents.CellConfig;
-import appeng.items.contents.CellConfigLegacy;
 import appeng.items.contents.CellUpgrades;
 import appeng.items.misc.ItemPaintBall;
 import appeng.items.tools.powered.powersink.AEBasePoweredItem;
 import appeng.me.storage.CellInventoryHandler;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.misc.TilePaint;
 import appeng.util.ItemSorters;
 import appeng.util.IterationCounter;
@@ -628,13 +625,8 @@ public class ToolColorApplicator extends AEBasePoweredItem
     }
 
     @Override
-    public int getBytes(final ItemStack cellItem) {
+    public long getBytesLong(final ItemStack cellItem) {
         return 512;
-    }
-
-    @Override
-    public int BytePerType(final ItemStack cell) {
-        return 8;
     }
 
     @Override
@@ -698,13 +690,7 @@ public class ToolColorApplicator extends AEBasePoweredItem
     }
 
     @Override
-    @Deprecated
-    public IInventory getConfigInventory(final ItemStack is) {
-        return new CellConfigLegacy(new CellConfig(is), ITEM_STACK_TYPE);
-    }
-
-    @Override
-    public IAEStackInventory getConfigAEInventory(ItemStack is) {
+    public KeyConfigInventory getConfigAEInventory(ItemStack is) {
         return new CellConfig(is);
     }
 

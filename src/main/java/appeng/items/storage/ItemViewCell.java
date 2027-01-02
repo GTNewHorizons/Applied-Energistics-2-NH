@@ -10,8 +10,6 @@
 
 package appeng.items.storage;
 
-import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
-
 import java.util.EnumSet;
 import java.util.List;
 
@@ -25,29 +23,24 @@ import org.jspecify.annotations.Nullable;
 
 import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 
-import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.Upgrades;
 import appeng.api.implementations.items.IUpgradeModule;
+import appeng.api.stacks.AEKey;
+import appeng.api.storage.ConfigInventory;
 import appeng.api.storage.ICellWorkbenchItem;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
+import appeng.api.storage.KeyConfigInventory;
 import appeng.api.storage.data.IAEStackType;
-import appeng.api.storage.data.IItemList;
 import appeng.core.features.AEFeature;
 import appeng.core.localization.ButtonToolTips;
 import appeng.core.localization.GuiText;
 import appeng.items.AEBaseItem;
 import appeng.items.contents.CellConfig;
-import appeng.items.contents.CellConfigLegacy;
 import appeng.items.contents.CellUpgrades;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.util.Platform;
-import appeng.util.prioitylist.FuzzyPriorityList;
-import appeng.util.prioitylist.IPartitionList;
-import appeng.util.prioitylist.MergedPriorityList;
-import appeng.util.prioitylist.OreFilteredList;
-import appeng.util.prioitylist.PrecisePriorityList;
+import appeng.util.partitionlist.IPartitionList;
+import appeng.util.partitionlist.MergedPartitionList;
+import appeng.util.partitionlist.OreFilterPartitionList;
 
 public class ItemViewCell extends AEBaseItem implements ICellWorkbenchItem {
 
@@ -57,10 +50,10 @@ public class ItemViewCell extends AEBaseItem implements ICellWorkbenchItem {
         this.setMaxStackSize(1);
     }
 
-    public static IPartitionList<IAEItemStack> createFilter(final ItemStack[] list) {
-        IPartitionList<IAEItemStack> myPartitionList = null;
+    public static @Nullable IPartitionList createFilter(final ItemStack[] list) {
+        IPartitionList myPartitionList = null;
 
-        final MergedPriorityList<IAEItemStack> myMergedList = new MergedPriorityList<>();
+        final MergedPartitionList myMergedList = new MergedPartitionList();
 
         for (final ItemStack currentViewCell : list) {
             if (currentViewCell == null) {
@@ -70,7 +63,7 @@ public class ItemViewCell extends AEBaseItem implements ICellWorkbenchItem {
             if ((currentViewCell.getItem() instanceof ItemViewCell vc)) {
                 if (!vc.getViewMode(currentViewCell)) continue;
                 final IInventory upgrades = vc.getUpgradesInventory(currentViewCell);
-                final IAEStackInventory config = vc.getConfigAEInventory(currentViewCell);
+                final ConfigInventory config = vc.getConfigAEInventory(currentViewCell);
                 final FuzzyMode fzMode = vc.getFuzzyMode(currentViewCell);
                 final String filter = vc.getOreFilter(currentViewCell);
 
@@ -94,24 +87,21 @@ public class ItemViewCell extends AEBaseItem implements ICellWorkbenchItem {
 
                 if (hasOreFilter) {
                     if (!filter.isEmpty()) {
-                        myMergedList.addNewList(new OreFilteredList(filter), !hasInverter);
+                        myMergedList.addNewList(new OreFilterPartitionList(filter), !hasInverter);
                     }
                 } else {
-                    final IItemList priorityList = AEApi.instance().storage().createAEStackList();
+                    final IPartitionList.Builder builder = IPartitionList.builder();
 
                     for (int x = 0; x < config.getSizeInventory(); x++) {
-                        final IAEStack<?> aes = config.getAEStackInSlot(x);
-                        if (aes != null) {
-                            priorityList.add(aes);
+                        final AEKey key = config.getKey(x);
+                        if (key != null) {
+                            builder.add(key);
                         }
                     }
 
-                    if (!priorityList.isEmpty()) {
-                        if (hasFuzzy) {
-                            myMergedList.addNewList(new FuzzyPriorityList(priorityList, fzMode), !hasInverter);
-                        } else {
-                            myMergedList.addNewList(new PrecisePriorityList(priorityList), !hasInverter);
-                        }
+                    final IPartitionList configList = builder.fuzzyMode(hasFuzzy ? fzMode : null).build();
+                    if (!configList.isEmpty()) {
+                        myMergedList.addNewList(configList, !hasInverter);
                     }
                 }
                 myPartitionList = myMergedList;
@@ -140,12 +130,7 @@ public class ItemViewCell extends AEBaseItem implements ICellWorkbenchItem {
     }
 
     @Override
-    public IInventory getConfigInventory(final ItemStack is) {
-        return new CellConfigLegacy(new CellConfig(is), ITEM_STACK_TYPE);
-    }
-
-    @Override
-    public IAEStackInventory getConfigAEInventory(ItemStack is) {
+    public KeyConfigInventory getConfigAEInventory(ItemStack is) {
         return new CellConfig(is);
     }
 

@@ -105,9 +105,11 @@ import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
 import appeng.api.parts.SelectedPart;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.IMEInventory;
-import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IMEMonitorHandlerReceiver;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.AEStackTypeRegistry;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
@@ -131,6 +133,7 @@ import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
 import appeng.integration.abstraction.IFMP;
 import appeng.integration.abstraction.IGT;
+import appeng.items.misc.ItemMEStackPacket;
 import appeng.me.GridAccessException;
 import appeng.me.GridNode;
 import appeng.me.helpers.AENetworkProxy;
@@ -141,7 +144,7 @@ import appeng.util.item.AESharedNBT;
 import appeng.util.item.AEStack;
 import appeng.util.item.OreHelper;
 import appeng.util.item.OreReference;
-import appeng.util.prioitylist.IPartitionList;
+import appeng.util.partitionlist.IPartitionList;
 import appeng.util.target.TileTarget;
 import baubles.api.BaublesApi;
 import buildcraft.api.tools.IToolWrench;
@@ -191,6 +194,7 @@ public class Platform {
     public static final boolean isGTLoaded = IntegrationRegistry.INSTANCE.isEnabled(IntegrationType.GT);
     public static final boolean isThaumicEnergisticsLoaded = Loader.isModLoaded("thaumicenergistics");
     public static final boolean isEndlessIdsLoaded = Loader.isModLoaded("endlessids");
+    public static final boolean isNEILoaded = Loader.isModLoaded("NotEnoughItems");
 
     static {
         BYTE_LIMIT = new double[10];
@@ -1614,10 +1618,9 @@ public class Platform {
     }
 
     public static ItemStack extractItemsByRecipe(final IEnergySource energySrc, final BaseActionSource mySrc,
-            final IMEMonitor<IAEItemStack> src, final World w, final IRecipe r, final ItemStack output,
-            final InventoryCrafting ci, final ItemStack providedTemplate, final int slot,
-            final IItemList<IAEItemStack> items, final Actionable realForFake,
-            final IPartitionList<IAEItemStack> filter) {
+            final MEStorage src, final World w, final IRecipe r, final ItemStack output, final InventoryCrafting ci,
+            final ItemStack providedTemplate, final int slot, final Actionable realForFake,
+            final IPartitionList filter) {
         return extractItemsByRecipe(
                 energySrc,
                 mySrc,
@@ -1628,65 +1631,66 @@ public class Platform {
                 ci,
                 providedTemplate,
                 slot,
-                items,
                 realForFake,
                 filter,
                 1);
     }
 
+    /**
+     * When a substitute is extracted, it is left in {@code ci} at {@code slot}.
+     */
     public static ItemStack extractItemsByRecipe(final IEnergySource energySrc, final BaseActionSource mySrc,
-            final IMEMonitor<IAEItemStack> src, final World w, final IRecipe r, final ItemStack output,
-            final InventoryCrafting ci, final ItemStack providedTemplate, final int slot,
-            final IItemList<IAEItemStack> items, final Actionable realForFake,
-            final IPartitionList<IAEItemStack> filter, int multiple) {
-        if (energySrc.extractAEPower(multiple, Actionable.SIMULATE, PowerMultiplier.CONFIG) > 0.9) {
-            if (providedTemplate == null) {
-                return null;
+            final MEStorage src, final World w, final IRecipe r, final ItemStack output, final InventoryCrafting ci,
+            final ItemStack providedTemplate, final int slot, final Actionable realForFake, final IPartitionList filter,
+            int multiple) {
+        if (energySrc.extractAEPower(multiple, Actionable.SIMULATE, PowerMultiplier.CONFIG) <= 0.9
+                || providedTemplate == null) {
+            return null;
+        }
+
+        final AEItemKey requestKey = AEItemKey.of(providedTemplate);
+        if (filter == null || filter.isListed(requestKey)) {
+            final long extracted = src.extract(requestKey, multiple, realForFake, mySrc);
+            if (extracted > 0) {
+                energySrc.extractAEPower(multiple, realForFake, PowerMultiplier.CONFIG);
+                return requestKey.toStack(extracted);
             }
+        }
 
-            final AEItemStack ae_req = AEItemStack.create(providedTemplate);
-            ae_req.setStackSize(multiple);
+        final boolean wildcard = providedTemplate.getItemDamage() == OreDictionary.WILDCARD_VALUE;
+        final OreReference requestOres = OreHelper.INSTANCE.getReference(requestKey);
+        if (requestOres == null && !wildcard
+                && !providedTemplate.hasTagCompound()
+                && !providedTemplate.isItemStackDamageable()) {
+            return null;
+        }
 
-            if (filter == null || filter.isListed(ae_req)) {
-                final IAEItemStack ae_ext = src.extractItems(ae_req, realForFake, mySrc);
-                if (ae_ext != null) {
-                    final ItemStack extracted = ae_ext.getItemStack();
-                    if (extracted != null) {
-                        energySrc.extractAEPower(multiple, realForFake, PowerMultiplier.CONFIG);
-                        return extracted;
-                    }
-                }
+        final List<AEItemKey> substitutes = new ArrayList<>();
+        src.visitAmounts((key, amount) -> {
+            if (!(key instanceof AEItemKey candidate) || (filter != null && !filter.isListed(candidate))) {
+                return true;
             }
-
-            final boolean wildcard = providedTemplate.getItemDamage() == OreDictionary.WILDCARD_VALUE;
-            final boolean checkFuzzy = ae_req.isOre() || wildcard
-                    || providedTemplate.hasTagCompound()
-                    || providedTemplate.isItemStackDamageable();
-
-            if (items != null && checkFuzzy) {
-                for (final IAEItemStack x : items) {
-                    final ItemStack sh = x.getItemStack();
-                    // Recipe wildcards accept any metadata of the same item, even without an ore dictionary entry.
-                    final boolean wildcardMatch = wildcard && sh != null && providedTemplate.getItem() == sh.getItem();
-                    if ((wildcardMatch || Platform.isSameItemType(providedTemplate, sh) || ae_req.sameOre(x))
-                            && !Platform.isSameItem(sh, output)) {
-                        final ItemStack cp = Platform.cloneItemStack(sh);
-                        cp.stackSize = 1;
-                        ci.setInventorySlotContents(slot, cp);
-                        if (r.matches(ci, w) && Platform.isSameItem(r.getCraftingResult(ci), output)) {
-                            final IAEItemStack ax = x.copy();
-                            ax.setStackSize(multiple);
-                            if (filter == null || filter.isListed(ax)) {
-                                final IAEItemStack ex = src.extractItems(ax, realForFake, mySrc);
-                                if (ex != null) {
-                                    energySrc.extractAEPower(multiple, realForFake, PowerMultiplier.CONFIG);
-                                    return ex.getItemStack();
-                                }
-                            }
-                        }
-                        ci.setInventorySlotContents(slot, providedTemplate);
-                    }
+            final ItemStack sh = candidate.getReadonlyStack();
+            // Recipe wildcards accept any metadata of the same item, even without an ore dictionary entry.
+            final boolean wildcardMatch = wildcard && providedTemplate.getItem() == sh.getItem();
+            if ((wildcardMatch || Platform.isSameItemType(providedTemplate, sh)
+                    || OreHelper.INSTANCE.sameOre(requestOres, OreHelper.INSTANCE.getReference(candidate)))
+                    && !Platform.isSameItem(sh, output)) {
+                ci.setInventorySlotContents(slot, candidate.toStack(1));
+                if (r.matches(ci, w) && Platform.isSameItem(r.getCraftingResult(ci), output)) {
+                    substitutes.add(candidate);
                 }
+                ci.setInventorySlotContents(slot, providedTemplate);
+            }
+            return true;
+        });
+
+        for (AEItemKey substitute : substitutes) {
+            final long extracted = src.extract(substitute, multiple, realForFake, mySrc);
+            if (extracted > 0) {
+                ci.setInventorySlotContents(slot, substitute.toStack(1));
+                energySrc.extractAEPower(multiple, realForFake, PowerMultiplier.CONFIG);
+                return substitute.toStack(extracted);
             }
         }
         return null;
@@ -1902,7 +1906,8 @@ public class Platform {
      * @return (a divided by b) rounded up
      */
     public static long ceilDiv(long a, long b) {
-        return Math.addExact(Math.addExact(a, b), -1) / b;
+        final long quotient = a / b;
+        return a % b != 0 && (a ^ b) >= 0 ? quotient + 1 : quotient;
     }
 
     /**
@@ -2186,6 +2191,14 @@ public class Platform {
         final ItemStack container = AEApi.instance().definitions().items().itemMEStackPacket().maybeStack(1).get();
         Platform.writeStackNBT(aes, ItemStackNBT.get(container));
         addToPlayerInvOrDrop(p, container);
+    }
+
+    /**
+     * Gives {@code amount} of {@code what} to the player wrapped in an ME stack packet, dropping it if the inventory is
+     * full.
+     */
+    public static void handleLeftover(final EntityPlayer p, final AEKey what, final long amount) {
+        addToPlayerInvOrDrop(p, ItemMEStackPacket.create(what, amount));
     }
 
     /**

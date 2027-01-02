@@ -1,6 +1,6 @@
 package appeng.client.gui.implementations;
 
-import appeng.util.prioitylist.OreFilteredList;
+import appeng.util.partitionlist.OreFilterPartitionList;
 
 enum OreFilterOperator {
 
@@ -24,7 +24,7 @@ enum OreFilterOperator {
 
     String apply(String current, String name, boolean rightClick, boolean shift) {
         if (rightClick && !shift) return name;
-        if (OreFilteredList.isRegex(current)) return current;
+        if (OreFilterPartitionList.isRegex(current)) return current;
         OreFilterOperator op = shift ? (rightClick ? EXCLUDE : AND) : this;
         String operand = op == EXCLUDE ? "!" + name : name;
         if (current.trim().isEmpty()) return operand;

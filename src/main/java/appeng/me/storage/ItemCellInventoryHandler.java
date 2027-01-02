@@ -2,17 +2,14 @@ package appeng.me.storage;
 
 import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
 
-import appeng.api.AEApi;
 import appeng.api.config.FuzzyMode;
+import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.IMEInventory;
+import appeng.api.storage.KeyConfigInventory;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
-import appeng.api.storage.data.IItemList;
-import appeng.tile.inventory.IAEStackInventory;
-import appeng.util.prioitylist.FuzzyPriorityList;
-import appeng.util.prioitylist.OreFilteredList;
-import appeng.util.prioitylist.PrecisePriorityList;
+import appeng.util.partitionlist.IPartitionList;
+import appeng.util.partitionlist.OreFilterPartitionList;
 
 public class ItemCellInventoryHandler extends CellInventoryHandler<IAEItemStack> {
 
@@ -21,26 +18,19 @@ public class ItemCellInventoryHandler extends CellInventoryHandler<IAEItemStack>
     }
 
     @Override
-    protected void setOreFilteredList(String filter) {
-        this.setPartitionList(new OreFilteredList(filter));
+    protected void setOreFilterPartitionList(String filter) {
+        this.setPartitionList(new OreFilterPartitionList(filter));
     }
 
     @Override
-    protected void setPriorityList(boolean hasFuzzy, IAEStackInventory config, FuzzyMode fzMode) {
-        final IItemList<IAEItemStack> priorityList = AEApi.instance().storage().createItemList();
+    protected void setConfigPartitionList(boolean hasFuzzy, KeyConfigInventory config, FuzzyMode fzMode) {
+        final IPartitionList.Builder builder = IPartitionList.builder();
         for (int x = 0; x < config.getSizeInventory(); x++) {
-            final IAEStack<?> aes = config.getAEStackInSlot(x);
-            if (aes != null) {
-                priorityList.add((IAEItemStack) aes);
+            if (config.getKey(x) instanceof AEItemKey key) {
+                builder.add(key);
             }
         }
-        if (!priorityList.isEmpty()) {
-            if (hasFuzzy) {
-                this.setPartitionList(new FuzzyPriorityList<>(priorityList, fzMode));
-            } else {
-                this.setPartitionList(new PrecisePriorityList<>(priorityList));
-            }
-        }
+        this.setPartitionList(builder.fuzzyMode(hasFuzzy ? fzMode : null).build());
     }
 
     @Override

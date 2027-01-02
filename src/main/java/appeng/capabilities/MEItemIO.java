@@ -16,14 +16,13 @@ import com.gtnewhorizon.gtnhlib.item.StandardInventoryIterator;
 import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.data.IAEItemStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.MEStorage;
+import appeng.api.storage.StorageHelper;
 import appeng.helpers.DualityInterface;
 import appeng.me.GridAccessException;
 import appeng.parts.misc.PartInterface;
 import appeng.tile.misc.TileInterface;
-import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
 
 public class MEItemIO extends SimpleItemIO {
 
@@ -31,20 +30,20 @@ public class MEItemIO extends SimpleItemIO {
 
     private final DualityInterface duality;
     private final IEnergyGrid energyGrid;
-    private final IMEMonitor<IAEItemStack> storage;
+    private final MEStorage storage;
 
     private final InsertionItemStack iteration = new InsertionItemStack();
 
     public MEItemIO(TileInterface iface) throws GridAccessException {
         this.energyGrid = iface.getProxy().getGrid().getCache(IEnergyGrid.class);
-        this.storage = iface.getProxy().getGrid().<IStorageGrid>getCache(IStorageGrid.class).getItemInventory();
+        this.storage = iface.getProxy().getGrid().<IStorageGrid>getCache(IStorageGrid.class).getInventory();
 
         this.duality = iface.getInterfaceDuality();
     }
 
     public MEItemIO(PartInterface iface) throws GridAccessException {
         this.energyGrid = iface.getProxy().getGrid().getCache(IEnergyGrid.class);
-        this.storage = iface.getProxy().getGrid().<IStorageGrid>getCache(IStorageGrid.class).getItemInventory();
+        this.storage = iface.getProxy().getGrid().<IStorageGrid>getCache(IStorageGrid.class).getInventory();
 
         this.duality = iface.getInterfaceDuality();
     }
@@ -74,13 +73,14 @@ public class MEItemIO extends SimpleItemIO {
 
         if (!duality.getProxy().isActive()) return stack.getStackSize();
 
-        IAEItemStack rejected = Platform.poweredInsert(
+        final long inserted = StorageHelper.poweredInsert(
                 energyGrid,
                 storage,
-                AEItemStack.create(stack.toStack()),
+                AEItemKey.of(stack.toStack()),
+                stack.getStackSize(),
                 duality.getActionSource(),
                 Actionable.MODULATE);
 
-        return rejected == null ? 0 : (int) rejected.getStackSize();
+        return stack.getStackSize() - (int) inserted;
     }
 }

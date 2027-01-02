@@ -47,8 +47,8 @@ import appeng.api.util.DimensionalCoord;
 import appeng.api.util.IConfigManager;
 import appeng.container.interfaces.IInventorySlotAware;
 import appeng.core.localization.GuiText;
-import appeng.items.contents.PinsHandler;
 import appeng.items.contents.PinsHolder;
+import appeng.items.contents.TerminalPins;
 import appeng.items.contents.WirelessTerminalViewCells;
 import appeng.tile.networking.TileWireless;
 import appeng.util.TerminalSettings;
@@ -70,7 +70,7 @@ public class WirelessTerminalGuiObject implements IPortableCell, IActionHost, II
     private double myRange = Double.MAX_VALUE;
     private final int inventorySlot;
     private final WirelessTerminalViewCells viewCells;
-    private final PinsHolder pinsInv;
+    private final PinsHolder pins;
     private final boolean infinityRange;
     private final boolean infinityEnergy;
     private final TerminalSettings terminalSettings = new TerminalSettings();
@@ -85,7 +85,7 @@ public class WirelessTerminalGuiObject implements IPortableCell, IActionHost, II
         this.wth = wh;
         this.inventorySlot = x;
         this.viewCells = new WirelessTerminalViewCells(is);
-        this.pinsInv = new PinsHolder(is);
+        this.pins = PinsHolder.ofStack(is);
         this.terminalSettings.readFromNBT(is.getTagCompound());
 
         ILocatable obj = null;
@@ -245,8 +245,8 @@ public class WirelessTerminalGuiObject implements IPortableCell, IActionHost, II
     }
 
     @Override
-    public PinsHandler getPinsHandler(EntityPlayer player) {
-        return pinsInv.getHandler(myPlayer);
+    public TerminalPins getPins(EntityPlayer player) {
+        return this.pins.getPins(this.myPlayer);
     }
 
     @Override

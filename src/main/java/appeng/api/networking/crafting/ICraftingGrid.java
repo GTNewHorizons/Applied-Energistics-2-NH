@@ -13,6 +13,7 @@
 
 package appeng.api.networking.crafting;
 
+import java.util.Set;
 import java.util.concurrent.Future;
 
 import net.minecraft.world.World;
@@ -25,6 +26,7 @@ import com.google.common.collect.ImmutableSet;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridCache;
 import appeng.api.networking.security.BaseActionSource;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 
@@ -56,12 +58,15 @@ public interface ICraftingGrid extends IGridCache {
         return ImmutableSet.of();
     }
 
-    @Deprecated
-    ImmutableMap<IAEItemStack, ImmutableList<ICraftingPatternDetails>> getCraftingPatterns();
+    /**
+     * @return an unmodifiable set of everything that has a pattern or can be emitted. The same instance is returned
+     *         until the set changes, so callers can detect changes by identity.
+     */
+    Set<AEKey> getCraftables();
 
-    @Deprecated
-    Future<ICraftingJob> beginCraftingJob(World world, IGrid grid, BaseActionSource actionSrc, IAEItemStack craftWhat,
-            ICraftingCallback callback);
+    default boolean isCraftable(AEKey what) {
+        return this.getCraftables().contains(what);
+    }
 
     /**
      * Begin calculating a crafting job.
@@ -128,9 +133,6 @@ public interface ICraftingGrid extends IGridCache {
      */
     boolean canEmitFor(IAEStack<?> what);
 
-    @Deprecated
-    boolean canEmitFor(IAEItemStack what);
-
     /**
      * is this item being crafted?
      *
@@ -138,7 +140,4 @@ public interface ICraftingGrid extends IGridCache {
      * @return true if it is being crafting
      */
     boolean isRequesting(IAEStack<?> aeStackInSlot);
-
-    @Deprecated
-    boolean isRequesting(IAEItemStack aeStackInSlot);
 }

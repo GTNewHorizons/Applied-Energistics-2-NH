@@ -27,8 +27,8 @@ import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.helpers.IOreFilterable;
 import appeng.integration.modules.NEI;
-import appeng.util.prioitylist.OreFilteredList;
-import appeng.util.prioitylist.OreFilteredList.OreFilterTextFormatter;
+import appeng.util.partitionlist.OreFilterPartitionList;
+import appeng.util.partitionlist.OreFilterPartitionList.OreFilterTextFormatter;
 
 /** Editor for the ore dictionary filter of an {@link IOreFilterable}. */
 public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
@@ -378,7 +378,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     private void submit() {
         final String filter = this.getText();
-        final OreFilteredList.ParseResult result = OreFilteredList.parse(filter);
+        final OreFilterPartitionList.ParseResult result = OreFilterPartitionList.parse(filter);
         if (!result.isSuccess()) {
             this.setStatus(
                     GuiText.OreFilterParseError.getLocal(),
@@ -400,7 +400,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
     private void updateSubmitState() {
         final String filter = this.getText();
-        this.operatorButton.enabled = !OreFilteredList.isRegex(filter);
+        this.operatorButton.enabled = !OreFilterPartitionList.isRegex(filter);
 
         if (filter.isEmpty() && this.appliedFilter.isEmpty()) {
             this.clearStatus();
@@ -409,7 +409,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
             this.setStatus(GuiText.OreFilterUnsaved.getLocal(), ColorUtils.guiTextColorGray.getColor());
             this.submitButton.setIconIndex(ICON_SUBMIT);
         } else {
-            final OreFilteredList.ParseResult result = OreFilteredList.parse(filter);
+            final OreFilterPartitionList.ParseResult result = OreFilterPartitionList.parse(filter);
 
             this.setStatus(
                     result.isSuccess() ? GuiText.OreFilterParseOk.getLocal() : GuiText.OreFilterParseError.getLocal(),

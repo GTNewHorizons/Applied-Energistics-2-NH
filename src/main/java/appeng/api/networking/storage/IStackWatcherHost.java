@@ -13,29 +13,21 @@
 
 package appeng.api.networking.storage;
 
-import appeng.api.networking.security.BaseActionSource;
-import appeng.api.storage.StorageChannel;
-import appeng.api.storage.data.IAEStack;
-import appeng.api.storage.data.IItemList;
+import org.jspecify.annotations.NullMarked;
 
+import appeng.api.stacks.AEKey;
+
+@NullMarked
 public interface IStackWatcherHost {
 
     /**
-     * provides the IStackWatcher for this host, for the current network, is called when the hot changes networks. You
-     * do not need to clear your old watcher, its already been removed by the time this gets called.
-     *
-     * @param newWatcher stack watcher
+     * Called with the watcher for the current network whenever the host changes networks. The previous watcher has
+     * already been cleared.
      */
     void updateWatcher(IStackWatcher newWatcher);
 
     /**
-     * Called when a watched item changes amounts.
-     *
-     * @param o         changed item list
-     * @param fullStack old stack
-     * @param diffStack new stack
-     * @param src       action source
-     * @param chan      storage channel
+     * @param amount the amount of {@code what} now stored in the network
      */
-    void onStackChange(IItemList o, IAEStack fullStack, IAEStack diffStack, BaseActionSource src, StorageChannel chan);
+    void onStackChange(AEKey what, long amount);
 }

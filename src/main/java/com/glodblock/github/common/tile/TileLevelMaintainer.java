@@ -46,7 +46,8 @@ import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.stacks.GenericStack;
+import appeng.api.storage.StackConfigInventory;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
@@ -58,7 +59,6 @@ import appeng.tile.TileEvent;
 import appeng.tile.events.TileEventType;
 import appeng.tile.grid.AENetworkTile;
 import appeng.tile.inventory.IAEAppEngInventory;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.inventory.InvOperation;
 import appeng.util.Platform;
 import appeng.util.SettingsFrom;
@@ -92,7 +92,7 @@ public class TileLevelMaintainer extends AENetworkTile
         source = new MachineSource(this);
     }
 
-    public IAEStackInventory getAEStackInventory() {
+    public StackConfigInventory getAEStackInventory() {
         return inventory;
     }
 
@@ -104,7 +104,6 @@ public class TileLevelMaintainer extends AENetworkTile
     }
 
     @Override
-    @SuppressWarnings({ "unchecked", "rawtypes" })
     public IAEStack<?> injectCraftedItems(ICraftingLink link, IAEStack<?> stack, Actionable mode) {
         int idx = this.getRequestIndexByLink(link);
 
@@ -114,18 +113,15 @@ public class TileLevelMaintainer extends AENetworkTile
                 final double power = Math.ceil((double) stack.getStackSize() / stack.getAmountPerUnit());
 
                 if (energy.extractAEPower(power, mode, PowerMultiplier.CONFIG) > power - 0.01) {
-                    IMEMonitor monitor = getProxy().getStorage().getMEMonitor(stack.getStackType());
-                    if (monitor == null) return stack;
+                    final IAEStack<?> toInject = stack instanceof IAEItemStack ais && ItemFluidDrop.isFluidStack(ais)
+                            ? ItemFluidDrop.getAeFluidStack(ais)
+                            : stack;
+                    final long inserted = getProxy().getStorage().getInventory()
+                            .insert(toInject.getKey(), toInject.getStackSize(), mode, source);
 
-                    IAEStack<?> notInjected;
-                    if (stack instanceof IAEItemStack ais && ItemFluidDrop.isFluidStack(ais)) {
-                        notInjected = getProxy().getStorage().getFluidInventory()
-                                .injectItems(ItemFluidDrop.getAeFluidStack(ais), mode, source);
-                    } else {
-                        notInjected = monitor.injectItems(stack, mode, source);
-                    }
-
-                    if (notInjected != null) {
+                    if (inserted < toInject.getStackSize()) {
+                        final IAEStack<?> notInjected = toInject.copy()
+                                .setStackSize(toInject.getStackSize() - inserted);
                         if (idx != -1) {
                             this.updateState(idx, LevelState.Export);
                         }
@@ -212,7 +208,7 @@ public class TileLevelMaintainer extends AENetworkTile
                 IAEStack<?> craftItem = requests[i].stack.copy();
                 craftItem.setStackSize(batchSize);
 
-                final boolean isCraftable = isCraftable(craftingGrid, craftItem);
+                final boolean isCraftable = craftingGrid.isCraftable(craftItem.getKey());
 
                 if (this.requests[i].state != LevelState.Idle) {
                     this.updateState(i, LevelState.Idle);
@@ -235,12 +231,7 @@ public class TileLevelMaintainer extends AENetworkTile
                     continue;
                 }
 
-                IMEMonitor monitor = getProxy().getStorage().getMEMonitor(craftItem.getStackType());
-                if (monitor == null) continue;
-
-                @SuppressWarnings({ "rawtypes", "unchecked" })
-                IAEStack<?> stackInStorage = monitor.getStorageList().findPrecise(craftItem);
-                long stackSize = stackInStorage == null ? 0 : stackInStorage.getStackSize();
+                long stackSize = getProxy().getStorage().getInventory().getAmount(craftItem.getKey());
 
                 if (stackSize >= quantity) {
                     continue;
@@ -316,11 +307,6 @@ public class TileLevelMaintainer extends AENetworkTile
         }
 
         return TickRateModulation.SAME;
-    }
-
-    private static boolean isCraftable(final ICraftingGrid craftingGrid, final IAEStack<?> stack) {
-        if (stack == null) return false;
-        return craftingGrid.canEmitFor(stack) || craftingGrid.getCraftingMultiPatterns().containsKey(stack);
     }
 
     private static boolean canAcceptMachineJob(final ICraftingCPU cpu) {
@@ -792,7 +778,7 @@ public class TileLevelMaintainer extends AENetworkTile
         }
     }
 
-    private class LevelMaintainerInventory extends IAEStackInventory {
+    private class LevelMaintainerInventory extends StackConfigInventory {
 
         public LevelMaintainerInventory(RequestInfo[] requests) {
             super(null, requests.length, StorageName.NONE);
@@ -804,22 +790,15 @@ public class TileLevelMaintainer extends AENetworkTile
         }
 
         @Override
-        public IAEStack<?> getAEStackInSlot(int n) {
-            if (requests[n] != null) {
-                return requests[n].stack;
-            }
-            return null;
+        public @Nullable GenericStack getStack(int n) {
+            final RequestInfo request = requests[n];
+            return request == null ? null : GenericStack.fromAEStack(request.stack);
         }
 
         @Override
-        public void putAEStackInSlot(int slot, IAEStack<?> aes) {
-            updateStack(slot, aes);
-            super.putAEStackInSlot(slot, aes);
-        }
-
-        @Override
-        public void markDirty() {
-
+        public void setStack(int slot, @Nullable GenericStack stack) {
+            updateStack(slot, GenericStack.toAEStackOrNull(stack));
+            super.setStack(slot, stack);
         }
     }
 }

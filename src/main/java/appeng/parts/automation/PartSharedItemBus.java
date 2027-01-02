@@ -19,7 +19,7 @@ import net.minecraft.util.IIcon;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.RedstoneMode;
@@ -30,9 +30,11 @@ import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
-import appeng.api.storage.IMEMonitor;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.ConfigInventory;
+import appeng.api.storage.IConfigInventoryHost;
+import appeng.api.storage.KeyConfigInventory;
 import appeng.api.storage.StorageName;
-import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.IConfigManager;
@@ -40,8 +42,6 @@ import appeng.core.sync.GuiBridge;
 import appeng.helpers.IOreFilterable;
 import appeng.hooks.TickHandler;
 import appeng.me.GridAccessException;
-import appeng.tile.inventory.IAEStackInventory;
-import appeng.tile.inventory.IIAEStackInventory;
 import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.target.TileTarget;
@@ -50,9 +50,9 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> extends PartUpgradeable
-        implements IGridTickable, IOreFilterable, IIAEStackInventory {
+        implements IGridTickable, IOreFilterable, IConfigInventoryHost {
 
-    private final IAEStackInventory config = new IAEStackInventory(this, 9);
+    private final KeyConfigInventory config = new KeyConfigInventory(this, 9);
     private int cachedAdaptorHash = 0;
     private InventoryAdaptor cachedAdaptor;
     private final TileTargetCache targetCache = new TileTargetCache();
@@ -60,7 +60,7 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
     private boolean lastRedstone = false;
     private boolean pendingStateUpdate = false;
     protected String oreFilterString = "";
-    protected Predicate<IAEItemStack> filterPredicate = null;
+    protected @Nullable Predicate<AEItemKey> filterPredicate = null;
     protected final BaseActionSource mySrc;
 
     public PartSharedItemBus(final ItemStack is) {
@@ -250,10 +250,20 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
     }
 
     @Override
-    public void saveAEStackInv() {}
+    public void onChangeConfigInventory(ConfigInventory inv, int slot) {
+        if (this.isClientSide()) {
+            return;
+        }
+
+        this.saveChanges();
+    }
+
+    public KeyConfigInventory getConfig() {
+        return this.config;
+    }
 
     @Override
-    public IAEStackInventory getAEInventoryByName(StorageName name) {
+    public ConfigInventory getAEInventoryByName(StorageName name) {
         if (name == StorageName.CONFIG) {
             return this.config;
         }
@@ -261,8 +271,6 @@ public abstract class PartSharedItemBus<StackType extends IAEStack<StackType>> e
     }
 
     public abstract IAEStackType<StackType> getStackType();
-
-    protected abstract IMEMonitor<StackType> getMonitor();
 
     protected boolean supportFuzzy() {
         return false;

@@ -40,7 +40,6 @@ import appeng.api.networking.events.MENetworkPowerIdleChange;
 import appeng.api.networking.events.MENetworkPowerStatusChange;
 import appeng.api.networking.events.MENetworkPowerStorage;
 import appeng.api.networking.pathing.IPathingGrid;
-import appeng.api.networking.storage.IStackWatcherHost;
 import appeng.me.Grid;
 import appeng.me.GridNode;
 import appeng.me.energy.EnergyThreshold;
@@ -523,11 +522,9 @@ public class EnergyGridCache implements IEnergyGrid {
             this.updateInfinite = true;
         }
 
-        // idle draw.
         final GridNode gridNode = (GridNode) node;
         this.drainPerTick -= gridNode.getPreviousDraw();
 
-        // power storage.
         if (machine instanceof IAEPowerStorage ps) {
             if (ps.isAEPublicPowerStorage()) {
                 if (ps.getPowerFlow() != AccessRestriction.WRITE) {
@@ -552,11 +549,10 @@ public class EnergyGridCache implements IEnergyGrid {
             }
         }
 
-        if (machine instanceof IStackWatcherHost) {
-            final IEnergyWatcher myWatcher = this.watchers.get(machine);
-            if (myWatcher != null) {
-                myWatcher.clear();
-                this.watchers.remove(machine);
+        if (machine instanceof IEnergyWatcherHost) {
+            final IEnergyWatcher watcher = this.watchers.remove(node);
+            if (watcher != null) {
+                watcher.clear();
             }
         }
     }

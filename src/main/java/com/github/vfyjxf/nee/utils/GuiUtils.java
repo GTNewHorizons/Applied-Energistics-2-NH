@@ -73,19 +73,13 @@ public class GuiUtils {
             final ItemRepo repo = GuiUtils.getItemRepo(termGui);
 
             if (repo != null) {
-
-                try {
-                    @SuppressWarnings("unchecked")
-                    final Iterable<IAEStack<?>> list = (Iterable<IAEStack<?>>) ReflectionHelper
-                            .findField(ItemRepo.class, "list").get(repo);
-
-                    for (IAEStack<?> stack : list) {
-                        if (predicate.test(stack)) {
-                            storageStacks.add(stack.copy());
-                        }
+                repo.forEachEntry((key, amount, craftable) -> {
+                    final IAEStack<?> stack = key.toAEStack(amount);
+                    stack.setCraftable(craftable);
+                    if (predicate.test(stack)) {
+                        storageStacks.add(stack);
                     }
-
-                } catch (Exception ignored) {}
+                });
             }
         }
 

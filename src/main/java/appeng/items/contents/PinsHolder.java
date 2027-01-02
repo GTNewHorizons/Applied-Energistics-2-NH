@@ -1,188 +1,88 @@
 package appeng.items.contents;
 
 import java.util.HashMap;
-import java.util.Map.Entry;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants.NBT;
 
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
-import appeng.api.config.PinsRows;
-import appeng.api.config.PinsState;
-import appeng.api.storage.ITerminalPins;
-import appeng.api.storage.data.IAEStack;
-import appeng.tile.inventory.IAEAppEngInventory;
-import appeng.tile.inventory.InvOperation;
-import appeng.util.Platform;
-import appeng.util.item.AEItemStack;
+import com.gtnewhorizon.gtnhlib.item.ItemStackNBT;
 
-public class PinsHolder implements IAEAppEngInventory {
+@NullMarked
+public final class PinsHolder {
 
-    private final ItemStack holder;
+    private static final String NBT_NAME = "pins";
+    private static final String PLAYER_ID = "playerId";
 
-    private final HashMap<UUID, PinList> pinsMap = new HashMap<>();
-    private final HashMap<UUID, PinsRows> craftingPinsRowsMap = new HashMap<>();
-    private final HashMap<UUID, PinsRows> playerPinsRowsMap = new HashMap<>();
+    private final Map<UUID, TerminalPins> pinsByPlayer = new HashMap<>();
+    private final Runnable onChange;
 
-    private boolean initialized = false;
-
-    public PinsHolder(final ItemStack holder) {
-        this.holder = holder;
-        this.readFromNBT(holder.getTagCompound(), "pins");
-        this.initialized = true;
+    public PinsHolder(Consumer<PinsHolder> onChange) {
+        this.onChange = () -> onChange.accept(this);
     }
 
-    public PinsHolder(final ITerminalPins terminalPart) {
-        holder = null;
-        this.initialized = true;
+    public static PinsHolder ofStack(ItemStack stack) {
+        final PinsHolder holder = new PinsHolder(h -> h.writeToStack(stack));
+        holder.readTagList(ItemStackNBT.getTagList(stack, NBT_NAME, NBT.TAG_COMPOUND));
+        return holder;
     }
 
-    public void writeToNBT(@NonNull ItemStack stack, String name) {
-        if (!stack.hasTagCompound()) {
-            stack.setTagCompound(new NBTTagCompound());
-        }
-        this.writeToNBT(stack.getTagCompound(), name);
-        if (stack.getTagCompound().hasNoTags()) {
-            stack.setTagCompound(null);
-        }
+    public TerminalPins getPins(EntityPlayer player) {
+        return this.getPins(player.getPersistentID());
     }
 
-    public void writeToNBT(final NBTTagCompound data, final String name) {
-        final NBTTagList c = new NBTTagList();
+    private TerminalPins getPins(UUID playerId) {
+        return this.pinsByPlayer.computeIfAbsent(playerId, k -> new TerminalPins(this.onChange));
+    }
 
-        for (Entry<UUID, PinList> entry : this.pinsMap.entrySet()) {
-            final UUID playerId = entry.getKey();
-            final PinList pins = entry.getValue();
-
-            final NBTTagCompound itemList = new NBTTagCompound();
-            itemList.setString("playerId", playerId.toString());
-            PinsRows cr = craftingPinsRowsMap.get(playerId);
-            PinsRows pr = playerPinsRowsMap.get(playerId);
-            itemList.setInteger("craftingPinsRows", cr != null ? cr.ordinal() : 0);
-            itemList.setInteger("playerPinsRows", pr != null ? pr.ordinal() : 0);
-            for (int x = 0; x < pins.size(); x++) {
-                // final ItemStack pinStack = pins.getStackInSlot(x);
-                final IAEStack<?> pinStack = pins.getPin(x);
-                if (pinStack != null) {
-                    // itemList.setTag("#" + x, pinStack.writeToNBT(new NBTTagCompound()));
-                    itemList.setTag("#" + x, Platform.writeStackNBT(pinStack, new NBTTagCompound(), true));
-                }
-            }
-            c.appendTag(itemList);
-        }
-
-        if (c.tagCount() == 0) {
-            data.removeTag(name);
+    public void writeToNBT(NBTTagCompound data) {
+        final NBTTagList list = this.toTagList();
+        if (list.tagCount() == 0) {
+            data.removeTag(NBT_NAME);
         } else {
-            data.setTag(name, c);
+            data.setTag(NBT_NAME, list);
         }
     }
 
-    public void readFromNBT(@Nullable final NBTTagCompound data, final String name) {
-        if (data == null || !data.hasKey(name, NBT.TAG_LIST)) {
-            return;
+    public void readFromNBT(NBTTagCompound data) {
+        this.readTagList(data.getTagList(NBT_NAME, NBT.TAG_COMPOUND));
+    }
+
+    private void writeToStack(ItemStack stack) {
+        final NBTTagList list = this.toTagList();
+        if (list.tagCount() == 0) {
+            ItemStackNBT.removeTag(stack, NBT_NAME);
+        } else {
+            ItemStackNBT.setTagList(stack, NBT_NAME, list);
         }
-        final NBTTagList list = data.getTagList(name, NBT.TAG_COMPOUND);
+    }
+
+    private NBTTagList toTagList() {
+        final NBTTagList list = new NBTTagList();
+        this.pinsByPlayer.forEach((id, pins) -> {
+            if (pins.isEmpty()) return;
+            final NBTTagCompound tag = new NBTTagCompound();
+            tag.setString(PLAYER_ID, id.toString());
+            pins.writeToNBT(tag);
+            list.appendTag(tag);
+        });
+        return list;
+    }
+
+    private void readTagList(@Nullable NBTTagList list) {
+        this.pinsByPlayer.clear();
+        if (list == null) return;
         for (int i = 0; i < list.tagCount(); i++) {
-            final NBTTagCompound itemList = list.getCompoundTagAt(i);
-            final String playerIdStr = itemList.getString("playerId");
-            final UUID playerId = UUID.fromString(playerIdStr);
-
-            final PinList pins = new PinList();
-
-            final boolean hasNewFormat = itemList.hasKey("craftingPinsRows");
-            int craftingOrdinal = hasNewFormat ? itemList.getInteger("craftingPinsRows") : 0;
-            final int playerOrdinal;
-            if (hasNewFormat) {
-                playerOrdinal = Math.min(itemList.getInteger("playerPinsRows"), PinsRows.values().length - 1);
-            } else {
-                final int oldState = itemList.getInteger("pinsState");
-                playerOrdinal = Math.min(Math.max(oldState, 0), PinsState.values().length - 1);
-                for (int x = 0; x < 36; x++) {
-                    final String key = "#" + x;
-                    if (itemList.hasKey(key)) {
-                        NBTTagCompound tag = itemList.getCompoundTag(key);
-                        int destIdx = PinList.PLAYER_OFFSET + x;
-                        if (tag.hasKey("StackType")) {
-                            pins.setPin(destIdx, Platform.readStackNBT(tag));
-                        } else {
-                            ItemStack pinStack = ItemStack.loadItemStackFromNBT(itemList.getCompoundTag(key));
-                            pins.setPin(destIdx, AEItemStack.create(pinStack));
-                        }
-                    }
-                }
-            }
-
-            if (!hasNewFormat) {
-                craftingOrdinal = Math.min(craftingOrdinal, PinsRows.values().length - 1);
-            }
-
-            for (int x = 0; x < pins.size(); x++) {
-                final String key = "#" + x;
-                if (hasNewFormat && itemList.hasKey(key)) {
-                    NBTTagCompound tag = itemList.getCompoundTag(key);
-                    if (tag.hasKey("StackType")) {
-                        IAEStack<?> stack = Platform.readStackNBT(tag);
-                        // pins.setInventorySlotContents();
-                        pins.setPin(x, stack);
-                    } else {
-                        ItemStack pinStack = ItemStack.loadItemStackFromNBT(itemList.getCompoundTag(key));
-                        // pins.setInventorySlotContents(x, pinStack);
-                        pins.setPin(x, AEItemStack.create(pinStack));
-                    }
-                }
-            }
-
-            this.pinsMap.put(playerId, pins);
-            this.craftingPinsRowsMap
-                    .put(playerId, PinsRows.fromOrdinal(Math.min(craftingOrdinal, PinsRows.values().length - 1)));
-            this.playerPinsRowsMap
-                    .put(playerId, PinsRows.fromOrdinal(Math.min(playerOrdinal, PinsRows.values().length - 1)));
+            final NBTTagCompound tag = list.getCompoundTagAt(i);
+            this.getPins(UUID.fromString(tag.getString(PLAYER_ID))).readFromNBT(tag);
         }
-    }
-
-    public PinList getPinsInv(EntityPlayer player) {
-        return this.pinsMap.computeIfAbsent(player.getPersistentID(), k -> new PinList());
-    }
-
-    public PinsRows getCraftingPinsRows(EntityPlayer player) {
-        return this.craftingPinsRowsMap.computeIfAbsent(player.getPersistentID(), k -> PinsRows.DISABLED);
-    }
-
-    public void setPinsRows(EntityPlayer player, PinsRows craftingRows, PinsRows playerRows) {
-        this.craftingPinsRowsMap.put(player.getPersistentID(), craftingRows);
-        this.playerPinsRowsMap.put(player.getPersistentID(), playerRows);
-        markDirty();
-    }
-
-    public PinsRows getPlayerPinsRows(EntityPlayer player) {
-        return this.playerPinsRowsMap.computeIfAbsent(player.getPersistentID(), k -> PinsRows.DISABLED);
-    }
-
-    public void markDirty() {
-        if (holder == null || !initialized) return;
-        this.writeToNBT(holder, "pins");
-    }
-
-    @Override
-    public void saveChanges() {
-        markDirty();
-    }
-
-    @Override
-    public void onChangeInventory(IInventory inv, int slot, InvOperation mc, ItemStack removedStack,
-            ItemStack newStack) {
-        markDirty();
-    }
-
-    public PinsHandler getHandler(EntityPlayer player) {
-        return new PinsHandler(this, player);
     }
 }

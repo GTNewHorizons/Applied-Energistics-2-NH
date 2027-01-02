@@ -20,15 +20,13 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.ITerminalPins;
 import appeng.api.storage.MEMonitorHandler;
 import appeng.api.storage.StorageChannel;
-import appeng.api.storage.data.IAEFluidStack;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
 import appeng.api.util.AECableType;
-import appeng.items.contents.PinsHandler;
 import appeng.items.contents.PinsHolder;
+import appeng.items.contents.TerminalPins;
 import appeng.items.tools.powered.ToolWirelessTerminal;
 import appeng.me.storage.NullInventory;
 import appeng.util.Platform;
@@ -46,7 +44,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
     protected WirelessMagnet.Mode magnetMode = WirelessMagnet.Mode.Off;
     protected EntityPlayer player;
     protected boolean restock;
-    private final PinsHolder pinsInv;
+    private final PinsHolder pins;
 
     @SuppressWarnings("unchecked")
     public BaseWirelessInventory(final ItemStack is, final int slot, IGridNode gridNode, EntityPlayer player,
@@ -59,7 +57,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
         this.inventorySlot = slot;
         this.channel = channel;
         this.source = new PlayerSource(player, this);
-        pinsInv = new PinsHolder(is);
+        this.pins = PinsHolder.ofStack(is);
         this.readFromNBT();
     }
 
@@ -74,7 +72,7 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
         this.inventorySlot = slot;
         this.channel = channel;
         this.source = new PlayerSource(player, this);
-        pinsInv = new PinsHolder(is);
+        this.pins = PinsHolder.ofStack(is);
         this.readFromNBT();
     }
 
@@ -154,31 +152,12 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
         return this.restock;
     }
 
-    public IAEStack injectItems(IAEStack aeStack) {
+    protected long insertIntoNetwork(AEKey key, long amount) {
         try {
-            if (aeStack.isItem()) {
-                return ((IStorageGrid) getActionableNode().getGrid().getCache(IStorageGrid.class)).getItemInventory()
-                        .injectItems((IAEItemStack) aeStack, Actionable.MODULATE, getActionSource());
-            } else {
-                return ((IStorageGrid) getActionableNode().getGrid().getCache(IStorageGrid.class)).getFluidInventory()
-                        .injectItems((IAEFluidStack) aeStack, Actionable.MODULATE, getActionSource());
-            }
+            return getActionableNode().getGrid().<IStorageGrid>getCache(IStorageGrid.class).getInventory()
+                    .insert(key, amount, Actionable.MODULATE, getActionSource());
         } catch (Exception e) {
-            return aeStack;
-        }
-    }
-
-    public IAEStack extractItems(IAEStack aeStack) {
-        try {
-            if (aeStack.isItem()) {
-                return ((IStorageGrid) getActionableNode().getGrid().getCache(IStorageGrid.class)).getItemInventory()
-                        .extractItems((IAEItemStack) aeStack, Actionable.MODULATE, getActionSource());
-            } else {
-                return ((IStorageGrid) getActionableNode().getGrid().getCache(IStorageGrid.class)).getFluidInventory()
-                        .extractItems((IAEFluidStack) aeStack, Actionable.MODULATE, getActionSource());
-            }
-        } catch (Exception e) {
-            return null;
+            return 0;
         }
     }
 
@@ -189,8 +168,8 @@ public abstract class BaseWirelessInventory extends MEMonitorHandler implements 
     }
 
     @Override
-    public PinsHandler getPinsHandler(EntityPlayer player) {
-        return pinsInv.getHandler(player);
+    public TerminalPins getPins(EntityPlayer player) {
+        return this.pins.getPins(player);
     }
 
     @Override

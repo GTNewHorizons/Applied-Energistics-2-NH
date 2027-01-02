@@ -1,7 +1,5 @@
 package appeng.items;
 
-import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
-
 import java.text.NumberFormat;
 import java.util.EnumSet;
 import java.util.List;
@@ -24,17 +22,16 @@ import appeng.api.implementations.guiobjects.IGuiItemObject;
 import appeng.api.implementations.items.IItemGroup;
 import appeng.api.implementations.items.IStorageCell;
 import appeng.api.storage.ICellInventory;
+import appeng.api.storage.KeyConfigInventory;
 import appeng.core.AEConfig;
 import appeng.core.features.AEFeature;
 import appeng.core.localization.GuiText;
 import appeng.core.sync.GuiBridge;
 import appeng.items.contents.CellConfig;
-import appeng.items.contents.CellConfigLegacy;
 import appeng.items.contents.CellUpgrades;
 import appeng.items.contents.PortableCellViewer;
 import appeng.items.tools.powered.powersink.AEBasePoweredItem;
 import appeng.me.storage.CellInventoryHandler;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -95,13 +92,8 @@ public abstract class AEBasePortableCell extends AEBasePoweredItem implements IS
     }
 
     @Override
-    public int getBytes(final ItemStack cellItem) {
+    public long getBytesLong(final ItemStack cellItem) {
         return 512;
-    }
-
-    @Override
-    public int BytePerType(final ItemStack cell) {
-        return 8;
     }
 
     @Override
@@ -145,12 +137,7 @@ public abstract class AEBasePortableCell extends AEBasePoweredItem implements IS
     }
 
     @Override
-    public IInventory getConfigInventory(final ItemStack is) {
-        return new CellConfigLegacy(new CellConfig(is), ITEM_STACK_TYPE);
-    }
-
-    @Override
-    public IAEStackInventory getConfigAEInventory(ItemStack is) {
+    public KeyConfigInventory getConfigAEInventory(ItemStack is) {
         return new CellConfig(is);
     }
 

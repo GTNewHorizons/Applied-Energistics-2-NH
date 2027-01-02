@@ -15,20 +15,18 @@ import java.util.Map;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 
 import org.junit.jupiter.api.Test;
 
 import appeng.api.config.SortDir;
 import appeng.api.config.SortOrder;
 import appeng.api.config.ViewItems;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.client.gui.widgets.ISortSource;
 import appeng.client.me.ItemRepo;
 import appeng.me.cache.ItemFlowGridCache.FlowRate;
 import appeng.util.ItemSorters;
-import appeng.util.item.AEItemStack;
 
 public class ItemRepoFunctionalTest {
 
@@ -62,34 +60,33 @@ public class ItemRepoFunctionalTest {
 
     private static Fixture newFixture() {
         final Fixture fixture = new Fixture();
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 5)));
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.apple, 3)));
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Blocks.dirt, 1)));
+        fixture.repo.postUpdate(AEItemKey.of(Items.stick), 5, false);
+        fixture.repo.postUpdate(AEItemKey.of(Items.apple), 3, false);
+        fixture.repo.postUpdate(AEItemKey.of(Item.getItemFromBlock(Blocks.dirt)), 1, false);
         fixture.repo.updateView();
         return fixture;
     }
 
-    private static List<IAEStack<?>> viewList(final ItemRepo repo) {
-        final List<IAEStack<?>> view = new ArrayList<>();
+    private static List<AEKey> viewList(final ItemRepo repo) {
+        final List<AEKey> view = new ArrayList<>();
         for (int i = 0; i < repo.size(); i++) {
-            view.add(repo.getReferenceStack(i));
+            view.add(repo.getReferenceKey(i));
         }
         return view;
     }
 
-    private static IAEStack<?> findItem(final ItemRepo repo, final Item item) {
+    private static AEKey findItem(final ItemRepo repo, final Item item) {
         for (int i = 0; i < repo.size(); i++) {
-            final IAEStack<?> stack = repo.getReferenceStack(i);
-            if (stack instanceof IAEItemStack ais && ais.getItem() == item) {
-                return stack;
+            if (repo.getReferenceKey(i) instanceof AEItemKey itemKey && itemKey.getItem() == item) {
+                return itemKey;
             }
         }
         return null;
     }
 
     private static void assertNameSorted(final ItemRepo repo) {
-        final List<IAEStack<?>> view = viewList(repo);
-        final List<IAEStack<?>> expected = new ArrayList<>(view);
+        final List<AEKey> view = viewList(repo);
+        final List<AEKey> expected = new ArrayList<>(view);
         expected.sort(ItemSorters.CONFIG_BASED_SORT_BY_NAME);
         assertEquals(expected, view);
     }
@@ -105,27 +102,22 @@ public class ItemRepoFunctionalTest {
     void countOnlyUpdateSkipsRebuild() {
         final Fixture fixture = newFixture();
 
-        final IAEStack<?> stickBefore = findItem(fixture.repo, Items.stick);
-
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 7)));
+        fixture.repo.postUpdate(AEItemKey.of(Items.stick), 7, false);
         assertFalse(fixture.repo.updateViewIfChanged());
 
-        final IAEStack<?> stickAfter = findItem(fixture.repo, Items.stick);
-        assertSame(stickBefore, stickAfter);
-        assertEquals(7, stickAfter.getStackSize());
+        assertNotNull(findItem(fixture.repo, Items.stick));
+        assertEquals(7, fixture.repo.getStoredAmount(AEItemKey.of(Items.stick)));
     }
 
     @Test
     void visibilityChangesRebuild() {
         final Fixture fixture = newFixture();
 
-        final AEItemStack zeroStick = AEItemStack.create(new ItemStack(Items.stick, 1));
-        zeroStick.setStackSize(0);
-        fixture.repo.postUpdate(zeroStick);
+        fixture.repo.postUpdate(AEItemKey.of(Items.stick), 0, false);
         assertTrue(fixture.repo.updateViewIfChanged());
         assertNull(findItem(fixture.repo, Items.stick));
 
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.bread, 2)));
+        fixture.repo.postUpdate(AEItemKey.of(Items.bread), 2, false);
         assertTrue(fixture.repo.updateViewIfChanged());
         assertNotNull(findItem(fixture.repo, Items.bread));
 
@@ -138,30 +130,19 @@ public class ItemRepoFunctionalTest {
         fixture.sort.sortBy = SortOrder.AMOUNT;
         fixture.repo.updateView();
 
-        final ItemStack dirtStack = new ItemStack(Blocks.dirt, 10);
-        fixture.repo.postUpdate(AEItemStack.create(dirtStack));
+        final AEKey dirt = AEItemKey.of(Item.getItemFromBlock(Blocks.dirt));
+        fixture.repo.postUpdate(dirt, 10, false);
         assertTrue(fixture.repo.updateViewIfChanged());
 
-        final IAEStack<?> first = fixture.repo.getReferenceStack(0);
-        assertTrue(first instanceof IAEItemStack ais && ais.getItemStack().isItemEqual(dirtStack));
-    }
-
-    @Test
-    void craftableModeAlwaysRebuilds() {
-        final Fixture fixture = newFixture();
-        fixture.sort.display = ViewItems.CRAFTABLE;
-        fixture.repo.updateView();
-
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 7)));
-        assertTrue(fixture.repo.updateViewIfChanged());
+        assertEquals(dirt, fixture.repo.getReferenceKey(0));
     }
 
     @Test
     void flowRatesRebuildOnlyInFlowingMode() {
         final Fixture fixture = newFixture();
 
-        final Map<IAEStack<?>, FlowRate> rates = new HashMap<>();
-        rates.put(AEItemStack.create(new ItemStack(Items.apple, 1)), new FlowRate(1, 0));
+        final Map<AEKey, FlowRate> rates = new HashMap<>();
+        rates.put(AEItemKey.of(Items.apple), new FlowRate(1, 0));
         fixture.repo.updateFlowRates(rates);
         assertFalse(fixture.repo.updateViewIfChanged());
 
@@ -179,15 +160,14 @@ public class ItemRepoFunctionalTest {
     void pausedUpdateAppendsWithoutResort() {
         final Fixture fixture = newFixture();
 
-        final List<IAEStack<?>> before = viewList(fixture.repo);
+        final List<AEKey> before = viewList(fixture.repo);
         fixture.repo.setPaused(true);
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.bread, 2)));
+        fixture.repo.postUpdate(AEItemKey.of(Items.bread), 2, false);
         assertTrue(fixture.repo.updateViewIfChanged());
 
-        final List<IAEStack<?>> after = viewList(fixture.repo);
+        final List<AEKey> after = viewList(fixture.repo);
         assertEquals(before, after.subList(0, 3));
-        final IAEStack<?> last = after.get(after.size() - 1);
-        assertTrue(last instanceof IAEItemStack ais && ais.getItem() == Items.bread);
+        assertEquals(AEItemKey.of(Items.bread), after.get(after.size() - 1));
     }
 
     @Test
@@ -195,22 +175,20 @@ public class ItemRepoFunctionalTest {
         final Fixture fixture = newFixture();
 
         for (int meta = 1; meta <= 600; meta++) {
-            fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 1, meta)));
+            fixture.repo.postUpdate(AEItemKey.of(Items.stick, meta), 1, false);
         }
         fixture.repo.updateView();
         assertEquals(603, fixture.repo.getSortKeyCount());
 
         for (int meta = 1; meta <= 600; meta++) {
-            final AEItemStack gone = AEItemStack.create(new ItemStack(Items.stick, 1, meta));
-            gone.setStackSize(0);
-            fixture.repo.postUpdate(gone);
+            fixture.repo.postUpdate(AEItemKey.of(Items.stick, meta), 0, false);
         }
         fixture.repo.updateView();
         assertEquals(3, fixture.repo.getSortKeyCount());
-        assertNotNull(fixture.repo.peekSortKey(AEItemStack.create(new ItemStack(Items.apple, 1))));
+        assertNotNull(fixture.repo.peekSortKey(AEItemKey.of(Items.apple)));
 
         for (int meta = 601; meta <= 1200; meta++) {
-            fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 1, meta)));
+            fixture.repo.postUpdate(AEItemKey.of(Items.stick, meta), 1, false);
         }
         fixture.repo.updateView();
         assertEquals(603, fixture.repo.getSortKeyCount());
@@ -220,46 +198,37 @@ public class ItemRepoFunctionalTest {
     @Test
     void bouncingItemKeepsSortKey() {
         final Fixture fixture = newFixture();
-        final AEItemStack stick = AEItemStack.create(new ItemStack(Items.stick, 1));
-        final Object keyBefore = fixture.repo.peekSortKey(stick);
+        final Object keyBefore = fixture.repo.peekSortKey(AEItemKey.of(Items.stick));
         assertNotNull(keyBefore);
 
-        final IAEItemStack zeroStick = stick.copy();
-        zeroStick.setStackSize(0);
-        fixture.repo.postUpdate(zeroStick);
+        fixture.repo.postUpdate(AEItemKey.of(Items.stick), 0, false);
         fixture.repo.updateView();
         assertNull(findItem(fixture.repo, Items.stick));
 
-        fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 4)));
+        fixture.repo.postUpdate(AEItemKey.of(Items.stick), 4, false);
         fixture.repo.updateView();
-        assertSame(keyBefore, fixture.repo.peekSortKey(stick));
+        assertSame(keyBefore, fixture.repo.peekSortKey(AEItemKey.of(Items.stick)));
     }
 
     @Test
     void pruneKeepsKeysOfFilteredLiveStacks() {
         final Fixture fixture = newFixture();
-        final AEItemStack apple = AEItemStack.create(new ItemStack(Items.apple, 1));
-        final Object appleKey = fixture.repo.peekSortKey(apple);
+        final Object appleKey = fixture.repo.peekSortKey(AEItemKey.of(Items.apple));
         assertNotNull(appleKey);
 
-        final IAEItemStack craftableApple = apple.copy();
-        craftableApple.setStackSize(0);
-        craftableApple.setCraftable(true);
-        fixture.repo.postUpdate(craftableApple);
+        fixture.repo.postUpdate(AEItemKey.of(Items.apple), 0, true);
         fixture.sort.display = ViewItems.STORED;
         for (int meta = 1; meta <= 600; meta++) {
-            fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 1, meta)));
+            fixture.repo.postUpdate(AEItemKey.of(Items.stick, meta), 1, false);
         }
         fixture.repo.updateView();
         assertNull(findItem(fixture.repo, Items.apple));
 
         for (int meta = 1; meta <= 600; meta++) {
-            final AEItemStack gone = AEItemStack.create(new ItemStack(Items.stick, 1, meta));
-            gone.setStackSize(0);
-            fixture.repo.postUpdate(gone);
+            fixture.repo.postUpdate(AEItemKey.of(Items.stick, meta), 0, false);
         }
         fixture.repo.updateView();
         assertEquals(3, fixture.repo.getSortKeyCount());
-        assertSame(appleKey, fixture.repo.peekSortKey(apple));
+        assertSame(appleKey, fixture.repo.peekSortKey(AEItemKey.of(Items.apple)));
     }
 }

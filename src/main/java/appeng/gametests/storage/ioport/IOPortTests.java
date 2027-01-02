@@ -43,9 +43,9 @@ import appeng.api.config.Upgrades;
 import appeng.api.storage.ICellInventory;
 import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEInventoryHandler;
+import appeng.api.storage.KeyConfigInventory;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.core.AppEng;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.storage.TileDrive;
 import appeng.tile.storage.TileIOPort;
 
@@ -1002,9 +1002,9 @@ public class IOPortTests {
         ICellInventory<IAEItemStack> cellInventory = cellHandler.getCellInv();
         helper.assertNotNull(cellInventory, "Item cell inventory should expose cell details");
 
-        IAEStackInventory config = cellInventory.getConfigAEInventory();
+        KeyConfigInventory config = cellInventory.getConfigAEInventory();
         for (int i = 0; i < blocks.length; i++) {
-            config.putAEStackInSlot(i, itemStack(blocks[i], 1));
+            config.setKey(i, itemStack(blocks[i], 1).getKey());
         }
     }
 

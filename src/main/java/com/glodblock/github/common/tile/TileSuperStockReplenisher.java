@@ -40,8 +40,14 @@ import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.ticking.IGridTickable;
 import appeng.api.networking.ticking.TickRateModulation;
 import appeng.api.networking.ticking.TickingRequest;
+import appeng.api.stacks.AEFluidKey;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
+import appeng.api.storage.ConfigInventory;
+import appeng.api.storage.IConfigInventoryHost;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.ITerminalHost;
+import appeng.api.storage.StackConfigInventory;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
@@ -57,8 +63,6 @@ import appeng.tile.events.TileEventType;
 import appeng.tile.grid.AENetworkInvTile;
 import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.tile.inventory.BiggerAppEngInventory;
-import appeng.tile.inventory.IAEStackInventory;
-import appeng.tile.inventory.IIAEStackInventory;
 import appeng.tile.inventory.InvOperation;
 import appeng.util.Platform;
 import appeng.util.item.AEFluidStack;
@@ -66,24 +70,23 @@ import appeng.util.item.AEItemStack;
 import io.netty.buffer.ByteBuf;
 
 public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFluidInventory, IFluidHandler,
-        IPowerChannelState, IGridTickable, ITerminalHost, IIAEStackInventory, IColorableTile {
+        IPowerChannelState, IGridTickable, ITerminalHost, IConfigInventoryHost, IColorableTile {
 
     private final AppEngInternalInventory cell = new AppEngInternalInventory(this, 1);
     private final BiggerAppEngInventory invItems = new BiggerAppEngInventory(this, 63);
     private final AEFluidInventory invFluids = new AEFluidInventory(this, 9, Integer.MAX_VALUE);
-    private final IAEStackInventory configItems = new IAEStackInventory(this, 63, StorageName.CONFIG);
-    private final IAEStackInventory configFluids = new IAEStackInventory(this, 9, StorageName.NONE) {
+    private final StackConfigInventory configItems = new StackConfigInventory(this, 63, StorageName.CONFIG);
+    private final StackConfigInventory configFluids = new StackConfigInventory(this, 9, StorageName.NONE) {
 
         @Override
         public void readFromNBT(@Nullable NBTTagCompound data, String name) {
             super.readFromNBT(data, name);
 
             for (int i = 0; i < this.getSizeInventory(); i++) {
-                final IAEStack<?> aes = this.getAEStackInSlot(i);
-                if (aes instanceof IAEItemStack ais && ais.getItem() instanceof ItemFluidPacket) {
-                    final IAEFluidStack ifs = ItemFluidPacket.getFluidAEStack(ais);
+                if (this.getKey(i) instanceof AEItemKey itemKey && itemKey.getItem() instanceof ItemFluidPacket) {
+                    final IAEFluidStack ifs = ItemFluidPacket.getFluidAEStack(itemKey.toStack());
                     if (ifs != null && ifs.getStackSize() > Integer.MAX_VALUE) ifs.setStackSize(Integer.MAX_VALUE);
-                    this.putAEStackInSlot(i, ifs);
+                    this.setStack(i, GenericStack.fromAEStack(ifs));
                 }
             }
         }
@@ -135,7 +138,7 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
     private void fletchFluids() {
         for (int i = 0; i < 9; i++) {
             IAEFluidStack invFluid = invFluids.getFluidInSlot(i);
-            IAEStack<?> configFluid = configFluids.getAEStackInSlot(i);
+            IAEStack<?> configFluid = GenericStack.toAEStackOrNull(configFluids.getStack(i));
             if (configFluid instanceof IAEFluidStack fs && fs.getStackSize() > 0) {
                 IAEFluidStack ifs = fs.copy();
                 if (invFluid == null) requestFluid(ifs, i);
@@ -161,7 +164,7 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
     private void fletchItems() {
         for (int i = 0; i < 63; i++) {
             ItemStack invItem = invItems.getStackInSlot(i);
-            IAEStack<?> configItem = configItems.getAEStackInSlot(i);
+            IAEStack<?> configItem = GenericStack.toAEStackOrNull(configItems.getStack(i));
             if (configItem instanceof IAEItemStack ais && ais.getStackSize() > 0) {
                 IAEItemStack is = ais.copy();
                 if (invItem == null) requestItem(is, i);
@@ -210,11 +213,11 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         try {
             IAEFluidStack ias = invFluids.drain(index, amount, true);
             storedFluidCount -= ias.getStackSize();
-            IAEFluidStack notInserted = this.getProxy().getStorage().getFluidInventory()
-                    .injectItems(ias, Actionable.MODULATE, this.source);
-            if (notInserted != null) {
-                invFluids.fill(index, notInserted, true);
-                storedFluidCount += notInserted.getStackSize();
+            final long notInserted = ias.getStackSize() - this.getProxy().getStorage().getInventory()
+                    .insert(ias.getKey(), ias.getStackSize(), Actionable.MODULATE, this.source);
+            if (notInserted > 0) {
+                invFluids.fill(index, ias.copy().setStackSize(notInserted), true);
+                storedFluidCount += notInserted;
                 checkSlotsAccessible();
             }
         } catch (final GridAccessException ignored) {}
@@ -225,11 +228,11 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         try {
             long remFluid = getRemainingFluidCount();
             if (fs.getStackSize() > remFluid) fs.setStackSize(remFluid);
-            IAEFluidStack extracted = this.getProxy().getStorage().getFluidInventory()
-                    .extractItems(fs, Actionable.MODULATE, this.source);
-            if (extracted != null) {
-                storedFluidCount += extracted.getStackSize();
-                invFluids.fill(index, extracted, true);
+            final long extracted = this.getProxy().getStorage().getInventory()
+                    .extract(fs.getKey(), fs.getStackSize(), Actionable.MODULATE, this.source);
+            if (extracted > 0) {
+                storedFluidCount += extracted;
+                invFluids.fill(index, fs.copy().setStackSize(extracted), true);
                 checkSlotsAccessible();
             }
         } catch (final GridAccessException ignored) {}
@@ -248,19 +251,21 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
 
             this.storedItemCount -= is.stackSize;
 
-            IAEItemStack notInserted = this.getProxy().getStorage().getItemInventory()
-                    .injectItems(AEItemStack.create(is), Actionable.MODULATE, this.source);
-            if (notInserted != null) {
+            final int notInserted = is.stackSize - (int) this.getProxy().getStorage().getInventory()
+                    .insert(AEItemKey.of(is), is.stackSize, Actionable.MODULATE, this.source);
+            if (notInserted > 0) {
                 if (invItems.getStackInSlot(index) != null) {
                     ItemStack tempStack = invItems.getStackInSlot(index).copy();
-                    tempStack.stackSize = tempStack.stackSize + (int) notInserted.getStackSize();
+                    tempStack.stackSize = tempStack.stackSize + notInserted;
                     invItems.setInventorySlotContents(index, tempStack);
                     checkSlotsAccessible();
                 } else {
-                    invItems.setInventorySlotContents(index, notInserted.getItemStack());
+                    final ItemStack leftover = is.copy();
+                    leftover.stackSize = notInserted;
+                    invItems.setInventorySlotContents(index, leftover);
                     checkSlotsAccessible();
                 }
-                this.storedItemCount += notInserted.getStackSize();
+                this.storedItemCount += notInserted;
             }
         } catch (final GridAccessException ignored) {}
     }
@@ -270,22 +275,22 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         try {
             long remItem = getRemainingItemCount();
             if (is.getStackSize() > remItem) is.setStackSize(remItem);
-            IAEItemStack extracted = this.getProxy().getStorage().getItemInventory()
-                    .extractItems(is, Actionable.MODULATE, this.source);
-            if (extracted != null) {
+            final long extracted = this.getProxy().getStorage().getInventory()
+                    .extract(is.getKey(), is.getStackSize(), Actionable.MODULATE, this.source);
+            if (extracted > 0) {
                 if (invItems.getStackInSlot(index) != null) {
                     ItemStack tempStack = invItems.getStackInSlot(index).copy();
-                    tempStack.stackSize = tempStack.stackSize + (int) extracted.getStackSize();
+                    tempStack.stackSize = tempStack.stackSize + (int) extracted;
                     invItems.setInventorySlotContents(index, tempStack);
                     checkSlotsAccessible();
 
                 } else {
-                    invItems.setInventorySlotContents(index, extracted.getItemStack());
+                    invItems.setInventorySlotContents(index, is.copy().setStackSize(extracted).getItemStack());
                     checkSlotsAccessible();
 
                 }
 
-                this.storedItemCount += extracted.getStackSize();
+                this.storedItemCount += extracted;
             }
         } catch (final GridAccessException ignored) {}
     }
@@ -352,9 +357,7 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         int emptySlots = 0;
 
         for (int i = 0; i < 9; i++) {
-            IAEStack<?> config = configFluids.getAEStackInSlot(i);
-
-            if (config instanceof IAEFluidStack cfg) {
+            if (configFluids.getKey(i) instanceof AEFluidKey) {
                 configSlots++;
                 IAEFluidStack inv = invFluids.getFluidInSlot(i);
 
@@ -365,9 +368,7 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         }
 
         for (int i = 0; i < 63; i++) {
-            IAEStack<?> config = configItems.getAEStackInSlot(i);
-
-            if (config instanceof IAEItemStack cfg) {
+            if (configItems.getKey(i) instanceof AEItemKey) {
                 configSlots++;
                 ItemStack inv = invItems.getStackInSlot(i);
 
@@ -385,26 +386,20 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
     private boolean isFullyStocked() {
 
         for (int i = 0; i < 9; i++) {
-            IAEStack<?> config = configFluids.getAEStackInSlot(i);
-
-            if (config instanceof IAEFluidStack cfg) {
-                IAEFluidStack cfgFis = cfg.copy();
+            if (configFluids.getKey(i) instanceof AEFluidKey) {
                 IAEFluidStack inv = invFluids.getFluidInSlot(i);
 
-                if (inv == null || inv.getStackSize() < cfgFis.getStackSize()) {
+                if (inv == null || inv.getStackSize() < configFluids.getAmount(i)) {
                     return false;
                 }
             }
         }
 
         for (int i = 0; i < 63; i++) {
-            IAEStack<?> config = configItems.getAEStackInSlot(i);
-
-            if (config instanceof IAEItemStack cfg) {
-                IAEItemStack cfgIs = cfg.copy();
+            if (configItems.getKey(i) instanceof AEItemKey) {
                 ItemStack inv = invItems.getStackInSlot(i);
 
-                if (inv == null || inv.stackSize < (int) cfgIs.getStackSize()) {
+                if (inv == null || inv.stackSize < (int) configItems.getAmount(i)) {
                     return false;
                 }
             }
@@ -435,11 +430,11 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
         return invItems;
     }
 
-    public IAEStackInventory getConfigFluids() {
+    public StackConfigInventory getConfigFluids() {
         return this.configFluids;
     }
 
-    public IAEStackInventory getConfigItems() {
+    public StackConfigInventory getConfigItems() {
         return this.configItems;
     }
 
@@ -742,12 +737,16 @@ public class TileSuperStockReplenisher extends AENetworkInvTile implements IAEFl
     }
 
     @Override
-    public void saveAEStackInv() {
+    public void onChangeConfigInventory(ConfigInventory inv, int slot) {
+        if (this.isClientSide()) {
+            return;
+        }
+
         this.markDirty();
     }
 
     @Override
-    public IAEStackInventory getAEInventoryByName(StorageName name) {
+    public ConfigInventory getAEInventoryByName(StorageName name) {
         return switch (name) {
             case NONE -> this.configFluids;
             case CONFIG -> this.configItems;

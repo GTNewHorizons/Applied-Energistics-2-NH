@@ -187,8 +187,7 @@ public class CommonProxy {
                     }
                     magnet.civ = magnet.obj;
                     magnet.powerSrc = magnet.civ;
-                    magnet.monitor = magnet.civ.getItemInventory();
-                    magnet.cellInv = magnet.monitor;
+                    magnet.storage = magnet.civ.getInventory();
                     magnet.mySrc = new WCTPlayerSource(player, magnet.obj);
 
                     boolean ignoreRange = (magnet.isBoosterInstalled(WCTStack) && Reference.WCT_BOOSTER_ENABLED);
@@ -205,7 +204,6 @@ public class CommonProxy {
                                         itemEntity.setDead();
                                         e.setCanceled(true);
                                     }
-                                    // Platform.poweredInsert(magnet.powerSrc, magnet.cellInv, ais, magnet.mySrc);
                                 } else {
                                     if (magnetStack.getItemDamage() == 1) {
                                         if (player.inventory.addItemStackToInventory(stack)) {

@@ -30,10 +30,12 @@ import appeng.api.exceptions.AppEngException;
 import appeng.api.implementations.items.IItemGroup;
 import appeng.api.implementations.items.IStorageCell;
 import appeng.api.implementations.tiles.IChestOrDrive;
+import appeng.api.stacks.AEKey;
 import appeng.api.storage.ICellHandler;
 import appeng.api.storage.IMEInventory;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.ISaveProvider;
+import appeng.api.storage.KeyConfigInventory;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
@@ -41,12 +43,10 @@ import appeng.core.localization.GuiText;
 import appeng.core.sync.GuiBridge;
 import appeng.items.contents.CellUpgrades;
 import appeng.me.storage.CreativeCellInventory;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.util.IterationCounter;
 import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import thaumcraft.api.aspects.Aspect;
 import thaumicenergistics.client.textures.BlockTextureManager;
 import thaumicenergistics.common.ThaumicEnergistics;
 import thaumicenergistics.common.inventory.CreativeEssentiaCellConfig;
@@ -54,6 +54,7 @@ import thaumicenergistics.common.inventory.EssentiaCellConfig;
 import thaumicenergistics.common.inventory.EssentiaCellInventory;
 import thaumicenergistics.common.inventory.EssentiaCellInventoryHandler;
 import thaumicenergistics.common.registries.ThEStrings;
+import thaumicenergistics.common.storage.AEEssentiaKey;
 import thaumicenergistics.common.storage.AEEssentiaStack;
 import thaumicenergistics.common.storage.EnumEssentiaStorageTypes;
 import thaumicenergistics.common.storage.EssentiaList;
@@ -138,10 +139,13 @@ public class ItemEssentiaCell extends Item implements ICellHandler, IStorageCell
             final EntityPlayer player) {
 
         List<String> list = new ArrayList<>();
-        for (AEEssentiaStack stack : cellHandler.getPartitionList().getItems()) {
-            if (stack == null) continue;
-            Aspect aspect = stack.getAspect();
-            list.add(String.format("  &#%06x%s", aspect.getColor(), stack.getDisplayName(player)));
+        for (AEKey key : cellHandler.getPartitionList().getKeys()) {
+            if (!(key instanceof AEEssentiaKey essentiaKey)) continue;
+            list.add(
+                    String.format(
+                            "  &#%06x%s",
+                            essentiaKey.getAspect().getColor(),
+                            essentiaKey.getDisplayName(player)));
         }
         return list;
     }
@@ -463,16 +467,6 @@ public class ItemEssentiaCell extends Item implements ICellHandler, IStorageCell
     }
 
     @Override
-    public int getBytes(ItemStack cellItem) {
-        return (int) Math.min(this.getBytesLong(cellItem), Integer.MAX_VALUE);
-    }
-
-    @Override
-    public int BytePerType(ItemStack cellItem) {
-        return BYTES_PER_ESSENTIA_TYPE;
-    }
-
-    @Override
     public int getBytesPerType(ItemStack cellItem) {
         return BYTES_PER_ESSENTIA_TYPE;
     }
@@ -523,7 +517,7 @@ public class ItemEssentiaCell extends Item implements ICellHandler, IStorageCell
     }
 
     @Override
-    public IAEStackInventory getConfigAEInventory(ItemStack is) {
+    public KeyConfigInventory getConfigAEInventory(ItemStack is) {
         if (this.isCreative(is)) {
             return new CreativeEssentiaCellConfig();
         }

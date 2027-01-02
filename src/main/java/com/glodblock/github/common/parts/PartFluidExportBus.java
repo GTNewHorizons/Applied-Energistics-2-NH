@@ -12,15 +12,12 @@ import com.glodblock.github.util.Util;
 import appeng.api.config.FuzzyMode;
 import appeng.api.config.Upgrades;
 import appeng.api.networking.energy.IEnergyGrid;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.StorageName;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.storage.KeyConfigInventory;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEFluidStack;
-import appeng.api.storage.data.IAEItemStack;
-import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
-import appeng.me.GridAccessException;
 import appeng.parts.automation.PartBaseExportBus;
-import appeng.tile.inventory.IAEStackInventory;
 import appeng.util.InventoryAdaptor;
 
 public class PartFluidExportBus extends PartBaseExportBus<IAEFluidStack> {
@@ -66,31 +63,21 @@ public class PartFluidExportBus extends PartBaseExportBus<IAEFluidStack> {
     }
 
     @Override
-    protected IMEMonitor<IAEFluidStack> getMonitor() {
-        try {
-            return this.getProxy().getStorage().getFluidInventory();
-        } catch (final GridAccessException e) {
-            return null;
-        }
-    }
+    protected void doFuzzy(IAEFluidStack aes, FuzzyMode fzMode, IEnergyGrid energy, MEStorage gridInv) {}
 
     @Override
-    protected void doFuzzy(IAEFluidStack aes, FuzzyMode fzMode, IEnergyGrid energy,
-            IMEMonitor<IAEFluidStack> gridInv) {}
-
-    @Override
-    protected void doOreDict(IEnergyGrid energy, IMEMonitor<IAEFluidStack> gridInv) {}
+    protected void doOreDict(IEnergyGrid energy, MEStorage gridInv) {}
 
     // legacy
     @Override
     public void readFromNBT(NBTTagCompound extra) {
         super.readFromNBT(extra);
 
-        final IAEStackInventory config = this.getAEInventoryByName(StorageName.CONFIG);
+        final KeyConfigInventory config = this.getConfig();
         for (int i = 0; i < config.getSizeInventory(); i++) {
-            final IAEStack<?> stack = config.getAEStackInSlot(i);
-            if (stack instanceof IAEItemStack ais) {
-                config.putAEStackInSlot(i, Util.getAEFluidFromItem(ais.getItemStack()));
+            if (config.getKey(i) instanceof AEItemKey itemKey) {
+                final IAEFluidStack fluid = Util.getAEFluidFromItem(itemKey.toStack());
+                config.setKey(i, fluid == null ? null : fluid.getKey());
             }
         }
     }

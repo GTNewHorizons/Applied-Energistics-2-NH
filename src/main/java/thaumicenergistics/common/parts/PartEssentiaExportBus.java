@@ -25,9 +25,9 @@ import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.parts.IPartCollisionHelper;
 import appeng.api.parts.IPartRenderHelper;
-import appeng.api.storage.IMEInventory;
-import appeng.api.storage.IMEMonitor;
-import appeng.api.storage.StorageName;
+import appeng.api.stacks.AEKey;
+import appeng.api.storage.KeyConfigInventory;
+import appeng.api.storage.MEStorage;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.AEColor;
@@ -37,7 +37,6 @@ import appeng.helpers.ICustomButtonProvider;
 import appeng.me.GridAccessException;
 import appeng.parts.automation.PartBaseExportBus;
 import appeng.parts.automation.UpgradeInventory;
-import appeng.tile.inventory.IAEStackInventory;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import thaumcraft.api.aspects.Aspect;
@@ -48,6 +47,7 @@ import thaumicenergistics.client.textures.BlockTextureManager;
 import thaumicenergistics.common.integration.tc.EssentiaTileContainerHelper;
 import thaumicenergistics.common.registries.EnumCache;
 import thaumicenergistics.common.registries.Renderers;
+import thaumicenergistics.common.storage.AEEssentiaKey;
 import thaumicenergistics.common.storage.AEEssentiaStack;
 
 public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> implements ICustomButtonProvider {
@@ -66,16 +66,6 @@ public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> im
     @Override
     public IAEStackType<AEEssentiaStack> getStackType() {
         return ESSENTIA_STACK_TYPE;
-    }
-
-    @Override
-    @SuppressWarnings({ "unchecked" })
-    protected IMEMonitor<AEEssentiaStack> getMonitor() {
-        try {
-            return (IMEMonitor<AEEssentiaStack>) this.getProxy().getStorage().getMEMonitor(ESSENTIA_STACK_TYPE);
-        } catch (final GridAccessException e) {
-            return null;
-        }
     }
 
     @Override
@@ -116,17 +106,13 @@ public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> im
     }
 
     @Override
-    protected void pushItemIntoTarget(IEnergyGrid energy, IMEInventory<AEEssentiaStack> monitor, AEEssentiaStack aes) {
-        aes = aes.copy();
-        aes.setStackSize(this.calculateAmountToSend());
+    protected void pushItemIntoTarget(IEnergyGrid energy, MEStorage storage, AEEssentiaStack aes) {
+        final AEKey key = aes.getKey();
+        final long available = storage.extract(key, this.calculateAmountToSend(), Actionable.SIMULATE, this.mySrc);
+        if (available <= 0) return;
 
-        aes = monitor.extractItems(aes, Actionable.SIMULATE, this.mySrc);
-        if (aes == null || aes.getStackSize() == 0) return;
-
-        long injected = this.injectAspect(Actionable.MODULATE, aes.getAspect(), aes.getStackSize());
-        aes = aes.copy();
-        aes.setStackSize(injected);
-        monitor.extractItems(aes, Actionable.MODULATE, this.mySrc);
+        final long injected = this.injectAspect(Actionable.MODULATE, aes.getAspect(), available);
+        storage.extract(key, injected, Actionable.MODULATE, this.mySrc);
     }
 
     @Override
@@ -224,8 +210,8 @@ public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> im
             if (data.hasKey(NBT_KEY_FILTER_NUMBER + index)) {
                 Aspect aspect = Aspect.aspects.get(data.getString(NBT_KEY_FILTER_NUMBER + index));
                 if (aspect != null) {
-                    IAEStackInventory config = this.getAEInventoryByName(StorageName.CONFIG);
-                    config.putAEStackInSlot(index, new AEEssentiaStack(aspect));
+                    KeyConfigInventory config = this.getConfig();
+                    config.setKey(index, AEEssentiaKey.of(aspect));
                 }
             }
         }
@@ -261,13 +247,12 @@ public class PartEssentiaExportBus extends PartBaseExportBus<AEEssentiaStack> im
     }
 
     @Override
-    protected void doFuzzy(AEEssentiaStack aes, FuzzyMode fzMode, IEnergyGrid energy,
-            IMEMonitor<AEEssentiaStack> gridInv) {
+    protected void doFuzzy(AEEssentiaStack aes, FuzzyMode fzMode, IEnergyGrid energy, MEStorage gridInv) {
 
     }
 
     @Override
-    protected void doOreDict(IEnergyGrid energy, IMEMonitor<AEEssentiaStack> gridInv) {
+    protected void doOreDict(IEnergyGrid energy, MEStorage gridInv) {
 
     }
 

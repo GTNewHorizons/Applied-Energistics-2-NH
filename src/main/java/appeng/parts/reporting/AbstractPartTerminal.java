@@ -37,8 +37,8 @@ import appeng.api.storage.data.IAEStackType;
 import appeng.api.util.IConfigManager;
 import appeng.core.sync.GuiBridge;
 import appeng.helpers.IPrimaryGuiIconProvider;
-import appeng.items.contents.PinsHandler;
 import appeng.items.contents.PinsHolder;
+import appeng.items.contents.TerminalPins;
 import appeng.me.GridAccessException;
 import appeng.tile.inventory.AppEngInternalInventory;
 import appeng.tile.inventory.IAEAppEngInventory;
@@ -65,7 +65,7 @@ public abstract class AbstractPartTerminal extends AbstractPartDisplay implement
 
     private final IConfigManager cm = new ConfigManager(this);
     private final AppEngInternalInventory viewCell = new AppEngInternalInventory(this, 5);
-    private final PinsHolder pinsInv = new PinsHolder(this);
+    private final PinsHolder pins = new PinsHolder(h -> this.saveChanges());
     private final TerminalSettings terminalSettings = new TerminalSettings();
 
     public AbstractPartTerminal(final ItemStack is) {
@@ -97,7 +97,7 @@ public abstract class AbstractPartTerminal extends AbstractPartDisplay implement
         super.readFromNBT(data);
         this.cm.readFromNBT(data);
         this.viewCell.readFromNBT(data, "viewCell");
-        pinsInv.readFromNBT(data, "pins");
+        this.pins.readFromNBT(data);
         this.terminalSettings.readFromNBT(data);
     }
 
@@ -106,7 +106,7 @@ public abstract class AbstractPartTerminal extends AbstractPartDisplay implement
         super.writeToNBT(data);
         this.cm.writeToNBT(data);
         this.viewCell.writeToNBT(data, "viewCell");
-        pinsInv.writeToNBT(data, "pins");
+        this.pins.writeToNBT(data);
         this.terminalSettings.writeToNBT(data);
     }
 
@@ -169,8 +169,8 @@ public abstract class AbstractPartTerminal extends AbstractPartDisplay implement
     }
 
     @Override
-    public PinsHandler getPinsHandler(EntityPlayer player) {
-        return pinsInv.getHandler(player);
+    public TerminalPins getPins(EntityPlayer player) {
+        return this.pins.getPins(player);
     }
 
     @Override

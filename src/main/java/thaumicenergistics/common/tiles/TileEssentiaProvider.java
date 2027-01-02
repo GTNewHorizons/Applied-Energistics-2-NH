@@ -17,7 +17,7 @@ import thaumicenergistics.api.ThEApi;
 import thaumicenergistics.api.tiles.IEssentiaTransportWithSimulate;
 import thaumicenergistics.common.integration.IEssentiaProviderWatcher;
 import thaumicenergistics.common.integration.tc.EssentiaTransportHelper;
-import thaumicenergistics.common.storage.AEEssentiaStack;
+import thaumicenergistics.common.storage.AEEssentiaKey;
 import thaumicenergistics.common.tiles.abstraction.TileProviderBase;
 
 /**
@@ -103,12 +103,9 @@ public class TileEssentiaProvider extends TileProviderBase implements IEssentiaT
         // Assume its all rejected
         long rejectedAmount = amount;
 
-        // Ensure we have a monitor
-        if (this.getEssentiaMonitor()) {
-            // Inject essentia
-            AEEssentiaStack leftover = this.monitor
-                    .injectItems(new AEEssentiaStack(aspect, amount), mode, this.getMachineSource());
-            rejectedAmount = leftover != null ? leftover.getStackSize() : 0;
+        if (this.fetchNetworkStorage()) {
+            rejectedAmount = amount
+                    - this.networkStorage.insert(AEEssentiaKey.of(aspect), amount, mode, this.getMachineSource());
         }
 
         // Calculate the accepted amount
