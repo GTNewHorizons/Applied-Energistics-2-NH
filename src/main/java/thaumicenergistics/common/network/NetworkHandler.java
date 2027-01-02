@@ -14,7 +14,6 @@ import thaumicenergistics.common.network.packet.client.Packet_C_DistillationEnco
 import thaumicenergistics.common.network.packet.client.Packet_C_EssentiaVibrationChamber;
 import thaumicenergistics.common.network.packet.client.Packet_C_ExportBusVoidButtonUpdate;
 import thaumicenergistics.common.network.packet.client.Packet_C_KnowledgeInscriber;
-import thaumicenergistics.common.network.packet.client.Packet_C_UpdatePlayerArmor;
 import thaumicenergistics.common.network.packet.client.Packet_R_ParticleFX;
 import thaumicenergistics.common.network.packet.client.ThEAreaPacket;
 import thaumicenergistics.common.network.packet.client.ThEClientPacket;
@@ -104,7 +103,6 @@ public class NetworkHandler {
         // Arcane crafting terminal
         registerPacket(Packet_C_ArcaneCraftingTerminal.class);
         registerPacket(Packet_S_ArcaneCraftingTerminal.class);
-        registerPacket(Packet_C_UpdatePlayerArmor.class);
 
         // Knowledge inscriber
         registerPacket(Packet_C_KnowledgeInscriber.class);
