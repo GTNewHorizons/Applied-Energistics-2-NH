@@ -100,7 +100,7 @@ public class DisassembleRecipe implements IRecipe {
         return output;
     }
 
-    private ItemStack getCellOutput(final ItemStack compared) {
+    public ItemStack getCellOutput(final ItemStack compared) {
         for (final Map.Entry<ItemStack, ItemStack> entry : this.cellMappings.entrySet()) {
             if (Platform.isSameItemType(compared, entry.getKey())) {
                 return entry.getValue().copy();

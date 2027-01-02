@@ -121,7 +121,7 @@ public final class DisassembleRecipe implements IRecipe {
     }
 
     @NonNull
-    private Optional<ItemStack> getCellOutput(final ItemStack compared) {
+    public Optional<ItemStack> getCellOutput(final ItemStack compared) {
         for (final Map.Entry<IItemDefinition, IItemDefinition> entry : this.cellMappings.entrySet()) {
             if (entry.getKey().isSameAs(compared)) {
                 return entry.getValue().maybeStack(1);

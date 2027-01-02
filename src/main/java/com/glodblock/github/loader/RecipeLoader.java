@@ -70,6 +70,8 @@ import com.glodblock.github.loader.recipe.WirelessTerminalRecipe;
 import com.glodblock.github.util.ModAndClassUtil;
 
 import appeng.api.AEApi;
+import appeng.recipes.game.CellDisassemblyHandler;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.registry.GameRegistry;
 import extracells.registries.ItemEnum;
 
@@ -719,6 +721,8 @@ public class RecipeLoader implements Runnable {
     }
 
     public static void addDisassembleRecipe() {
-        GameRegistry.addRecipe(new DisassembleRecipe());
+        DisassembleRecipe disassembly = new DisassembleRecipe();
+        GameRegistry.addRecipe(disassembly);
+        FMLCommonHandler.instance().bus().register(new CellDisassemblyHandler(disassembly::getCellOutput));
     }
 }
