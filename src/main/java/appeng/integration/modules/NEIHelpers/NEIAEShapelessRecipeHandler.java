@@ -55,6 +55,11 @@ public class NEIAEShapelessRecipeHandler extends TemplateRecipeHandler {
         if ((outputId.equals("crafting")) && (this.getClass() == NEIAEShapelessRecipeHandler.class)) {
             final List<IRecipe> recipes = CraftingManager.getInstance().getRecipeList();
             for (final IRecipe recipe : recipes) {
+                if (recipe instanceof CellUpgradeRecipe upgrade) {
+                    for (ItemStack cell : AEApi.instance().definitions().items().cell1k().maybeStack(1).asSet()) {
+                        addCellUpgradeExample(upgrade, cell);
+                    }
+                }
                 if ((recipe instanceof ShapelessRecipe)) {
                     if (((ShapelessRecipe) recipe).isEnabled()) {
                         final CachedShapelessRecipe cachedRecipe = new CachedShapelessRecipe((ShapelessRecipe) recipe);

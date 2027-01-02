@@ -2,6 +2,8 @@ package appeng.recipes.game;
 
 import static org.junit.Assert.*;
 
+import java.util.List;
+
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.InventoryBasic;
 import net.minecraft.inventory.InventoryCrafting;
@@ -72,12 +74,40 @@ public class CellUpgradeRecipeTest {
         assertEquals(3, cards.get(0).getItemDamage());
         assertEquals(2, cards.get(1).getItemDamage());
         assertEquals(1, cards.get(0).stackSize);
-        CellDisassemblyHandler.returnToAssembler(grid, cards);
+        assertTrue(CellDisassemblyHandler.returnToAssembler(grid, cards));
+        assertEquals(1, cards.get(0).stackSize);
         assertSame(cell, grid.getStackInSlot(4));
         grid.decrStackSize(0, 1);
         grid.decrStackSize(1, 1);
         assertEquals(1, grid.getStackInSlot(0).stackSize);
         assertEquals(1, grid.getStackInSlot(1).stackSize);
+    }
+
+    @Test
+    public void doesNotPartiallyReturnCardsWhenTheGridIsTooSmall() {
+        InventoryBasic small = new InventoryBasic("test", false, 2);
+        small.setInventorySlotContents(1, cell);
+        assertFalse(CellDisassemblyHandler.returnToAssembler(small, List.of(card, card)));
+        assertNull(small.getStackInSlot(0));
+        assertSame(cell, small.getStackInSlot(1));
+        assertEquals(3, card.stackSize);
+    }
+
+    @Test
+    public void handlesCellsWithoutAnUpgradeInventory() {
+        ItemStack unsupported = new ItemStack(new Cell() {
+
+            @Override
+            public IInventory getUpgradesInventory(ItemStack stack) {
+                return null;
+            }
+        });
+        grid.setInventorySlotContents(4, unsupported);
+        assertNull(recipe.getCraftingResult(grid));
+        assertTrue(recipe.getUpgradeInputs(unsupported).isEmpty());
+        grid.setInventorySlotContents(0, null);
+        ItemStack component = new ItemStack(new Item());
+        assertTrue(new CellDisassemblyHandler(s -> component).getReturnedCards(grid, component).isEmpty());
     }
 
     @Test

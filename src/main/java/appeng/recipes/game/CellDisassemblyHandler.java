@@ -29,13 +29,11 @@ public final class CellDisassemblyHandler {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onCrafted(ItemCraftedEvent event) {
-        if (event.crafting == null || !(event.player.worldObj instanceof WorldServer world)) return;
+        if (event.crafting == null || event.player == null || !(event.player.worldObj instanceof WorldServer world))
+            return;
         List<ItemStack> cards = getReturnedCards(event.craftMatrix, event.crafting);
         if (cards.isEmpty()) return;
-        if (event.player == Platform.getPlayer(world)) {
-            returnToAssembler(event.craftMatrix, cards);
-            return;
-        }
+        if (event.player == Platform.getPlayer(world) && returnToAssembler(event.craftMatrix, cards)) return;
         InventoryAdaptor inventory = InventoryAdaptor.getAdaptor(event.player, ForgeDirection.UNKNOWN);
         for (ItemStack card : cards) {
             ItemStack remaining = inventory == null ? card : inventory.addItems(card);
@@ -64,6 +62,7 @@ public final class CellDisassemblyHandler {
         ItemStack expected = component.apply(input);
         if (expected == null || !output.isItemEqual(expected)) return List.of();
         IInventory upgrades = ((ICellWorkbenchItem) input.getItem()).getUpgradesInventory(input);
+        if (upgrades == null) return List.of();
         List<ItemStack> cards = new ArrayList<>();
         for (int i = 0; i < upgrades.getSizeInventory(); i++) {
             ItemStack card = upgrades.getStackInSlot(i);
@@ -72,13 +71,20 @@ public final class CellDisassemblyHandler {
         return cards;
     }
 
-    static void returnToAssembler(IInventory grid, List<ItemStack> cards) {
-        int slot = 0;
-        for (ItemStack card : cards) {
-            while (grid.getStackInSlot(slot) != null) slot++;
-            // AE consumes one item per occupied slot before it collects the remaining stacks.
-            card.stackSize++;
-            grid.setInventorySlotContents(slot++, card);
+    static boolean returnToAssembler(IInventory grid, List<ItemStack> cards) {
+        int free = 0;
+        for (int i = 0; i < grid.getSizeInventory(); i++) {
+            if (grid.getStackInSlot(i) == null) free++;
         }
+        if (cards.size() > free) return false;
+        int next = 0;
+        for (int slot = 0; slot < grid.getSizeInventory() && next < cards.size(); slot++) {
+            if (grid.getStackInSlot(slot) != null) continue;
+            // AE consumes one item per occupied slot before it collects the remaining stacks.
+            ItemStack card = cards.get(next++).copy();
+            card.stackSize++;
+            grid.setInventorySlotContents(slot, card);
+        }
+        return true;
     }
 }

@@ -2,7 +2,6 @@ package thaumicenergistics.common.container;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -32,6 +31,7 @@ import appeng.util.InventoryAdaptor;
 import appeng.util.Platform;
 import appeng.util.inv.AdaptorPlayerHand;
 import appeng.util.item.AEItemStack;
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
@@ -144,10 +144,10 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
             this.craftOnce(player);
             return;
         } else if (action == InventoryAction.CRAFT_STACK) {
-            this.craftStackToHand(player);
+            this.craftStack(player, new AdaptorPlayerHand(player));
             return;
         } else if (action == InventoryAction.CRAFT_SHIFT) {
-            this.craftStack(player);
+            this.craftStack(player, InventoryAdaptor.getAdaptor(player, null));
             return;
         }
 
@@ -358,67 +358,41 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
         ItemStack leftover = adaptor.simulateAdd(this.resultSlot.getStack());
         if (leftover != null) return;
 
-        adaptor.addItems(this.resultSlot.getStack());
+        if (adaptor.addItems(this.resultSlot.getStack()) != null) return;
         this.consumeIngredients(player);
         this.updateHeld(player);
 
         this.detectAndSendChanges();
     }
 
-    private void craftStack(EntityPlayer player) {
-        if (this.resultSlot.getStack() == null) return;
-        InventoryAdaptor adaptor = InventoryAdaptor.getAdaptor(player, null);
-        int maxTimesToCraft = this.calculateMaxTimesToCraft(adaptor);
-        if (maxTimesToCraft == 0) return;
-
-        for (int i = 0; i < maxTimesToCraft; i++) {
-            adaptor.addItems(this.resultSlot.getStack());
+    private void craftStack(EntityPlayer player, InventoryAdaptor adaptor) {
+        ItemStack first = this.resultSlot.getStack();
+        if (first == null || first.stackSize <= 0 || adaptor == null) return;
+        int limit = first.getMaxStackSize() / first.stackSize;
+        for (int i = 0; i < limit; i++) {
+            ItemStack result = this.resultSlot.getStack();
+            // Returned cards and housings can fill the inventory between crafts.
+            if (!ItemStack.areItemStacksEqual(first, result) || adaptor.simulateAdd(result) != null) break;
+            if (adaptor.addItems(result) != null) break;
             this.consumeIngredients(player);
-            if (this.resultSlot.getStack() == null) break;
         }
-
         this.detectAndSendChanges();
-    }
-
-    private void craftStackToHand(EntityPlayer player) {
-        if (this.resultSlot.getStack() == null) return;
-        AdaptorPlayerHand adaptor = new AdaptorPlayerHand(player);
-        int maxTimesToCraft = this.calculateMaxTimesToCraft(adaptor);
-        if (maxTimesToCraft == 0) return;
-
-        for (int i = 0; i < maxTimesToCraft; i++) {
-            adaptor.addItems(this.resultSlot.getStack());
-            this.consumeIngredients(player);
-            if (this.resultSlot.getStack() == null) break;
-        }
-
-        this.detectAndSendChanges();
-    }
-
-    private int calculateMaxTimesToCraft(InventoryAdaptor adaptor) {
-        int maxTimesToCraft = (int) Math.floor(
-                (double) this.resultSlot.getStack().getMaxStackSize() / (double) this.resultSlot.getStack().stackSize);
-
-        ItemStack simStack = this.resultSlot.getStack().copy();
-        simStack.stackSize *= maxTimesToCraft;
-        ItemStack simResult = adaptor.simulateAdd(simStack);
-        if (simResult != null) {
-            maxTimesToCraft = (int) Math.floor(
-                    (double) (simStack.stackSize - simResult.stackSize)
-                            / (double) this.resultSlot.getStack().stackSize);
-        }
-
-        return maxTimesToCraft;
     }
 
     public void consumeIngredients(final EntityPlayer player) {
         ItemStack craftResult = this.resultSlot.getStack();
         if (craftResult == null) return;
-        MinecraftForge.EVENT_BUS
-                .post(new PlayerEvent.ItemCraftedEvent(player, craftResult, this.terminal.craftingGridInventory));
+        IInventory grid = this.terminal.craftingGridInventory;
+        boolean arcane = this.requiredAspects != null;
+        ArcaneCraftingGrid crafting = new ArcaneCraftingGrid(grid);
+        if (arcane) {
+            MinecraftForge.EVENT_BUS.post(new PlayerEvent.ItemCraftedEvent(player, craftResult, grid));
+        } else {
+            FMLCommonHandler.instance().firePlayerCraftingEvent(player, craftResult, grid);
+        }
         if (player.worldObj.isRemote) return;
 
-        if ((this.requiredAspects != null)) {
+        if (arcane) {
             // Consume wand vis
             ItemStack wand = this.terminal.wandInventory.getStackInSlot(0);
             if (wand != null && wand.getItem() instanceof ItemWandCasting wandItem) {
@@ -429,60 +403,25 @@ public class ContainerPartArcaneCraftingTerminal extends ContainerMEMonitorable 
             }
         }
 
-        // Loop over all crafting slots
-        for (int slotIndex = 0; slotIndex < this.terminal.craftingGridInventory.getSizeInventory(); slotIndex++) {
-            // Get the itemstack in this slot
-            ItemStack slotStack = this.terminal.craftingGridInventory.getStackInSlot(slotIndex);
-
-            // Is there a stack?
-            if (slotStack == null) {
-                // Next
-                continue;
-            }
-
-            // Get the container item
-            ItemStack slotContainerStack = Objects.requireNonNull(slotStack.getItem()).getContainerItem(slotStack);
-            // Does the item have a container?
-            if (slotContainerStack != null) {
-
-                if (slotContainerStack.isItemStackDamageable()
-                        && slotContainerStack.getItemDamage() >= slotContainerStack.getMaxDamage()) {
-                    MinecraftForge.EVENT_BUS.post(new PlayerDestroyItemEvent(player, slotContainerStack));
-                } else {
-                    // Did we not kill the container item?
-                    /*
-                     * Should the item stay in the crafting grid, or if it is supposed to go back to the players
-                     * inventory but can't?
-                     */
-                    if (!slotStack.getItem().doesContainerItemLeaveCraftingGrid(slotStack)
-                            || !player.inventory.addItemStackToInventory(slotContainerStack)) {
-                        // Place it back in the grid
-                        this.terminal.craftingGridInventory.setInventorySlotContents(slotIndex, slotContainerStack);
-                        continue;
-                    }
-                }
-            }
-
-            // If decrementing it would result in it being empty, ask the ME system for a replenishment.
-            if (slotStack.stackSize == 1) {
-                // First check if we can replenish it from the ME network
-                ItemStack replenishment = this.requestCraftingReplenishment(slotStack);
-
-                // Did we get a replenishment?
-                if (replenishment != null) {
-                    // Did the item change?
-                    if (!ItemStack.areItemStacksEqual(replenishment, slotStack)) {
-                        // Set the slot contents to the replenishment
-                        this.terminal.craftingGridInventory.setInventorySlotContents(slotIndex, replenishment);
-                    }
-                    continue;
-                }
-            }
-
-            // Decrement the stack
-            this.terminal.craftingGridInventory.decrStackSize(slotIndex, 1);
-        }
+        crafting.consume(
+                this::requestCraftingReplenishment,
+                stack -> getRemainder(player, stack, arcane),
+                remainder -> player.dropPlayerItemWithRandomChoice(remainder, false));
         this.onCraftMatrixChanged(null);
+    }
+
+    private static ItemStack getRemainder(EntityPlayer player, ItemStack stack, boolean arcane) {
+        if (!arcane && !stack.getItem().hasContainerItem(stack)) return null;
+        ItemStack remainder = stack.getItem().getContainerItem(stack);
+        if (remainder == null) return null;
+        if (remainder.isItemStackDamageable() && remainder.getItemDamage() >= remainder.getMaxDamage()) {
+            MinecraftForge.EVENT_BUS.post(new PlayerDestroyItemEvent(player, remainder));
+            return null;
+        }
+        if (stack.getItem().doesContainerItemLeaveCraftingGrid(stack)
+                && player.inventory.addItemStackToInventory(remainder))
+            return null;
+        return remainder;
     }
 
     @Override

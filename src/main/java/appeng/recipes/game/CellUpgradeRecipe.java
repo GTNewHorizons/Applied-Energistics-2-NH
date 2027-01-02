@@ -83,6 +83,7 @@ public final class CellUpgradeRecipe implements IRecipe {
 
             ItemStack original = target.copy();
             IInventory upgrades = cell.getUpgradesInventory(original);
+            if (upgrades == null || slot >= upgrades.getSizeInventory()) continue;
             upgrades.setInventorySlotContents(slot, null);
             upgrades.markDirty();
 
