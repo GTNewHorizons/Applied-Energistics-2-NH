@@ -27,7 +27,7 @@ public class ThEPrimaryGui extends PrimaryGui {
 
         if (this.part != null) {
             TileEntity tile = this.part.getTile();
-            ThEGuiHandler.launchGui(this.part, player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord);
+            ThEGuiHandler.launchGui(this.part, player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, true);
         }
     }
 }

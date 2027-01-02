@@ -41,6 +41,7 @@ public abstract class GuiAmount extends GuiSub {
     @Override
     @SuppressWarnings("unchecked")
     public void initGui() {
+        final String previousText = this.amountTextField != null ? this.amountTextField.getText() : null;
         super.initGui();
 
         this.refreshAmountButtons();
@@ -60,6 +61,9 @@ public abstract class GuiAmount extends GuiSub {
         this.amountTextField.setMaxStringLength(16);
         this.amountTextField.setFocused(true);
         this.amountTextField.setUnfocusWithEnter(false);
+        if (previousText != null) {
+            this.amountTextField.setText(previousText);
+        }
         this.updateTextFieldTooltip();
     }
 

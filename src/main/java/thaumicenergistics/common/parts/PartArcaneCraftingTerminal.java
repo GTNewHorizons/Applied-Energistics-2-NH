@@ -172,7 +172,7 @@ public class PartArcaneCraftingTerminal extends AbstractPartTerminal implements 
             }
 
             TileEntity tile = this.getHost().getTile();
-            ThEGuiHandler.launchGui(this, player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord);
+            ThEGuiHandler.launchGui(this, player, tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, false);
 
             return true;
         }
