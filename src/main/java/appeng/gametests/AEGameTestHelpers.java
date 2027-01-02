@@ -25,6 +25,7 @@ import appeng.api.networking.security.BaseActionSource;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.parts.IPart;
 import appeng.api.storage.ICellHandler;
+import appeng.api.storage.ICellWorkbenchItem;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEFluidStack;
@@ -307,6 +308,14 @@ public final class AEGameTestHelpers {
         IAEFluidStack stack = AEFluidStack.create(new FluidStack(fluid, 1));
         stack.setStackSize(amount);
         return stack;
+    }
+
+    public static void installDistributionCard(ItemStack cell) {
+        IInventory upgrades = ((ICellWorkbenchItem) cell.getItem()).getUpgradesInventory(cell);
+        upgrades.setInventorySlotContents(
+                0,
+                AEApi.instance().definitions().materials().cardDistribution().maybeStack(1).get());
+        upgrades.markDirty();
     }
 
     public static ItemStack cell1k() {

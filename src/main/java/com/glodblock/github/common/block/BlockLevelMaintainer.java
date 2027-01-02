@@ -61,7 +61,7 @@ public class BlockLevelMaintainer extends FCBaseBlock {
         TileLevelMaintainer tile = getTileEntity(world, x, y, z);
         if (tile != null) {
             if (Platform.isServer()) {
-                if (Util.hasPermission(player, SecurityPermissions.CRAFT, tile)) {
+                if (Util.hasPermission(player, SecurityPermissions.BUILD, tile)) {
                     InventoryHandler.openGui(
                             player,
                             world,

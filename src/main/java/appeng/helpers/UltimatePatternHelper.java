@@ -78,7 +78,7 @@ public class UltimatePatternHelper implements ICraftingPatternDetails, Comparabl
             final NBTTagCompound tag = inTag.getCompoundTagAt(x);
             final IAEStack<?> aeStack = readStackNBT(tag, true);
 
-            if (aeStack == null && !tag.hasNoTags()) {
+            if (aeStack == null ? !tag.hasNoTags() : aeStack.getStackSize() < 0) {
                 encodedValue.setBoolean("InvalidPattern", true);
                 throw new IllegalStateException("No pattern here!");
             }

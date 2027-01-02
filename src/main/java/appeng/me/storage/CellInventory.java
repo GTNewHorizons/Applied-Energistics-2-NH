@@ -553,6 +553,18 @@ public abstract class CellInventory<StackType extends IAEStack<StackType>> imple
         return Math.min(basedOnStorage, baseOnTotal);
     }
 
+    public boolean isDistributionFull() {
+        if (getStoredItemTypes() < distTypesCount && canHoldNewItem() && getRemainingItemsCountDist(null) > 0) {
+            return false;
+        }
+        for (StackType stack : getCellStacks()) {
+            if (getRemainingItemsCountDist(stack) > 0) {
+                return false;
+            }
+        }
+        return getStoredItemTypes() > 0;
+    }
+
     @Override
     public long getRemainingItemsCountDist(StackType l) {
         long remaining;

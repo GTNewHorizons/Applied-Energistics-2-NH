@@ -18,6 +18,7 @@ import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.glodblock.github.network.SPacketSuperStockReplenisherUpdate;
 import com.glodblock.github.util.FluidPrimaryGui;
 
+import appeng.api.config.SecurityPermissions;
 import appeng.api.implementations.items.IStorageCell;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
@@ -87,12 +88,20 @@ public class ContainerSuperStockReplenisher extends AEBaseContainer implements I
 
     @Override
     public ItemStack slotClick(int slotId, int clickedButton, int mode, EntityPlayer player) {
-        if (slotId == 0 && player.inventory.getItemStack() == null && isConfigurated()) return null;
+        if (slotId == 0 && (mode != 0 || player.inventory.getItemStack() == null) && isConfigurated()) return null;
         return super.slotClick(slotId, clickedButton, mode, player);
     }
 
     @Override
+    public void swapSlotContents(int slotA, int slotB) {
+        if ((slotA == 0 || slotB == 0) && isConfigurated()) return;
+        super.swapSlotContents(slotA, slotB);
+    }
+
+    @Override
     public void detectAndSendChanges() {
+        this.verifyPermissions(SecurityPermissions.BUILD, false);
+
         super.detectAndSendChanges();
         if (Platform.isClient()) return;
 
@@ -136,7 +145,7 @@ public class ContainerSuperStockReplenisher extends AEBaseContainer implements I
             long currentBytes = 0;
             long newBytes = -1;
 
-            if (s.getStack().getItem() instanceof IStorageCell isc) currentBytes = isc.getBytesLong(is);
+            if (s.getStack().getItem() instanceof IStorageCell isc) currentBytes = isc.getBytesLong(s.getStack());
 
             if (is.getItem() instanceof IStorageCell isc) newBytes = isc.getBytesLong(is);
 
