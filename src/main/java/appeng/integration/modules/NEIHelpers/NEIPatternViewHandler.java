@@ -386,6 +386,8 @@ public class NEIPatternViewHandler implements IUsageHandler {
 
         drawStackSize(inputSlots);
         drawStackSize(outputSlots);
+        ViewItemStack.drawSearchOverlay(inputSlots);
+        ViewItemStack.drawSearchOverlay(outputSlots);
     }
 
     public int calculateRecipeHeight() {
