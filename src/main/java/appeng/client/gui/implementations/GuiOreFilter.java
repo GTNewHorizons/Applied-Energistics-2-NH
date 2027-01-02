@@ -15,6 +15,7 @@ import org.lwjgl.input.Mouse;
 import appeng.client.gui.GuiSub;
 import appeng.client.gui.widgets.GuiScrollbar;
 import appeng.client.gui.widgets.GuiSimpleImgButton;
+import appeng.client.gui.widgets.GuiToggleButton;
 import appeng.client.gui.widgets.IDropToFillTextField;
 import appeng.client.gui.widgets.WrappedTextField;
 import appeng.container.implementations.ContainerOreFilter;
@@ -60,7 +61,7 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
     private GuiSimpleImgButton copyButton;
     private GuiSimpleImgButton pasteButton;
     private GuiSimpleImgButton clearButton;
-    private GuiSimpleImgButton checkButton;
+    private GuiToggleButton checkButton;
     private GuiSimpleImgButton submitButton;
     private GuiSimpleImgButton operatorButton;
     private OreFilterOperator operator = OreFilterOperator.OR;
@@ -82,7 +83,8 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         this.ySize = BOTTOM_TEXT_Y + 14;
         this.statusColor = ColorUtils.guiTextColorGray.getColor();
 
-        this.setScrollBar(new GuiScrollbar().setLeft(TEXT_X + TEXT_WIDTH + 4).setTop(TEXT_Y).setHeight(TEXT_HEIGHT));
+        this.setScrollBar(
+                new GuiScrollbar().setLeft(TEXT_X + TEXT_WIDTH + 4).setTop(TEXT_Y + 1).setHeight(TEXT_HEIGHT - 2));
         this.textField = new WrappedTextField(
                 TEXT_WIDTH,
                 TEXT_HEIGHT,
@@ -116,11 +118,13 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
                 this.guiTop + BUTTON_Y,
                 ICON_CLEAR,
                 tooltip(GuiText.OreFilterClear, GuiText.OreFilterClearHint));
-        this.checkButton = new GuiSimpleImgButton(
+        this.checkButton = new GuiToggleButton(
                 this.guiLeft + 68,
                 this.guiTop + BUTTON_Y,
+                ICON_CHECK_ON,
                 ICON_CHECK_OFF,
-                tooltip(GuiText.OreFilterCheck, GuiText.OreFilterCheckHint));
+                GuiText.OreFilterCheck.getLocal(),
+                GuiText.OreFilterCheckHint.getLocal());
         this.submitButton = new GuiSimpleImgButton(
                 this.guiLeft + TEXT_X + TEXT_WIDTH - 16,
                 this.guiTop + BUTTON_Y,
@@ -176,14 +180,8 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
 
         int left = offsetX + TEXT_X;
         int top = offsetY + TEXT_Y;
-        int track = offsetX + this.getScrollBar().getLeft();
         drawRect(left, top, left + TEXT_WIDTH, top + TEXT_HEIGHT, ColorUtils.oreFilterBackground.getColor());
-        drawRect(
-                track - 1,
-                top - 1,
-                track + this.getScrollBar().getWidth() + 1,
-                top + TEXT_HEIGHT + 1,
-                ColorUtils.oreFilterTrack.getColor());
+        this.getScrollBar().drawTrack(this, offsetX, offsetY);
 
         this.textField.drawTextBox();
     }
@@ -221,11 +219,6 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
             drawRect(left, top, left + 1, bottom, color);
             drawRect(right - 1, top, right, bottom, color);
         }
-
-        // Draw the border before tooltips.
-        if (this.useNEIFilter && this.checkButton.enabled) {
-            this.drawPressedCheckButton();
-        }
     }
 
     @Override
@@ -235,21 +228,6 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
         if (!this.statusTooltip.isEmpty() && this.isOverStatus(mouseX, mouseY)) {
             this.drawTooltip(mouseX, mouseY, this.statusTooltip);
         }
-    }
-
-    private void drawPressedCheckButton() {
-        final int x = this.checkButton.xPosition - this.guiLeft;
-        final int y = this.checkButton.yPosition - this.guiTop;
-        final int right = x + this.checkButton.width;
-        final int bottom = y + this.checkButton.height;
-
-        final int dark = ColorUtils.oreFilterPressedDark.getColor();
-        final int light = ColorUtils.oreFilterPressedLight.getColor();
-
-        drawRect(x, y, right, y + 1, dark);
-        drawRect(x, y + 1, x + 1, bottom - 1, dark);
-        drawRect(x + 1, bottom - 1, right, bottom, light);
-        drawRect(right - 1, y + 1, right, bottom - 1, light);
     }
 
     private boolean isOverStatus(final int mouseX, final int mouseY) {
@@ -296,10 +274,8 @@ public class GuiOreFilter extends GuiSub implements IDropToFillTextField {
     }
 
     private void updateCheckButton() {
-        final boolean available = NEI.searchField.existsSearchField();
-
-        this.checkButton.enabled = available;
-        this.checkButton.setIconIndex(this.useNEIFilter ? ICON_CHECK_ON : ICON_CHECK_OFF);
+        this.checkButton.enabled = NEI.searchField.existsSearchField();
+        this.checkButton.setState(this.useNEIFilter);
     }
 
     @Override
