@@ -731,6 +731,17 @@ public class GuiMEMonitorable extends AEBaseGui
         NetworkHandler.instance.sendToServer(p);
     }
 
+    public boolean requestCrafting(IAEStack<?> stack, boolean repeat) {
+        if (!this.monitorableContainer.isPowered()) return false;
+
+        final IAEStack<?> craftable = this.repo.findCraftable(stack);
+        if (craftable == null) return false;
+
+        // Consume key repeats while waiting for the server to open the amount screen.
+        if (!repeat) this.sendAction(MonitorableAction.AUTO_CRAFT, craftable, -1);
+        return true;
+    }
+
     @Override
     protected boolean handleVirtualSlotClick(VirtualMESlot virtualSlot, final int mouseButton) {
         if (this.handleMonitorableSlotClick(virtualSlot, mouseButton)) return true;

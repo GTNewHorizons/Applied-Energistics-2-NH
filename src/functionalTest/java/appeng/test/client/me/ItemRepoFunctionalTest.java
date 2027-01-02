@@ -16,6 +16,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
 
@@ -154,6 +155,68 @@ public class ItemRepoFunctionalTest {
 
         fixture.repo.postUpdate(AEItemStack.create(new ItemStack(Items.stick, 7)));
         assertTrue(fixture.repo.updateViewIfChanged());
+    }
+
+    @Test
+    void findCraftableIncludesEmptyStockHiddenByDisplayFilters() {
+        final Fixture fixture = new Fixture();
+        final AEItemStack apple = AEItemStack.create(new ItemStack(Items.apple));
+        apple.setStackSize(0);
+        apple.setCraftable(true);
+        fixture.repo.postUpdate(apple);
+        fixture.sort.display = ViewItems.STORED;
+        fixture.repo.setSearchString("@missing_mod_for_nei_order_test");
+        fixture.repo.updateView();
+
+        assertEquals(0, fixture.repo.size());
+        final IAEStack<?> found = fixture.repo.findCraftable(AEItemStack.create(new ItemStack(Items.apple, 64)));
+        assertNotNull(found);
+        assertTrue(found.isCraftable());
+        assertEquals(0, found.getStackSize());
+    }
+
+    @Test
+    void findCraftableMatchesMetadataAndNbtExactly() {
+        final Fixture fixture = new Fixture();
+        final ItemStack output = new ItemStack(Items.dye, 1, 4);
+        final NBTTagCompound tag = new NBTTagCompound();
+        tag.setString("orderVariant", "first");
+        output.setTagCompound(tag);
+        final AEItemStack craftable = AEItemStack.create(output);
+        craftable.setStackSize(0);
+        craftable.setCraftable(true);
+        fixture.repo.postUpdate(craftable);
+
+        assertNotNull(fixture.repo.findCraftable(AEItemStack.create(output.copy())));
+
+        final ItemStack differentMetadata = output.copy();
+        differentMetadata.setItemDamage(5);
+        assertNull(fixture.repo.findCraftable(AEItemStack.create(differentMetadata)));
+
+        final ItemStack differentNbt = output.copy();
+        differentNbt.getTagCompound().setString("orderVariant", "second");
+        assertNull(fixture.repo.findCraftable(AEItemStack.create(differentNbt)));
+        assertNull(fixture.repo.findCraftable(AEItemStack.create(new ItemStack(Items.dye, 1, 4))));
+    }
+
+    @Test
+    void findCraftableTracksRemovedPatternsAndClearedInventory() {
+        final Fixture fixture = new Fixture();
+        final AEItemStack apple = AEItemStack.create(new ItemStack(Items.apple));
+        apple.setCraftable(true);
+        fixture.repo.postUpdate(apple);
+        assertNotNull(fixture.repo.findCraftable(apple));
+
+        apple.setCraftable(false);
+        fixture.repo.postUpdate(apple);
+        assertNull(fixture.repo.findCraftable(apple));
+
+        apple.setCraftable(true);
+        fixture.repo.postUpdate(apple);
+        assertNotNull(fixture.repo.findCraftable(apple));
+
+        fixture.repo.clear();
+        assertNull(fixture.repo.findCraftable(apple));
     }
 
     @Test

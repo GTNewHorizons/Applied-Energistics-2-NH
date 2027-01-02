@@ -153,6 +153,8 @@ chat.appliedenergistics2.MachineHighlightedNamed=The %d "%d" is now highlighted 
 chat.appliedenergistics2.StorageHighlighted=The %d containing %d %d is now highlighted at %d, %d, %d
 chat.appliedenergistics2.StorageInOtherDim=%d containing %d %d is located in dimension: %d and can't be highlighted
 chat.appliedenergistics2.PickBlockTerminalNotFound=AE2 wireless terminal not found.
+chat.appliedenergistics2.CraftingDenied=You don't have crafting permission on this ME network.
+chat.appliedenergistics2.NotCraftable=This ME network cannot craft the selected item.
 chat.appliedenergistics2.ItemFlowHighlighted=%s flow (%s) is now highlighted at %d, %d, %d
 chat.appliedenergistics2.ItemFlowInOtherDim=%s flow (%s) is located in dimension: %d and can't be highlighted
 chat.appliedenergistics2.ItemFlowNotFound=No recent network flow found for %s
@@ -1371,6 +1373,7 @@ stat.ae2.TurnedCranks=Turned Cranks
 # Keys
 key.appliedenergistics2.category=Applied Energistics 2
 key.pick_block.desc=AE2 Pick Block
+key.craft_from_nei.desc=Request crafting from NEI bookmarks or search results
 key.toggle_focus.desc=Toggle search box focus
 key.search_connected_inventories.desc=Search network inventories for an item
 key.locate_item_flow.desc=Highlight recent item flow for hovered item

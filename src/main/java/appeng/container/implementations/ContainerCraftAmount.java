@@ -17,8 +17,15 @@ import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.p455w0rd.wirelesscraftingterminal.api.IWirelessCraftingTerminalItem;
+import net.p455w0rd.wirelesscraftingterminal.client.gui.WCTPrimaryGui;
 
+import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.jspecify.annotations.NonNull;
+
+import com.glodblock.github.common.item.ItemWirelessPatternTerminal;
+import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
 
 import appeng.api.config.SecurityPermissions;
 import appeng.api.networking.IGrid;
@@ -30,6 +37,7 @@ import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
 import appeng.client.gui.widgets.MEGuiTextField;
 import appeng.container.ContainerSubGui;
+import appeng.container.PrimaryGui;
 import appeng.container.guisync.GuiSync;
 import appeng.core.sync.GuiBridge;
 import appeng.core.sync.network.NetworkHandler;
@@ -50,6 +58,40 @@ public class ContainerCraftAmount extends ContainerSubGui {
 
     public ContainerCraftAmount(final InventoryPlayer ip, final ITerminalHost te) {
         super(ip, te);
+    }
+
+    public static boolean openWireless(EntityPlayer player, ItemStack terminal, int slot, IAEStack<?> target) {
+        Platform.openGUI(player, null, null, GuiBridge.GUI_CRAFTING_AMOUNT, slot);
+        if (!(player.openContainer instanceof ContainerCraftAmount amount)) return false;
+
+        // A shortcut has no parent container. Keep the original terminal slot for the confirmation screen.
+        amount.setPrimaryGui(wirelessParent(terminal, slot));
+        amount.setItemToCraft(target);
+        amount.setInitialCraftAmount(1);
+        amount.detectAndSendChanges();
+        return true;
+    }
+
+    private static PrimaryGui wirelessParent(ItemStack terminal, int slot) {
+        if (terminal.getItem() instanceof IWirelessCraftingTerminalItem)
+            return new WCTPrimaryGui(terminal.copy(), slot);
+        if (terminal.getItem() instanceof ItemWirelessUltraTerminal ultra) {
+            return new PrimaryGui(null, terminal.copy(), null, ForgeDirection.UNKNOWN) {
+
+                @Override
+                public void open(EntityPlayer player) {
+                    final ItemStack current = Platform.getItemFromPlayerInventoryBySlotIndex(player, slot);
+                    if (current != null && current.getItem() == ultra) {
+                        ultra.switchTerminal(player, ImmutablePair.of(slot, current), null);
+                    }
+                }
+            };
+        }
+        final GuiBridge gui = terminal.getItem() instanceof ItemWirelessPatternTerminal ? GuiBridge.GUI_PATTERN_TERMINAL
+                : GuiBridge.GUI_ME;
+        final PrimaryGui parent = new PrimaryGui(gui, terminal.copy(), null, ForgeDirection.UNKNOWN);
+        parent.setSlotIndex(slot);
+        return parent;
     }
 
     @Override

@@ -10,6 +10,8 @@ public enum ActionKey {
 
     PICK_BLOCK(Keyboard.KEY_NONE),
 
+    CRAFT_FROM_NEI(-98), // Mouse button 2, offset by -100 in Minecraft key bindings.
+
     OPEN_PORTABLE_CELL_WORKBENCH(Keyboard.KEY_NONE),
 
     LOCATE_ITEM_FLOW(Keyboard.KEY_NONE),

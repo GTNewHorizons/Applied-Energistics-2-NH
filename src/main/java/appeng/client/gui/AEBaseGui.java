@@ -408,7 +408,8 @@ public abstract class AEBaseGui extends GuiContainer implements IGuiTooltipHandl
         this.holdingNEIItem = null;
 
         final VirtualMESlot virtualSlot = getVirtualMESlotUnderMouse();
-        if (virtualSlot != null) {
+        // The pointer may have moved from a terminal slot to an NEI panel since the last frame.
+        if (virtualSlot != null && virtualSlot.isHovered(xCoord - this.guiLeft + 1, yCoord - this.guiTop + 1)) {
             final boolean pickBlock = virtualSlot instanceof VirtualMEPatternSlot ? btn == 2
                     : KeyBindingHelper.matchesMouse(this.mc.gameSettings.keyBindPickBlock, btn);
             if (this.handleVirtualSlotClick(virtualSlot, pickBlock ? keyBindPickBlockAction : btn)) {

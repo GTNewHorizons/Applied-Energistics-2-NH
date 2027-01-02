@@ -11,15 +11,26 @@ import net.minecraft.item.ItemStack;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.input.Keyboard;
 
+import com.github.vfyjxf.nee.utils.ItemUtils;
+
 import appeng.api.implementations.ICraftingPatternItem;
 import appeng.api.networking.crafting.ICraftingPatternDetails;
+import appeng.client.ActionKey;
 import appeng.client.gui.implementations.GuiCellWorkbench;
 import appeng.client.gui.implementations.GuiMEMonitorable;
 import appeng.client.gui.implementations.GuiStorageBus;
+import appeng.client.input.KeyBindingHelper;
+import appeng.core.CommonHelper;
+import appeng.core.sync.network.NetworkHandler;
+import appeng.core.sync.packets.PacketWirelessCrafting;
 import appeng.integration.modules.NEI;
+import appeng.util.PlayerInventoryUtil;
+import codechicken.lib.gui.GuiDraw;
 import codechicken.nei.ItemPanels;
 import codechicken.nei.KeyManager;
+import codechicken.nei.LayoutManager;
 import codechicken.nei.NEIClientConfig;
+import codechicken.nei.api.IGuiContainerOverlay;
 import codechicken.nei.bookmark.BookmarkItem;
 import codechicken.nei.bookmark.SortableGroup;
 import codechicken.nei.guihook.GuiContainerManager;
@@ -38,6 +49,8 @@ public class NEIInputHandler implements IContainerInputHandler {
                 || NEI.searchField.focused()) {
             return false;
         }
+
+        if (craftFromKey(gui, keyCode)) return true;
 
         if (GuiContainerManager.getStackMouseOver(gui) == null) {
             return false;
@@ -60,6 +73,9 @@ public class NEIInputHandler implements IContainerInputHandler {
 
     @Override
     public boolean lastKeyTyped(GuiContainer gui, char keyChar, int keyCode) {
+        // Give other screens (e.g. creative inventory) first chance to handle text input.
+        if (!(gui instanceof GuiMEMonitorable) && NEIClientConfig.isLoaded() && craftFromKey(gui, keyCode)) return true;
+
         ItemStack stack = GuiContainerManager.getStackMouseOver(gui);
         if (stack == null) return false;
         Item item = stack.getItem();
@@ -88,7 +104,46 @@ public class NEIInputHandler implements IContainerInputHandler {
 
     @Override
     public boolean mouseClicked(GuiContainer gui, int mousex, int mousey, int button) {
-        return false;
+        return NEIClientConfig.isLoaded()
+                && CommonHelper.proxy.isActionKey(ActionKey.CRAFT_FROM_NEI, KeyBindingHelper.toInputCode(button))
+                && craftFromPanel(gui, mousex, mousey, false);
+    }
+
+    private boolean craftFromKey(GuiContainer gui, int keyCode) {
+        if (!CommonHelper.proxy.isActionKey(ActionKey.CRAFT_FROM_NEI, keyCode)
+                || LayoutManager.getInputFocused() != null
+                || LayoutManager.quantity.focused()
+                || NEI.searchField.focused())
+            return false;
+        final var mouse = GuiDraw.getMousePosition();
+        return craftFromPanel(gui, mouse.x, mouse.y, Keyboard.isRepeatEvent());
+    }
+
+    private boolean craftFromPanel(GuiContainer gui, int x, int y, boolean repeat) {
+        final Minecraft mc = Minecraft.getMinecraft();
+        final var player = mc.thePlayer;
+        if (mc.currentScreen != gui || player == null || !GuiContainerManager.shouldShowTooltip(gui)) return false;
+
+        final var panel = LayoutManager.instance().getWidgetUnderMouse(x, y);
+        if (panel != ItemPanels.bookmarkPanel && panel != ItemPanels.itemPanel) return false;
+
+        final ItemStack stack = panel.getStackMouseOver(x, y);
+        if (stack == null) return false;
+
+        // NEI overlays keep the original container open on the server.
+        final GuiContainer parent = gui instanceof IGuiContainerOverlay overlay ? overlay.getFirstScreen() : gui;
+        if (parent instanceof GuiMEMonitorable terminal)
+            return terminal.requestCrafting(ItemUtils.toAEStack(stack), repeat);
+
+        final var container = parent == null ? player.inventoryContainer : parent.inventorySlots;
+        if (!PacketWirelessCrafting.canRequest(container)) return false;
+        final var terminal = PlayerInventoryUtil.findWirelessCraftingTerminal(player);
+        if (terminal == null) return false;
+        if (!repeat) {
+            NetworkHandler.instance
+                    .sendToServer(new PacketWirelessCrafting(container.windowId, terminal, ItemUtils.toAEStack(stack)));
+        }
+        return true;
     }
 
     @Override

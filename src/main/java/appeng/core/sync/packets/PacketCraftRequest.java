@@ -77,7 +77,7 @@ public class PacketCraftRequest extends AppEngPacket {
 
     @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
-        if (player.openContainer instanceof ContainerCraftAmount cca) {
+        if (player.openContainer instanceof ContainerCraftAmount cca && cca.canRequestCrafting()) {
             final PrimaryGui pg = cca.getPrimaryGui();
             final Object target = cca.getTarget();
             if (target instanceof IGridHost gh) {

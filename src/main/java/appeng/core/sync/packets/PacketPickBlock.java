@@ -7,26 +7,21 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.play.server.S09PacketHeldItemChange;
-import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.AEApi;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
-import appeng.api.networking.IGridHost;
 import appeng.api.networking.crafting.ICraftingGrid;
 import appeng.api.networking.security.PlayerSource;
 import appeng.api.networking.storage.IStorageGrid;
-import appeng.api.parts.ICraftingTerminal;
 import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
-import appeng.container.PrimaryGui;
 import appeng.container.implementations.ContainerCraftAmount;
+import appeng.core.features.registries.WirelessRegistry;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.sync.AppEngPacket;
-import appeng.core.sync.GuiBridge;
 import appeng.core.sync.network.INetworkInfo;
-import appeng.util.Platform;
 import appeng.util.PlayerInventoryUtil;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import io.netty.buffer.ByteBuf;
@@ -132,7 +127,7 @@ public class PacketPickBlock extends AppEngPacket {
         }
         final int terminalSlot = terminal.firstInt();
         final ItemStack wirelessTerminal = terminal.second();
-        var wirelessGrid = getWirelessGrid(wirelessTerminal, sender);
+        var wirelessGrid = WirelessRegistry.getCheckedGrid(wirelessTerminal, sender);
         if (wirelessGrid == null) {
             movePickBlockItemStack(sender, pickBlockSlot);
             return;
@@ -190,44 +185,6 @@ public class PacketPickBlock extends AppEngPacket {
         movePickBlockItemStack(sender, pickBlockSlot);
     }
 
-    private IGrid getWirelessGrid(ItemStack wirelessTerminal, EntityPlayer player) {
-        if (wirelessTerminal == null) {
-            return null;
-        }
-
-        if (!AEApi.instance().registries().wireless().performCheck(wirelessTerminal, player)) {
-            return null;
-        }
-
-        var wirelessHandler = AEApi.instance().registries().wireless().getWirelessTerminalHandler(wirelessTerminal);
-        if (wirelessHandler == null) {
-            return null;
-        }
-
-        var encryptionKey = wirelessHandler.getEncryptionKey(wirelessTerminal);
-        if (encryptionKey == null) {
-            return null;
-        }
-
-        var securityTerminal = (IGridHost) AEApi.instance().registries().locatable()
-                .getLocatableBy(Long.parseLong(encryptionKey));
-        if (securityTerminal == null) {
-            return null;
-        }
-
-        var wirelessGridNode = securityTerminal.getGridNode(ForgeDirection.UNKNOWN);
-        if (wirelessGridNode == null) {
-            return null;
-        }
-
-        var wirelessGrid = wirelessGridNode.getGrid();
-        if (wirelessGrid == null) {
-            return null;
-        }
-
-        return wirelessGrid;
-    }
-
     private IMEMonitor<IAEItemStack> getWirelessItemInventory(IGrid wirelessGrid) {
         IStorageGrid wirelessGridCache = wirelessGrid.getCache(IStorageGrid.class);
         if (wirelessGridCache == null) {
@@ -244,25 +201,7 @@ public class PacketPickBlock extends AppEngPacket {
             return false;
         }
 
-        Platform.openGUI(player, null, null, GuiBridge.GUI_CRAFTING_AMOUNT, terminalSlot);
-        if (!(player.openContainer instanceof ContainerCraftAmount craftAmount)) {
-            return false;
-        }
-
-        // Unlike terminal clicks, pick block has no parent container to supply the return context.
-        // PacketCraftRequest passes this to the confirmation screen; a null context cancels the job.
-        PrimaryGui primaryGui = new PrimaryGui(
-                craftAmount.getTarget() instanceof ICraftingTerminal ? GuiBridge.GUI_CRAFTING_TERMINAL
-                        : GuiBridge.GUI_ME,
-                wirelessTerminal.copy(),
-                null,
-                ForgeDirection.UNKNOWN);
-        primaryGui.setSlotIndex(terminalSlot);
-        craftAmount.setPrimaryGui(primaryGui);
-        craftAmount.setItemToCraft(itemToCraft);
-        craftAmount.setInitialCraftAmount(1);
-        craftAmount.detectAndSendChanges();
-        return true;
+        return ContainerCraftAmount.openWireless(player, wirelessTerminal, terminalSlot, itemToCraft);
     }
 
     static boolean isMissingFromStorage(IAEItemStack stored) {

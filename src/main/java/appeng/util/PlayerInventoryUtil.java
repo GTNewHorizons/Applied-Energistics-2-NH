@@ -11,6 +11,9 @@ import net.minecraft.network.play.server.S2FPacketSetSlot;
 
 import org.jspecify.annotations.Nullable;
 
+import com.glodblock.github.common.item.ItemWirelessInterfaceTerminal;
+import com.glodblock.github.common.item.ItemWirelessLevelTerminal;
+
 import appeng.api.AEApi;
 import baubles.api.BaublesApi;
 import cpw.mods.fml.common.Optional;
@@ -143,6 +146,15 @@ public class PlayerInventoryUtil {
      */
     public static @Nullable IntObjectPair<ItemStack> findWirelessTerminal(EntityPlayer player) {
         return findWirelessTerminal(player, AEApi.instance().registries().wireless()::isWirelessTerminal);
+    }
+
+    public static @Nullable IntObjectPair<ItemStack> findWirelessCraftingTerminal(EntityPlayer player) {
+        final var registry = AEApi.instance().registries().wireless();
+        return findWirelessTerminal(
+                player,
+                stack -> registry.isWirelessTerminal(stack)
+                        && !(stack.getItem() instanceof ItemWirelessInterfaceTerminal)
+                        && !(stack.getItem() instanceof ItemWirelessLevelTerminal));
     }
 
     /**

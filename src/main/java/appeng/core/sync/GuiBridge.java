@@ -24,6 +24,8 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.glodblock.github.common.item.ItemWirelessUltraTerminal;
+import com.glodblock.github.util.UltraTerminalModes;
 import com.google.common.collect.Lists;
 
 import appeng.api.AEApi;
@@ -331,7 +333,7 @@ public enum GuiBridge implements IGuiHandler {
             final ItemStack it = stem ? player.inventory.getCurrentItem()
                     : getItemFromPlayerInventoryBySlotIndex(player, slotIndex);
 
-            final Object myItem = this.getGuiObject(it, player, w, stem ? x : slotIndex, y, z);
+            final Object myItem = ID.getGuiObject(it, player, w, stem ? x : slotIndex, y, z);
             if (myItem != null && ID.CorrectTileOrPart(myItem)) {
                 return this.updateGui(
                         ID.ConstructContainer(player.inventory, side, myItem),
@@ -359,6 +361,11 @@ public enum GuiBridge implements IGuiHandler {
             final int z) {
         if (it != null) {
             if (it.getItem() instanceof IGuiItem igi) {
+                // Crafting sub-screens need a terminal host even when the universal terminal is in interface mode.
+                if ((this == GUI_CRAFTING_AMOUNT || this == GUI_CRAFTING_CONFIRM || this == GUI_OPTIMIZE_PATTERNS)
+                        && igi instanceof ItemWirelessUltraTerminal) {
+                    return igi.getGuiObject(it, w, player, x, UltraTerminalModes.CRAFTING.ordinal(), z);
+                }
                 return igi.getGuiObject(it, w, player, x, y, z);
             }
 
@@ -481,7 +488,7 @@ public enum GuiBridge implements IGuiHandler {
             final ItemStack it = stem ? player.inventory.getCurrentItem()
                     : getItemFromPlayerInventoryBySlotIndex(player, slotIndex);
 
-            final Object myItem = this.getGuiObject(it, player, w, stem ? x : slotIndex, y, z);
+            final Object myItem = ID.getGuiObject(it, player, w, stem ? x : slotIndex, y, z);
             if (myItem != null && ID.CorrectTileOrPart(myItem)) {
                 return ID.ConstructGui(player.inventory, side, myItem);
             }

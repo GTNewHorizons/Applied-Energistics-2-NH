@@ -45,6 +45,7 @@ public class PacketMonitorableAction extends AppEngPacket {
         if (!(player.openContainer instanceof ContainerMEMonitorable container)) return;
 
         if (action == MonitorableAction.AUTO_CRAFT) {
+            if (!container.canRequestCrafting()) return;
             final PrimaryGui pGui = container.createPrimaryGui();
             final ContainerOpenContext context = container.getOpenContext();
             if (context != null) {

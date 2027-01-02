@@ -25,6 +25,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import com.google.common.annotations.VisibleForTesting;
 
@@ -179,6 +180,12 @@ public class ItemRepo implements IDisplayRepo {
     public ItemStack getItem(int idx) {
         IAEStack<?> stack = getReferenceStack(idx);
         return stack instanceof IAEItemStack ais ? ais.getItemStack() : null;
+    }
+
+    /** Finds an exact craftable entry in the complete synchronized inventory, independent of display filters. */
+    public @Nullable IAEStack<?> findCraftable(IAEStack<?> stack) {
+        final IAEStack<?> entry = this.list.findPrecise(stack);
+        return entry != null && entry.isCraftable() ? entry : null;
     }
 
     @Override

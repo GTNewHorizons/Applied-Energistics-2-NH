@@ -288,9 +288,8 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
     }
 
     public IGrid getGrid() {
-        final IActionHost h = ((IActionHost) this.getTarget());
-        if (h == null || h.getActionableNode() == null) return null;
-        return h.getActionableNode().getGrid();
+        final var node = this.getTarget() instanceof IActionHost host ? host.getActionableNode() : null;
+        return node == null ? null : node.getGrid();
     }
 
     public IAEStack<?> getItemToCraft() {
@@ -319,8 +318,10 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
     }
 
     public void startJob(final boolean followCraft) {
-        if (this.result != null && !this.isSimulation() && getGrid() != null) {
-            final ICraftingGrid cc = this.getGrid().getCache(ICraftingGrid.class);
+        if (this.result == null || this.isSimulation() || !canRequestCrafting()) return;
+        final IGrid grid = getGrid();
+        if (grid != null) {
+            final ICraftingGrid cc = grid.getCache(ICraftingGrid.class);
             CraftingCPUStatus selected = this.cpuTable.getSelectedCPU();
             final ICraftingLink g = cc.submitJob(
                     this.result,
