@@ -48,6 +48,10 @@ public class IngredientTracker {
         return this.ingredients;
     }
 
+    public GuiContainer getTermGui() {
+        return this.termGui;
+    }
+
     public List<IAEStack<?>> getRequireToCraftStacks() {
         List<IAEStack<?>> requireToCraftStacks = new ArrayList<>();
         for (Ingredient ingredient : this.getIngredients()) {
