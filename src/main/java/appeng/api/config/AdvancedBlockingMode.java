@@ -7,7 +7,7 @@ public enum AdvancedBlockingMode {
     DEFAULT,
 
     /**
-     * Block on all items, including circuits.
+     * Block on customized ignore list.
      */
-    BLOCK_ON_ALL
+    CUSTOM
 }

@@ -7,6 +7,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import appeng.client.gui.implementations.GuiCraftConfirm;
 import appeng.client.gui.implementations.GuiCraftingStatus;
+import appeng.client.gui.implementations.GuiInterface;
 import appeng.client.gui.implementations.GuiInterfaceTerminal;
 import appeng.client.gui.implementations.GuiMEMonitorable;
 import appeng.client.gui.widgets.IDropToFillTextField;
@@ -42,6 +43,8 @@ public class NEIGuiHandler extends INEIGuiAdapter {
             return ((GuiMEMonitorable) gui).hideItemPanelSlot(x, y, w, h);
         } else if (gui instanceof GuiInterfaceTerminal terminal) {
             return terminal.intersectsSidePanel(x, y, w, h);
+        } else if (gui instanceof GuiInterface gi) {
+            return gi.hideItemPanelSlot(gui, x, y, w, h);
         }
 
         return false;

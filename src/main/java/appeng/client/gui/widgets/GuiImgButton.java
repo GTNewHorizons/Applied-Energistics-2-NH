@@ -786,7 +786,7 @@ public class GuiImgButton extends GuiButton implements ITooltip {
             this.registerApp(
                     16 * 9 + 9,
                     Settings.ADVANCED_BLOCKING_MODE,
-                    AdvancedBlockingMode.BLOCK_ON_ALL,
+                    AdvancedBlockingMode.CUSTOM,
                     ButtonToolTips.AdvancedBlockingModeAll,
                     ButtonToolTips.AdvancedBlockingModeAllDesc);
             this.registerApp(

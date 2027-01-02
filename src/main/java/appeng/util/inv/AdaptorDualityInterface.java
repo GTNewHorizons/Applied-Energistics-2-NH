@@ -74,21 +74,21 @@ public class AdaptorDualityInterface extends AdaptorIInventory {
     @Override
     public boolean containsItems() {
         final DualityInterface dual = interfaceHost.getInterfaceDuality();
-        if (dual.getInstalledUpgrades(Upgrades.ADVANCED_BLOCKING) > 0) {
-            for (IAEStackType<?> type : AEStackTypeRegistry.getAllTypes()) {
-                final IMEMonitor<?> monitor = dual.getMEMonitor(type);
-                if (monitor != null) {
-                    for (final IAEStack<?> aes : monitor.getStorageList()) {
-                        if (aes instanceof AEItemStack ais) {
-                            if (dual.getConfigManager().getSetting(Settings.ADVANCED_BLOCKING_MODE)
-                                    == AdvancedBlockingMode.DEFAULT) {
-                                if (!AEApi.instance().registries().blockingModeIgnoreItem()
-                                        .isIgnored(ais.getItemStack())) {
-                                    return true;
-                                }
-                            } else return true;
-                        } else return true;
-                    }
+        for (IAEStackType<?> type : AEStackTypeRegistry.getAllTypes()) {
+            final IMEMonitor<?> monitor = dual.getMEMonitor(type);
+            if (monitor != null) {
+                for (final IAEStack<?> aes : monitor.getStorageList()) {
+                    if (aes instanceof AEItemStack ais) {
+                        if (dual.getInstalledUpgrades(Upgrades.ADVANCED_BLOCKING) == 0
+                                || dual.getConfigManager().getSetting(Settings.ADVANCED_BLOCKING_MODE)
+                                        == AdvancedBlockingMode.DEFAULT) {
+                            if (!AEApi.instance().registries().blockingModeIgnoreItem().isIgnored(ais.getItemStack())) {
+                                return true;
+                            }
+                        } else if (!dual.isInBlockingFilter(ais.getItemStack())) {
+                            return true;
+                        }
+                    } else return true;
                 }
             }
         }
