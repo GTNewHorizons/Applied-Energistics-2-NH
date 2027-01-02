@@ -6,7 +6,9 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.p455w0rd.wirelesscraftingterminal.common.utils.WCTLog;
 import net.p455w0rd.wirelesscraftingterminal.core.sync.WCTPacket;
 import net.p455w0rd.wirelesscraftingterminal.core.sync.WCTPacketHandlerBase;
+import net.p455w0rd.wirelesscraftingterminal.core.sync.packets.PacketOpenGui;
 
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.internal.FMLProxyPacket;
 import io.netty.buffer.ByteBuf;
 
@@ -19,6 +21,7 @@ public final class WCTServerPacketHandler extends WCTPacketHandlerBase implement
         try {
             final int packetType = stream.readInt();
             final WCTPacket pack = PacketTypes.getPacket(packetType).parsePacket(stream);
+            if (Platform.isSpectator(player) && !(pack instanceof PacketOpenGui)) return;
             pack.serverPacketData(manager, pack, player);
         } catch (final InstantiationException e) {
             WCTLog.debug(e.getMessage());

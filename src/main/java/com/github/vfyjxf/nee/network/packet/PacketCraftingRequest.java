@@ -107,6 +107,8 @@ public class PacketCraftingRequest implements IMessage {
         @Override
         public IMessage onMessage(PacketCraftingRequest message, MessageContext ctx) {
             final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (Platform.isSpectator(player)) return null;
+
             final Container container = player.openContainer;
             final IGrid grid = GuiUtils.getGrid(container);
 

@@ -319,6 +319,8 @@ public class ContainerCraftConfirm extends ContainerSubGui implements ICraftingC
     }
 
     public void startJob(final boolean followCraft) {
+        if (Platform.isSpectator(this.getPlayerInv().player)) return;
+
         if (this.result != null && !this.isSimulation() && getGrid() != null) {
             final ICraftingGrid cc = this.getGrid().getCache(ICraftingGrid.class);
             CraftingCPUStatus selected = this.cpuTable.getSelectedCPU();

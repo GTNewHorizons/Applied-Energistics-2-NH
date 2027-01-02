@@ -9,6 +9,7 @@ import com.github.vfyjxf.nee.NotEnoughEnergistics;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEStack;
 import appeng.container.implementations.ContainerPatternTerm;
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -65,6 +66,8 @@ public class PacketSlotStackChange implements IMessage {
 
         @Override
         public IMessage onMessage(PacketSlotStackChange message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             if (ctx.getServerHandler().playerEntity.openContainer instanceof ContainerPatternTerm cpt) {
                 for (Int2ObjectMap.Entry<IAEStack<?>> entry : message.getSlotStacks().int2ObjectEntrySet()) {
                     cpt.updateVirtualSlot(StorageName.CRAFTING_INPUT, entry.getIntKey(), entry.getValue());

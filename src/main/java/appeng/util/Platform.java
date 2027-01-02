@@ -717,6 +717,13 @@ public class Platform {
         return FMLCommonHandler.instance().getEffectiveSide().isServer();
     }
 
+    /**
+     * Server side only. 1.7.10 has no spectator mode, mods like Et Futurum Requiem add it as game type 3.
+     */
+    public static boolean isSpectator(final EntityPlayer player) {
+        return player instanceof EntityPlayerMP playerMP && playerMP.theItemInWorldManager.getGameType().getID() == 3;
+    }
+
     public static int getRandomInt() {
         return Math.abs(RANDOM_GENERATOR.nextInt());
     }

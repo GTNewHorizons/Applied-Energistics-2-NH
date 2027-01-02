@@ -91,6 +91,14 @@ public class PacketValueConfig extends AppEngPacket {
     }
 
     @Override
+    public boolean isAllowedForSpectators() {
+        return switch (this.Name) {
+            case "CPUTable.Cpu.Set", "CraftingDiagnostics.Search", "Reshuffle.View" -> true;
+            default -> false;
+        };
+    }
+
+    @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
         final Container c = player.openContainer;
 

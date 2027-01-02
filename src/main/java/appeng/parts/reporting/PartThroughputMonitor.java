@@ -151,7 +151,7 @@ public class PartThroughputMonitor extends AbstractPartMonitor implements IGridT
             return false;
         }
 
-        if (!Platform.hasPermissions(this.getLocation(), player)) {
+        if (Platform.isSpectator(player) || !Platform.hasPermissions(this.getLocation(), player)) {
             return false;
         }
 

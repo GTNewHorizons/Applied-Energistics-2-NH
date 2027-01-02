@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.glodblock.github.client.gui.ITankDump;
 
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -38,6 +39,8 @@ public class CPacketDumpTank implements IMessage {
         @Nullable
         @Override
         public IMessage onMessage(CPacketDumpTank message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player.openContainer instanceof ITankDump) {
                 ((ITankDump) player.openContainer).dumpTank(message.index);

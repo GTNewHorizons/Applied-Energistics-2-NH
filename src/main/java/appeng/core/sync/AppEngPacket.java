@@ -30,6 +30,13 @@ public abstract class AppEngPacket {
                 "This packet ( " + this.getPacketID() + " does not implement a server side handler.");
     }
 
+    /**
+     * Spectators may only send packets that change nothing, like opening a GUI.
+     */
+    public boolean isAllowedForSpectators() {
+        return false;
+    }
+
     public final int getPacketID() {
         return AppEngPacketHandlerBase.PacketTypes.getID(this.getClass()).ordinal();
     }

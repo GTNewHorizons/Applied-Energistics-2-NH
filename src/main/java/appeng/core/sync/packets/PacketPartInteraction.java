@@ -59,6 +59,11 @@ public class PacketPartInteraction extends AppEngPacket {
     }
 
     @Override
+    public boolean isAllowedForSpectators() {
+        return !this.isWrench;
+    }
+
+    @Override
     public void serverPacketData(final INetworkInfo manager, final AppEngPacket packet, final EntityPlayer player) {
         CommonHelper.proxy.updateRenderMode(player);
         process(player);

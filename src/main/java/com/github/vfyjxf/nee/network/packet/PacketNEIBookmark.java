@@ -48,6 +48,8 @@ public class PacketNEIBookmark implements IMessage {
         @Override
         public IMessage onMessage(PacketNEIBookmark message, MessageContext ctx) {
             final EntityPlayerMP player = ctx.getServerHandler().playerEntity;
+            if (Platform.isSpectator(player)) return null;
+
             final Container container = player.openContainer;
 
             if (message.bookmarkItems == null) {

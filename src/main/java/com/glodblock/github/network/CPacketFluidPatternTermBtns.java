@@ -18,6 +18,7 @@ import appeng.container.PrimaryGui;
 import appeng.container.interfaces.IContainerSubGui;
 import appeng.container.interfaces.IInventorySlotAware;
 import appeng.helpers.ICustomButtonProvider;
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
@@ -85,6 +86,8 @@ public class CPacketFluidPatternTermBtns implements IMessage {
 
         @Override
         public IMessage onMessage(CPacketFluidPatternTermBtns message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             final Command command = message.command;
             final String value = message.value;
             final Container c = ctx.getServerHandler().playerEntity.openContainer;

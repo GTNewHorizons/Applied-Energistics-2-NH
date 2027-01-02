@@ -13,6 +13,7 @@ import org.jspecify.annotations.NonNull;
 
 import com.github.vfyjxf.nee.utils.ItemUtils;
 
+import appeng.util.Platform;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -53,6 +54,8 @@ public class PacketExtremeRecipe implements IMessage {
 
         @Override
         public IMessage onMessage(PacketExtremeRecipe message, MessageContext ctx) {
+            if (Platform.isSpectator(ctx.getServerHandler().playerEntity)) return null;
+
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             Container container = player.openContainer;
             if (container instanceof ContainerExtremeAutoCrafter) {
