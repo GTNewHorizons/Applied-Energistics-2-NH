@@ -24,6 +24,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 
+import appeng.client.gui.implementations.GuiCraftingCPU;
 import appeng.client.gui.implementations.GuiCraftingStatus;
 import appeng.core.sync.AppEngPacket;
 import appeng.core.sync.network.INetworkInfo;
@@ -88,7 +89,9 @@ public class PacketCompressedNBT extends AppEngPacket {
     @SideOnly(Side.CLIENT)
     public void clientPacketData(final INetworkInfo network, final AppEngPacket packet, final EntityPlayer player) {
         final GuiScreen gs = Minecraft.getMinecraft().currentScreen;
-        if (gs instanceof GuiCraftingStatus gcs) {
+        if (in.hasKey("craftingGraph")) {
+            if (gs instanceof GuiCraftingCPU cpu) cpu.updateGraph(in.getCompoundTag("craftingGraph"));
+        } else if (gs instanceof GuiCraftingStatus gcs) {
             gcs.postUpdate(in);
         }
     }

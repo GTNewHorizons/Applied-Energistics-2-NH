@@ -36,6 +36,7 @@ import appeng.core.sync.packets.PacketCraftingCpuUpdate;
 import appeng.helpers.ICustomNameObject;
 import appeng.me.cluster.IAEMultiBlock;
 import appeng.me.cluster.implementations.CraftingCPUCluster;
+import appeng.me.cluster.implementations.CraftingDependencyGraph;
 import appeng.tile.crafting.TileCraftingTile;
 import appeng.util.Platform;
 
@@ -55,6 +56,32 @@ public class ContainerCraftingCPU extends AEBaseContainer
 
     @GuiSync(2)
     public boolean cachedSuspend;
+
+    private boolean graphOpen;
+    private CraftingDependencyGraph observedGraph;
+    private long graphRevision = -1;
+    private int graphTicks;
+
+    public void setGraphOpen(boolean open) {
+        graphOpen = open;
+        observedGraph = null;
+        graphRevision = -1;
+        graphTicks = 0;
+    }
+
+    private void syncGraph() {
+        if (!graphOpen || graphTicks++ % 4 != 0) return;
+        CraftingDependencyGraph graph = cpu.getDependencyGraph();
+        if (graph == observedGraph && graph.revision() == graphRevision) return;
+        NBTTagCompound packet = new NBTTagCompound();
+        boolean continuation = graph == observedGraph && graph.canContinue(graphRevision);
+        NBTTagCompound data = cpu.snapshotDependencyGraph(continuation ? graphRevision : -1);
+        data.setBoolean("continuation", continuation);
+        packet.setTag("craftingGraph", data);
+        if (!sendCompressedNbtToCrafters(packet)) return;
+        observedGraph = graph;
+        graphRevision = graph.revision();
+    }
 
     private boolean pendingVisualClear = true;
     private boolean pendingFollowSync = true;
@@ -104,6 +131,8 @@ public class ContainerCraftingCPU extends AEBaseContainer
         }
 
         this.detachMonitor();
+        this.observedGraph = null;
+        this.graphTicks = 0;
         this.pendingVisualClear = true;
         this.pendingFollowSync = true;
 
@@ -193,14 +222,20 @@ public class ContainerCraftingCPU extends AEBaseContainer
         return updates;
     }
 
-    private void sendCompressedNbtToCrafters(final NBTTagCompound data) {
+    private boolean sendCompressedNbtToCrafters(final NBTTagCompound data) {
+        boolean sent = false;
+        boolean failed = false;
         for (final Object crafter : this.crafters) {
             if (crafter instanceof EntityPlayerMP player) {
                 try {
                     NetworkHandler.instance.sendTo(new PacketCompressedNBT(data), player);
-                } catch (final IOException ignored) {}
+                    sent = true;
+                } catch (final IOException ignored) {
+                    failed = true;
+                }
             }
         }
+        return sent && !failed;
     }
 
     @Override
@@ -229,6 +264,7 @@ public class ContainerCraftingCPU extends AEBaseContainer
                     this.lastSentRemainingOperations = remainingOperations;
                 }
 
+                syncGraph();
                 if (this.pendingFollowSync) {
                     this.sendUpdateFollowPacket(this.getPlayersFollowingCurrentCraft());
                 }
