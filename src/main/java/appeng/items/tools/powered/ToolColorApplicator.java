@@ -49,6 +49,7 @@ import appeng.api.implementations.items.IItemGroup;
 import appeng.api.implementations.items.IStorageCell;
 import appeng.api.implementations.tiles.IColorableTile;
 import appeng.api.networking.security.BaseActionSource;
+import appeng.api.parts.SelectedPart;
 import appeng.api.storage.ICellInventory;
 import appeng.api.storage.ICellInventoryHandler;
 import appeng.api.storage.IMEInventory;
@@ -79,6 +80,7 @@ import appeng.items.contents.CellUpgrades;
 import appeng.items.misc.ItemPaintBall;
 import appeng.items.tools.powered.powersink.AEBasePoweredItem;
 import appeng.me.storage.CellInventoryHandler;
+import appeng.parts.AEBasePart;
 import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.misc.TilePaint;
 import appeng.util.ItemSorters;
@@ -210,16 +212,21 @@ public class ToolColorApplicator extends AEBasePoweredItem
             paintSource = extractedSim.getItemStack();
         }
 
-        AEColor paintColor = this.getColorFromItem(paintSource);
+        final AEColor paintColor = this.getColorFromItem(paintSource);
+        if (paintColor == null) {
+            return false;
+        }
 
-        TileEntity targetTe = world.getTileEntity(trueX, trueY, trueZ);
-        Block targetBlock = world.getBlock(trueX, trueY, trueZ);
-
-        boolean success = false;
-
-        if (paintColor == AEColor.Transparent) {
+        final TileEntity targetTe = world.getTileEntity(trueX, trueY, trueZ);
+        final AEBasePart part = usingOffhand ? null
+                : getPaintablePart(targetTe, Vec3.createVectorHelper(hitX, hitY, hitZ));
+        final boolean success;
+        if (part != null) {
+            success = part.changeColor(paintColor, player);
+        } else if (paintColor == AEColor.Transparent) {
             success = performClean(world, trueX, trueY, trueZ, orientation, player, targetTe);
-        } else if (paintColor != null) {
+        } else {
+            final Block targetBlock = world.getBlock(trueX, trueY, trueZ);
             success = performColor(world, trueX, trueY, trueZ, orientation, paintColor, player, targetTe, targetBlock);
         }
 
@@ -252,6 +259,11 @@ public class ToolColorApplicator extends AEBasePoweredItem
         }
 
         return super.onItemRightClick(stack, world, player);
+    }
+
+    private static AEBasePart getPaintablePart(TileEntity tile, Vec3 hit) {
+        final SelectedPart selected = Platform.selectPartFromTE(tile, hit);
+        return selected != null && selected.part instanceof AEBasePart part && part.supportsPartColor() ? part : null;
     }
 
     private boolean performClean(World world, int x, int y, int z, ForgeDirection side, EntityPlayer player,
@@ -703,7 +715,10 @@ public class ToolColorApplicator extends AEBasePoweredItem
 
         TileEntity te = player.worldObj.getTileEntity(mop.blockX, mop.blockY, mop.blockZ);
 
-        if (te instanceof IColorableTile colorableTile) {
+        final AEBasePart part = getPaintablePart(te, mop.hitVec.addVector(-mop.blockX, -mop.blockY, -mop.blockZ));
+        if (part != null) {
+            NetworkHandler.instance.sendToServer(new PacketColorSelect(part.getProxy().getColor()));
+        } else if (te instanceof IColorableTile colorableTile) {
             NetworkHandler.instance.sendToServer(new PacketColorSelect(colorableTile.getColor()));
         }
     }

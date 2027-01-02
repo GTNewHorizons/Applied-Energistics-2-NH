@@ -57,9 +57,11 @@ import appeng.api.storage.data.IAEFluidStack;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
+import appeng.api.util.AEColor;
 import appeng.api.util.IConfigManager;
 import appeng.capabilities.MEItemIO;
 import appeng.client.texture.CableBusTextures;
+import appeng.client.texture.OffsetIcon;
 import appeng.core.sync.GuiBridge;
 import appeng.helpers.DualityInterface;
 import appeng.helpers.IInterfaceHost;
@@ -84,6 +86,11 @@ public class PartInterface extends PartBasicState
     @Reflected
     public PartInterface(final ItemStack is) {
         super(is);
+    }
+
+    @Override
+    public boolean supportsPartColor() {
+        return true;
     }
 
     @MENetworkEventSubscribe
@@ -112,16 +119,33 @@ public class PartInterface extends PartBasicState
         return this.duality.getInstalledUpgrades(u);
     }
 
+    @SideOnly(Side.CLIENT)
+    private void setDefaultTexture(final IPartRenderHelper rh) {
+        final IIcon side = CableBusTextures.PartMonitorSides.getIcon();
+        final IIcon back = CableBusTextures.PartMonitorBack.getIcon();
+        rh.setTexture(side, side, back, this.getItemStack().getIconIndex(), side, side);
+    }
+
+    @SideOnly(Side.CLIENT)
+    private static void setPaintedTexture(final IPartRenderHelper rh, final IIcon icon) {
+        IIcon west = icon;
+        IIcon east = icon;
+        // Sample the opposite two columns where RenderBlocks reverses the rim.
+        switch (rh.getWorldZ()) {
+            case NORTH, WEST -> west = new OffsetIcon(icon, -14, 0);
+            case SOUTH, EAST -> east = new OffsetIcon(icon, 14, 0);
+            case UP, DOWN -> {
+                west = new OffsetIcon(icon, 14, 0);
+                east = new OffsetIcon(icon, -14, 0);
+            }
+        }
+        rh.setTexture(icon, icon, icon, icon, west, east);
+    }
+
     @Override
     @SideOnly(Side.CLIENT)
     public void renderInventory(final IPartRenderHelper rh, final RenderBlocks renderer) {
-        rh.setTexture(
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorBack.getIcon(),
-                this.getItemStack().getIconIndex(),
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorSides.getIcon());
+        this.setDefaultTexture(rh);
 
         rh.setBounds(2, 2, 14, 14, 14, 16);
         rh.renderInventoryBox(renderer);
@@ -143,24 +167,17 @@ public class PartInterface extends PartBasicState
     public void renderStatic(final int x, final int y, final int z, final IPartRenderHelper rh,
             final RenderBlocks renderer) {
         this.setRenderCache(rh.useSimplifiedRendering(x, y, z, this, this.getRenderCache()));
-        rh.setTexture(
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorBack.getIcon(),
-                this.getItemStack().getIconIndex(),
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorSides.getIcon());
+        final AEColor color = this.getProxy().getColor();
+        if (color == AEColor.Transparent) {
+            this.setDefaultTexture(rh);
+        } else {
+            setPaintedTexture(rh, this.getPaintedTexture(color));
+        }
 
         rh.setBounds(2, 2, 14, 14, 14, 16);
         rh.renderBlock(x, y, z, renderer);
 
-        rh.setTexture(
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorBack.getIcon(),
-                this.getItemStack().getIconIndex(),
-                CableBusTextures.PartMonitorSides.getIcon(),
-                CableBusTextures.PartMonitorSides.getIcon());
+        this.setDefaultTexture(rh);
 
         rh.setBounds(5, 5, 12, 11, 11, 13);
         rh.renderBlock(x, y, z, renderer);
@@ -204,7 +221,7 @@ public class PartInterface extends PartBasicState
 
     @Override
     public int cableConnectionRenderTo() {
-        return 4;
+        return this.matchesCableColor() ? 4 : 16;
     }
 
     @Override

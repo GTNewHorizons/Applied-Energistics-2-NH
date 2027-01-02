@@ -25,7 +25,6 @@ import org.jetbrains.annotations.ApiStatus.Internal;
 import org.lwjgl.opengl.GL11;
 
 import appeng.api.AEApi;
-import appeng.api.config.SecurityPermissions;
 import appeng.api.definitions.IParts;
 import appeng.api.implementations.parts.IPartCable;
 import appeng.api.networking.GridFlags;
@@ -49,7 +48,6 @@ import appeng.client.texture.TextureUtils;
 import appeng.items.parts.ItemMultiPart;
 import appeng.me.GridAccessException;
 import appeng.parts.AEBasePart;
-import appeng.parts.CableBusContainer;
 import appeng.util.Platform;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -128,28 +126,7 @@ public class PartCable extends AEBasePart implements IPartCable {
                 newPart = parts.cableDenseCovered().stack(newColor, 1);
             }
 
-            boolean hasPermission = true;
-
-            try {
-                hasPermission = this.getProxy().getSecurity().hasPermission(who, SecurityPermissions.BUILD);
-            } catch (final GridAccessException e) {
-                // :P
-            }
-
-            if (newPart != null && hasPermission) {
-                if (Platform.isClient()) {
-                    return true;
-                }
-
-                setItemStack(newPart);
-
-                getProxy().setColor(newColor);
-                ((CableBusContainer) getHost()).updateConnections();
-                getHost().markForUpdate();
-                getHost().markForSave();
-                getHost().partChanged();
-                return true;
-            }
+            return newPart != null && this.applyColor(newColor, who, newPart);
         }
         return false;
     }

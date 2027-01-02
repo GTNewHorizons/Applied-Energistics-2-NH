@@ -20,9 +20,12 @@ import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.gtnewhorizons.horizonqa.api.GameTestHelper;
 import com.gtnewhorizons.horizonqa.api.InventoryHelper;
+import com.gtnewhorizons.horizonqa.api.TestPos;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTest;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTestHolder;
 
@@ -30,13 +33,17 @@ import appeng.api.AEApi;
 import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
 import appeng.api.config.Settings;
+import appeng.api.definitions.IParts;
 import appeng.api.networking.security.MachineSource;
 import appeng.api.networking.security.ReshuffleActionSource;
+import appeng.api.parts.IPartHost;
 import appeng.api.parts.PartItemStack;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.StorageName;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.api.util.AEColor;
 import appeng.core.AppEng;
+import appeng.parts.misc.PartInterface;
 import appeng.parts.misc.PartStorageBus;
 import appeng.tile.inventory.IAEStackInventory;
 import appeng.tile.networking.TileController;
@@ -269,6 +276,43 @@ public class StorageBusTests {
                     assertStoredAmount(helper, drive.getStackInSlot(0), Blocks.cobblestone, 1);
                     assertNetworkStoredAmount(helper, controller, Blocks.cobblestone, 65);
                 }).thenSucceed();
+    }
+
+    @GameTest(template = "storage_bus", timeoutTicks = 160)
+    public static void paintedInterfaceFiltersBusesBeforePriority(GameTestHelper helper) {
+        PartStorageBus high = getStorageBus(helper);
+        high.setPriority(1000);
+        IPartHost host = high.getHost();
+        IParts parts = AEApi.instance().definitions().parts();
+        TestPos secondChest = TestPos.at(1, 0, 1);
+        helper.setBlock(secondChest, Blocks.chest);
+        host.addPart(parts.storageBus().maybeStack(1).get(), ForgeDirection.SOUTH, null);
+        host.addPart(parts.iface().maybeStack(1).get(), ForgeDirection.UP, null);
+        PartStorageBus low = (PartStorageBus) host.getPart(ForgeDirection.SOUTH);
+        PartInterface source = (PartInterface) host.getPart(ForgeDirection.UP);
+        FakePlayer player = helper.spawnFakePlayer("bus_colors");
+        ItemStack stack = new ItemStack(Blocks.cobblestone);
+
+        helper.startSequence().thenWaitUntil("wait for both storage buses and the interface", 60, () -> {
+            assertActive(helper, high, "High priority bus should be active");
+            assertActive(helper, low, "Low priority bus should be active");
+            assertActive(helper, source, "Interface should be active");
+        }).thenExecute("insert through the yellow interface", () -> {
+            source.changeColor(AEColor.Yellow, player);
+            high.changeColor(AEColor.Purple, player);
+            low.changeColor(AEColor.Yellow, player);
+            helper.assertTrue(source.canInsert(stack), "Matching bus should accept the item");
+            source.setInventorySlotContents(0, stack.copy());
+        }).thenWaitUntil("only the matching bus receives the item", 40, () -> {
+            helper.assertInventoryCount(secondChest, stack, 1);
+            helper.assertInventoryCount(EXTERNAL_CHEST_LABEL, stack, 0);
+        }).thenExecute("clear the high priority bus color", () -> {
+            high.changeColor(AEColor.Transparent, player);
+            source.setInventorySlotContents(0, stack.copy());
+        }).thenWaitUntil("transparent bus wins by priority", 40, () -> {
+            helper.assertInventoryCount(EXTERNAL_CHEST_LABEL, stack, 1);
+            helper.assertInventoryCount(secondChest, stack, 1);
+        }).thenSucceed();
     }
 
     // A sticky storage bus should claim matching items before non-sticky storage with a higher numeric priority.

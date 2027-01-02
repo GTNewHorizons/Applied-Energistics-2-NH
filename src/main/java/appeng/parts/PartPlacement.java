@@ -382,6 +382,16 @@ public class PartPlacement {
         return eyeOffset;
     }
 
+    public static @Nullable IPart getTargetedPart(final EntityPlayer player, final IPartHost host) {
+        final TileEntity tile = host.getTile();
+        final World world = tile.getWorldObj();
+        final LookDirection dir = Platform.getPlayerRay(player, getEyeOffset(player));
+        final MovingObjectPosition mop = tile.getBlockType()
+                .collisionRayTrace(world, tile.xCoord, tile.yCoord, tile.zCoord, dir.getA(), dir.getB());
+        if (mop == null) return null;
+        return selectPart(player, host, mop.hitVec.addVector(-tile.xCoord, -tile.yCoord, -tile.zCoord)).part;
+    }
+
     private static SelectedPart selectPart(final EntityPlayer player, final IPartHost host, final Vec3 pos) {
         CommonHelper.proxy.updateRenderMode(player);
         final SelectedPart sp = host.selectPart(pos);
@@ -435,12 +445,7 @@ public class PartPlacement {
         if (host == null || !(host.getPart(ForgeDirection.UNKNOWN) instanceof PartCable oldCable)) return;
 
         // Only swap when the player aims at the cable itself, not at a part or facade on it
-        final LookDirection dir = Platform.getPlayerRay(player, getEyeOffset(player));
-        final MovingObjectPosition mop = event.world.getBlock(event.x, event.y, event.z)
-                .collisionRayTrace(event.world, event.x, event.y, event.z, dir.getA(), dir.getB());
-        if (mop == null) return;
-        final Vec3 hitVec = mop.hitVec.addVector(-event.x, -event.y, -event.z);
-        if (selectPart(player, host, hitVec).part != oldCable) return;
+        if (getTargetedPart(player, host) != oldCable) return;
 
         // Place exactly the held cable, like GT does
         final ItemStack newStack = held.copy();

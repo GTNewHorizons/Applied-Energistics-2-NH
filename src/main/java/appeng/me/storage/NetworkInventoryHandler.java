@@ -39,7 +39,9 @@ import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
+import appeng.api.util.AEColor;
 import appeng.me.cache.SecurityCache;
+import appeng.parts.misc.PartInterface;
 import appeng.util.SortedArrayList;
 import appeng.util.inv.ItemListIgnoreCrafting;
 import appeng.util.item.NetworkItemList;
@@ -107,6 +109,14 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
         return Collections.unmodifiableList(this.priorityInventory);
     }
 
+    private boolean canAccept(IMEInventoryHandler<T> inv, T input, AEColor sourceColor) {
+        if (sourceColor != AEColor.Transparent && inv instanceof StorageBusInventoryHandler<?>bus
+                && !sourceColor.matches(bus.getColor())) {
+            return false;
+        }
+        return inv.canAccept(input);
+    }
+
     @Override
     public T injectItems(T input, final Actionable type, final BaseActionSource src) {
         if (this.diveList(this, type)) {
@@ -118,6 +128,9 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
             return input;
         }
 
+        final AEColor sourceColor = src instanceof MachineSource machine && machine.via instanceof PartInterface part
+                ? part.getProxy().getColor()
+                : AEColor.Transparent;
         final List<IMEInventoryHandler<T>> priorityInventory = this.priorityInventory;
         final int size = priorityInventory.size();
 
@@ -128,7 +141,7 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
             final IMEInventoryHandler<T> inv = priorityInventory.get(i);
             if (!inv.getSticky() && !inv.isAutoCraftingInventory()) break;
 
-            if (inv.canAccept(input)
+            if (canAccept(inv, input, sourceColor)
                     && (inv.isPrioritized(input) || inv.extractItems(input, Actionable.SIMULATE, src) != null)) {
                 input = inv.injectItems(input, type, src);
                 if (!stickyInventoryFound && inv.getSticky()) stickyInventoryFound = true;
@@ -155,7 +168,7 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
                 boolean canAcceptInput = true;
 
                 final boolean validForPass1 = inv.validForPass(1);
-                if (validForPass1 && (canAcceptInput = inv.canAccept(input))
+                if (validForPass1 && (canAcceptInput = canAccept(inv, input, sourceColor))
                         && (inv.isPrioritized(input) || inv.extractItems(input, Actionable.SIMULATE, src) != null)) {
                     long before = input.getStackSize();
 
@@ -202,7 +215,7 @@ public class NetworkInventoryHandler<T extends IAEStack<T>> implements IMENetwor
                 inv = priorityInventory.get(i);
                 lastPriority = inv.getPriority();
                 while (true) {
-                    if (inv.canAccept(input) && !inv.isPrioritized(input)) {
+                    if (canAccept(inv, input, sourceColor) && !inv.isPrioritized(input)) {
                         if (type == Actionable.SIMULATE) {
                             final long pass1Inserted = simulatedPass1Inserted.getOrDefault(i, 0);
                             if (pass1Inserted > 0) {

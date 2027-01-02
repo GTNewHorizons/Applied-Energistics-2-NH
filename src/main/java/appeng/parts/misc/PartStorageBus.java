@@ -71,6 +71,7 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.api.storage.data.IItemList;
+import appeng.api.util.AEColor;
 import appeng.api.util.IConfigManager;
 import appeng.client.texture.CableBusTextures;
 import appeng.core.settings.TickRates;
@@ -443,6 +444,8 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
         rh.setBounds(3, 3, 15, 13, 13, 16);
         rh.renderBlock(x, y, z, renderer);
 
+        final AEColor color = this.getProxy().getColor();
+        if (color != AEColor.Transparent) rh.setTexture(this.getPaintedTexture(color));
         rh.setBounds(2, 2, 14, 14, 14, 15);
         rh.renderBlock(x, y, z, renderer);
 
@@ -503,7 +506,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
 
     @Override
     public int cableConnectionRenderTo() {
-        return 4;
+        return this.matchesCableColor() ? 4 : 16;
     }
 
     @Override
@@ -720,6 +723,7 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
                             this.getInstalledUpgrades(Upgrades.INVERTER) > 0 ? IncludeExclude.BLACKLIST
                                     : IncludeExclude.WHITELIST);
                     this.handler.setPriority(this.priority);
+                    this.handler.setColorSupplier(this.getProxy()::getColor);
 
                     boolean extractRights = currentAccess == AccessRestriction.READ;
                     ExtractionMode currentExtractionMode = (ExtractionMode) this.getConfigManager()
@@ -869,6 +873,11 @@ public class PartStorageBus extends PartUpgradeable implements IStorageBus {
     @Override
     public ItemStack getPrimaryGuiIcon() {
         return AEApi.instance().definitions().parts().storageBus().maybeStack(1).orNull();
+    }
+
+    @Override
+    public boolean supportsPartColor() {
+        return this.getStackType() == ITEM_STACK_TYPE || this.getStackType() == FLUID_STACK_TYPE;
     }
 
     @Override

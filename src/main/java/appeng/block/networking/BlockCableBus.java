@@ -51,8 +51,10 @@ import appeng.helpers.Reflected;
 import appeng.integration.IntegrationRegistry;
 import appeng.integration.IntegrationType;
 import appeng.integration.abstraction.IFMP;
+import appeng.parts.AEBasePart;
 import appeng.parts.ICableBusContainer;
 import appeng.parts.NullCableBusContainer;
+import appeng.parts.PartPlacement;
 import appeng.tile.AEBaseTile;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileCableBusTESR;
@@ -402,7 +404,13 @@ public class BlockCableBus extends AEBaseTileBlock implements IRedNetConnection 
     public boolean recolourBlock(final World world, final int x, final int y, final int z, final ForgeDirection side,
             final int colour, final EntityPlayer who) {
         try {
-            return this.cb(world, x, y, z).recolourBlock(side, AEColor.fromOrdinal(colour), who);
+            final ICableBusContainer bus = this.cb(world, x, y, z);
+            if (who != null && bus instanceof IPartHost host
+                    && PartPlacement.getTargetedPart(who, host) instanceof AEBasePart part
+                    && part.supportsPartColor()) {
+                return part.changeColor(AEColor.fromOrdinal(colour), who);
+            }
+            return bus.recolourBlock(side, AEColor.fromOrdinal(colour), who);
         } catch (final Throwable ignored) {}
         return false;
     }

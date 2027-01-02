@@ -21,6 +21,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.glodblock.github.loader.ItemAndBlockHolder;
 import com.gtnewhorizons.horizonqa.api.GameTestHelper;
 import com.gtnewhorizons.horizonqa.api.TestPos;
 import com.gtnewhorizons.horizonqa.api.TickCallbackHandle;
@@ -28,6 +29,7 @@ import com.gtnewhorizons.horizonqa.api.annotation.GameTest;
 import com.gtnewhorizons.horizonqa.api.annotation.GameTestHolder;
 
 import appeng.api.AEApi;
+import appeng.api.definitions.IParts;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.IGridStorage;
@@ -40,9 +42,11 @@ import appeng.core.settings.ControllerAnimation;
 import appeng.core.sync.packets.PacketValueConfig;
 import appeng.me.GridStorage;
 import appeng.me.cache.PathGridCache;
+import appeng.parts.AEBasePart;
 import appeng.tile.networking.TileCableBus;
 import appeng.tile.networking.TileController;
 import appeng.tile.storage.TileDrive;
+import appeng.util.Platform;
 
 @GameTestHolder(AppEng.MOD_ID)
 public class NetworkCoreTests {
@@ -105,6 +109,62 @@ public class NetworkCoreTests {
                         other.getProxy().getNode().getGrid(),
                         "Different-colored controllers should not connect"));
         helper.succeedAtTimeout();
+    }
+
+    @GameTest(template = "network_core", timeoutTicks = 40)
+    public static void paintedPartsFilterTheirOwnCableConnection(GameTestHelper helper) {
+        TileCableBus host = placeCable(helper, DEVICE_A_LABEL);
+        FakePlayer player = helper.spawnFakePlayer("part_colors");
+        IParts parts = AEApi.instance().definitions().parts();
+        List<ItemStack> stacks = new ArrayList<>();
+        stacks.add(parts.iface().maybeStack(1).get());
+        stacks.add(parts.storageBus().maybeStack(1).get());
+        if (Platform.isAE2FCLoaded) {
+            stacks.add(new ItemStack(ItemAndBlockHolder.FLUID_INTERFACE));
+            stacks.add(new ItemStack(ItemAndBlockHolder.FLUID_STORAGE_BUS));
+        }
+        List<AEBasePart> placed = new ArrayList<>();
+        for (ItemStack stack : stacks) {
+            ForgeDirection side = ForgeDirection.VALID_DIRECTIONS[placed.size()];
+            placed.add((AEBasePart) placePart(helper, DEVICE_A_LABEL, side, stack));
+        }
+
+        helper.startSequence().thenWaitUntil(
+                "wait for cable",
+                20,
+                () -> { helper.assertNotNull(host.getGridNode(ForgeDirection.UNKNOWN), "Cable should have a node"); })
+                .thenExecute("repaint individual parts and the shared cable", () -> {
+                    IGridNode cable = host.getGridNode(ForgeDirection.UNKNOWN);
+                    for (AEBasePart part : placed) {
+                        helper.assertTrue(part.changeColor(AEColor.Red, player), "Part should accept red paint");
+                        helper.assertSame(
+                                cable.getGrid(),
+                                part.getGridNode().getGrid(),
+                                "Transparent cable should connect");
+                    }
+                    host.recolourBlock(ForgeDirection.UNKNOWN, AEColor.Blue, player);
+                    for (AEBasePart part : placed) {
+                        helper.assertNotSame(
+                                cable.getGrid(),
+                                part.getGridNode().getGrid(),
+                                "Red part should disconnect");
+                        part.changeColor(AEColor.Blue, player);
+                        helper.assertSame(
+                                cable.getGrid(),
+                                part.getGridNode().getGrid(),
+                                "Matching colors should connect");
+                        part.changeColor(AEColor.Red, player);
+                        helper.assertNotSame(
+                                cable.getGrid(),
+                                part.getGridNode().getGrid(),
+                                "Repainting should disconnect");
+                        part.changeColor(AEColor.Transparent, player);
+                        helper.assertSame(
+                                cable.getGrid(),
+                                part.getGridNode().getGrid(),
+                                "Clearing paint should reconnect");
+                    }
+                }).thenSucceed();
     }
 
     // Splits the drive off the controller, then reconnects it without losing stored cell contents.

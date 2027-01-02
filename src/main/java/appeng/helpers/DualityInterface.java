@@ -182,7 +182,6 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
     public List<ICraftingPatternDetails> craftingList = null;
     public boolean sharedInventory = false;
     private List<IAEStack<?>> waitingToSend = null;
-    private IMEInventory<IAEItemStack> destination;
     private boolean isWorking = false;
     protected static final boolean EIO = Loader.isModLoaded("EnderIO");
 
@@ -564,12 +563,15 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
     @Override
     public boolean canInsert(final ItemStack stack) {
-        final IAEItemStack out = this.destination
-                .injectItems(AEApi.instance().storage().createItemStack(stack), Actionable.SIMULATE, null);
-        if (out == null) {
-            return true;
+        try {
+            final IAEItemStack out = this.gridProxy.getStorage().getItemInventory().injectItems(
+                    AEApi.instance().storage().createItemStack(stack),
+                    Actionable.SIMULATE,
+                    this.interfaceRequestSource);
+            return out == null || out.getStackSize() != stack.stackSize;
+        } catch (final GridAccessException e) {
+            return false;
         }
-        return out.getStackSize() != stack.stackSize;
     }
 
     public AppEngInternalAEInventory getConfig() {
@@ -824,7 +826,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
 
         boolean changed = false;
         try {
-            this.destination = this.gridProxy.getStorage().getItemInventory();
+            final IMEInventory<IAEItemStack> destination = this.gridProxy.getStorage().getItemInventory();
             final IEnergySource src = this.gridProxy.getEnergy();
 
             if (itemStack.getStackSize() < 0) {
@@ -840,7 +842,7 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                     throw new GridAccessException();
                 }
 
-                toStore = Platform.poweredInsert(src, this.destination, toStore, this.interfaceRequestSource);
+                toStore = Platform.poweredInsert(src, destination, toStore, this.interfaceRequestSource);
 
                 if (toStore != null) {
                     diff -= toStore.getStackSize();
@@ -870,13 +872,12 @@ public class DualityInterface implements IGridTickable, IStorageMonitorable, IIn
                     int iteration = IterationCounter.fetchNewId();
                     acquired = fuzzyPoweredExtraction(
                             src,
-                            this.destination,
+                            destination,
                             itemStack,
                             this.interfaceRequestSource,
                             iteration);
                 } else {
-                    acquired = Platform
-                            .poweredExtraction(src, this.destination, itemStack, this.interfaceRequestSource);
+                    acquired = Platform.poweredExtraction(src, destination, itemStack, this.interfaceRequestSource);
                 }
                 if (acquired != null) {
                     changed = true;
