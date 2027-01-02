@@ -1,5 +1,6 @@
 package appeng.integration.modules.NEIHelpers;
 
+import static appeng.integration.modules.NEI.searchField;
 import static net.minecraft.util.EnumChatFormatting.GRAY;
 
 import java.text.NumberFormat;
@@ -26,9 +27,12 @@ import appeng.core.localization.ColorUtils;
 import appeng.core.localization.GuiText;
 import appeng.me.storage.CellInventoryHandler;
 import appeng.util.Platform;
+import codechicken.lib.gui.GuiDraw;
+import codechicken.nei.NEIClientUtils;
 import codechicken.nei.PositionedStack;
 import codechicken.nei.api.IOverlayHandler;
 import codechicken.nei.api.IRecipeOverlayRenderer;
+import codechicken.nei.api.ItemFilter;
 import codechicken.nei.recipe.GuiRecipe;
 import codechicken.nei.recipe.IUsageHandler;
 
@@ -42,6 +46,21 @@ public class NEICellViewHandler implements IUsageHandler {
         public ViewItemStack(PositionedStack stack, long stackSize) {
             this.stack = stack;
             this.stackSize = stackSize;
+        }
+
+        static void drawSearchOverlay(List<ViewItemStack> stacks) {
+            if (!searchField.isSearchingInventory()) return;
+            final ItemFilter filter = searchField.getItemFilter();
+            if (filter == null) return;
+
+            NEIClientUtils.gl2DRenderContext(() -> {
+                for (ViewItemStack viewStack : stacks) {
+                    final PositionedStack stack = viewStack.stack;
+                    if (!filter.matches(stack.item)) {
+                        GuiDraw.drawRect(stack.relx, stack.rely, 16, 16, 0x80000000);
+                    }
+                }
+            });
         }
     }
 
@@ -160,6 +179,8 @@ public class NEICellViewHandler implements IUsageHandler {
                     fontRenderer,
                     TerminalFontSize.SMALL);
         }
+
+        ViewItemStack.drawSearchOverlay(this.stacks);
     }
 
     @Override
